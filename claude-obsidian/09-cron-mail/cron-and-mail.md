@@ -164,3 +164,4 @@ Wiederaktivierung nach fachlicher Abstimmung (geplant 2027).
 - Versand nach `fastcgi_finish_request()`, Timeout 8 s, Fehler nur im Error-Log – Chat wird nie blockiert.
 - Voraussetzung: SMTP unter SaaS-Admin → Einstellungen → E-Mail gepflegt. Echter Versand lokal nicht getestet.
 - Gegenrichtung: Antwortet der Admin im SaaS-Support (`FeedbackController::reply`), bekommt die Praxis eine Mail „Ihre Support-Anfrage wurde beantwortet“ mit Antworttext und Link zu app.therapano.de (`MailService::sendSupportReplied`). Empfänger: `feedback.email`, sonst `tenants.email`. Sendefehler blockieren die Antwort nicht.
+- Schalter `notify_support_reply_customer` (Standard an) unter SaaS-Admin → Einstellungen → Benachrichtigungen schaltet die Kunden-Mail bei Support-Antworten ab.

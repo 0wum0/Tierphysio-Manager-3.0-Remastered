@@ -16,7 +16,7 @@ class MailService
     public function __construct(private Config $config, private Database $db)
     {
         try {
-            $rows = $this->db->fetchAll("SELECT `key`, `value` FROM saas_settings WHERE `key` IN ('smtp_host','smtp_port','smtp_username','smtp_password','smtp_encryption','mail_from_address','mail_from_name','notify_email','notify_support_message','platform_url')");
+            $rows = $this->db->fetchAll("SELECT `key`, `value` FROM saas_settings WHERE `key` IN ('smtp_host','smtp_port','smtp_username','smtp_password','smtp_encryption','mail_from_address','mail_from_name','notify_email','notify_support_message','notify_support_reply_customer','platform_url')");
             foreach ($rows as $r) {
                 $this->dbSettings[$r['key']] = $r['value'];
             }
@@ -120,6 +120,9 @@ class MailService
     public function sendSupportReplied(string $to, string $practiceName, string $subject, string $replyText, string $adminName = 'TheraPano Support'): bool
     {
         try {
+            if (($this->dbSettings['notify_support_reply_customer'] ?? '1') === '0') {
+                return false;
+            }
             if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
                 return false;
             }

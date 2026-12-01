@@ -233,6 +233,7 @@
                 <div class="d-flex flex-column gap-3">
                     {% set notifOptions = [
                         {'key': 'notify_support_message', 'label': 'Support-Nachricht (dringend)', 'desc': 'Sofort-E-Mail mit hoher Priorität, sobald eine Praxis im Support-Chat schreibt (neue Anfrage oder Antwort)', 'icon': 'bi-chat-dots', 'default_on': true},
+                        {'key': 'notify_support_reply_customer', 'label': 'Kunden-Mail bei Support-Antwort', 'desc': 'Die Praxis erhält eine E-Mail, wenn du ihre Support-Anfrage beantwortest', 'icon': 'bi-envelope-check', 'default_on': true},
                         {'key': 'notify_new_tenant',   'label': 'Neue Praxis registriert', 'desc': 'Wenn sich eine neue Praxis anmeldet', 'icon': 'bi-building-add'},
                         {'key': 'notify_payment',      'label': 'Zahlung eingegangen',     'desc': 'Bei neuer Rechnungszahlung',           'icon': 'bi-credit-card-2-front'},
                         {'key': 'notify_overdue',      'label': 'Rechnung überfällig',     'desc': 'Wenn eine Rechnung das Fälligkeitsdatum überschreitet', 'icon': 'bi-exclamation-triangle'},
