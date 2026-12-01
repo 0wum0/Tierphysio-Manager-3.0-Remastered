@@ -49,6 +49,7 @@ class Application
         if ($config->get('app.installed', false)) {
             $db = new Database($config);
             $this->container->singleton(Database::class, fn() => $db);
+            ApiAuth::bootstrap($db);
 
             // Expose logged-in user to view
             $view->addGlobal('auth_user', $session->get('saas_user'));

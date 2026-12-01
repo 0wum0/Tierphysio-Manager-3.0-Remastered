@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Saas\Controllers\AuthController;
+use Saas\Controllers\AdminApiController;
 use Saas\Controllers\DashboardController;
 use Saas\Controllers\TenantController;
 use Saas\Controllers\PlansController;
@@ -240,6 +241,18 @@ $router->post('/admin/feedback/{id}/reply',        [FeedbackController::class, '
 $router->post('/admin/feedback/{id}/status',       [FeedbackController::class, 'updateStatus']);
 $router->post('/admin/feedback/{id}/delete',       [FeedbackController::class, 'delete']);
 $router->post('/admin/feedback/mark-all-read',     [FeedbackController::class, 'markAllRead']);
+// ── Native Admin-App (Token-Anmeldung, JSON) ────────────────────────────
+$router->post('/api/admin/v1/login',            [AdminApiController::class, 'login']);
+$router->post('/api/admin/v1/logout',           [AdminApiController::class, 'logout']);
+$router->get('/api/admin/v1/web-session',       [AdminApiController::class, 'webSession']);
+$router->get('/api/admin/v1/me',                [AdminApiController::class, 'me']);
+$router->get('/api/admin/v1/dashboard',         [AdminApiController::class, 'dashboard']);
+$router->get('/api/admin/v1/tenants',           [AdminApiController::class, 'tenants']);
+$router->get('/api/admin/v1/tenants/{id}',      [AdminApiController::class, 'tenant']);
+$router->get('/api/admin/v1/invoices',          [AdminApiController::class, 'invoices']);
+$router->get('/api/admin/v1/invoices/{id}',     [AdminApiController::class, 'invoice']);
+$router->get('/api/admin/v1/plans',             [AdminApiController::class, 'plans']);
+$router->get('/api/admin/v1/activity',          [AdminApiController::class, 'activity']);
 $router->get('/api/admin/feedback/unread-count',   [FeedbackController::class, 'apiUnreadCount']);
 $router->get('/api/admin/support/threads',             [FeedbackController::class, 'apiThreads']);
 $router->get('/api/admin/support/threads/{id}',        [FeedbackController::class, 'apiThread']);

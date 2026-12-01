@@ -1,2 +1,5 @@
--keepclassmembers class de.therapano.admin.MainActivity$JsBridge { public *; }
--keepattributes *Annotation*,JavascriptInterface
+-keepattributes *Annotation*
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**

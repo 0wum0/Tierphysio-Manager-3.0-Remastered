@@ -1,6 +1,8 @@
 package de.therapano.admin
 
 import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -8,42 +10,50 @@ import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.work.Worker
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.Constraints
+import androidx.work.NetworkType
+import de.therapano.admin.data.Api
+import de.therapano.admin.data.Store
+import java.util.concurrent.TimeUnit
 
-/** Prüft im Hintergrund auf Support-Nachrichten, die auf Antwort warten, und meldet neue per Benachrichtigung. */
-class SupportPoller(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
-    override fun doWork(): Result {
+/** Prüft alle ~15 Min., ob neue Support-Anfragen auf Antwort warten, und meldet es als Benachrichtigung. */
+class SupportPoller(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
+    override suspend fun doWork(): Result {
+        Store.init(applicationContext)
+        if (Store.token == null || !Store.notifications) return Result.success()
+        return try {
+            val t = Api.threads()
+            if (t.waiting > Store.lastWaiting) notify(t.waiting, t.items.firstOrNull { it.needsReply }?.tenant)
+            Store.lastWaiting = t.waiting
+            Result.success()
+        } catch (e: Exception) { Result.retry() }
+    }
+
+    private fun notify(waiting: Int, tenant: String?) {
         val ctx = applicationContext
-        if (!Prefs.notificationsEnabled(ctx)) return Result.success()
-        val w = Api.fetchWaiting() ?: return Result.success()
-        val before = Prefs.lastWaiting(ctx)
-        Prefs.setLastWaiting(ctx, w.count)
-        if (w.count > before && w.count > 0) notify(ctx, w)
-        return Result.success()
+        if (Build_VERSION_T && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Support-Nachrichten", NotificationManager.IMPORTANCE_HIGH))
+        val pi = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java).putExtra("open", "support").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(ctx, CHANNEL).setSmallIcon(R.drawable.ic_chat).setContentTitle("Neue Support-Nachricht")
+            .setContentText(if (waiting == 1 && tenant != null) "$tenant wartet auf Antwort" else "$waiting Anfragen warten auf Antwort")
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(pi).build()
+        NotificationManagerCompat.from(ctx).notify(1, n)
     }
 
     companion object {
-        const val CHANNEL = "support"
-
-        fun notify(ctx: Context, w: Api.Waiting) {
-            if (Build_SDK_33() && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            val open = Intent(ctx, MainActivity::class.java).apply {
-                putExtra("path", "/admin/feedback"); flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            }
-            val pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            val title = if (w.count == 1) "Neue Support-Anfrage" else "${w.count} Support-Anfragen warten"
-            val text = listOfNotNull(w.newestTenant, w.newest).joinToString(": ").ifBlank { "Eine Praxis wartet auf deine Antwort." }
-            val n = NotificationCompat.Builder(ctx, CHANNEL)
-                .setSmallIcon(R.drawable.ic_chat)
-                .setContentTitle(title).setContentText(text)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-                .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setColor(0xFF4F8CFF.toInt()).setContentIntent(pi).setAutoCancel(true).build()
-            NotificationManagerCompat.from(ctx).notify(1001, n)
+        private const val CHANNEL = "support"
+        private val Build_VERSION_T get() = android.os.Build.VERSION.SDK_INT >= 33
+        fun schedule(ctx: Context) {
+            val req = PeriodicWorkRequestBuilder<SupportPoller>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).build()
+            WorkManager.getInstance(ctx).enqueueUniquePeriodicWork("support", ExistingPeriodicWorkPolicy.UPDATE, req)
         }
-
-        @Suppress("FunctionName")
-        private fun Build_SDK_33() = android.os.Build.VERSION.SDK_INT >= 33
+        fun cancel(ctx: Context) { WorkManager.getInstance(ctx).cancelUniqueWork("support") }
     }
 }

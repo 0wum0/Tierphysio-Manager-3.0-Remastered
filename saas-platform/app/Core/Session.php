@@ -14,6 +14,12 @@ class Session
             return;
         }
 
+        // Token-Anfragen der nativen App brauchen keine PHP-Sitzung (würde nur leere Sitzungsdateien erzeugen)
+        if (ApiAuth::isApiRequest()) {
+            $_SESSION = [];
+            return;
+        }
+
         $lifetime = $this->config->get('session.lifetime', 120) * 60;
         $secure   = $this->config->get('session.secure', true);
         $domain   = $this->config->get('session.domain', '');
@@ -32,6 +38,23 @@ class Session
         session_set_cookie_params($cookieParams);
         ini_set('session.gc_maxlifetime', (string)$lifetime);
 
+        session_name('SAAS_SESSION');
+        session_start();
+    }
+
+    /** Startet eine echte PHP-Sitzung (Cookie), auch für Token-Anfragen – nur für die Web-Brücke der App. */
+    public function forceStart(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            return;
+        }
+        $lifetime = $this->config->get('session.lifetime', 120) * 60;
+        $cookieParams = ['lifetime' => $lifetime, 'path' => '/', 'secure' => $this->config->get('session.secure', true), 'httponly' => true, 'samesite' => 'Lax'];
+        $domain = $this->config->get('session.domain', '');
+        if ($domain !== '') {
+            $cookieParams['domain'] = $domain;
+        }
+        session_set_cookie_params($cookieParams);
         session_name('SAAS_SESSION');
         session_start();
     }
