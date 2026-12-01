@@ -1,6 +1,6 @@
 # SaaS-Admin Android-App (Dez 2026)
 
-Quelle: `android_admin/` (Kotlin, Material 3, minSdk 26, targetSdk 34, Paket `de.therapano.admin`). Fertige APK: `releases/TheraPano-Admin-v1.0.0.apk`.
+Quelle: `android_admin/` (Kotlin, Material 3, minSdk 26, targetSdk 34, Paket `de.therapano.admin`). Fertige APK: `releases/TheraPano-Admin-v1.0.1.apk`.
 
 ## Architektur
 - Native Hülle um die vorhandene SaaS-Verwaltung `https://therapano.de/admin` (WebView) – bewusst KEINE zweite Implementierung der Funktionen: jede Admin-Funktion (inkl. Support-Bubble, Rechnungen, Tarife, Einstellungen) ist sofort verfügbar und bleibt automatisch aktuell.
@@ -18,3 +18,6 @@ Quelle: `android_admin/` (Kotlin, Material 3, minSdk 26, targetSdk 34, Paket `de
 - Nicht auf einem Gerät/Emulator getestet (kein KVM in der Build-Umgebung) – Erstinstallation und Anmeldung bitte prüfen.
 - Benachrichtigungen sind nicht in Echtzeit (15-Minuten-Raster von Android).
 - Domain der Verwaltung steht in `app/build.gradle.kts` (`ADMIN_BASE_URL`).
+
+## Fix v1.0.1: JSON statt Seite
+Android-WebView sendet bei jeder Anfrage `X-Requested-With: <Paketname>`. `Core/Controller::requireAuth()/verifyCsrf()` hielt jede Anfrage mit irgendeinem Wert in diesem Header für AJAX und antwortete bei fehlender Sitzung mit JSON (`Session abgelaufen`) statt mit der Weiterleitung zum Login. Behoben serverseitig (nur noch `XMLHttpRequest` zählt) UND in der App (Header wird per `REQUESTED_WITH_HEADER_ALLOW_LIST` entfernt). Merke: AJAX nie an „Header gesetzt“, sondern an den Wert `XMLHttpRequest` knüpfen.

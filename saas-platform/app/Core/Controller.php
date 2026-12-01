@@ -33,7 +33,7 @@ abstract class Controller
     protected function requireAuth(): void
     {
         if (!$this->session->has('saas_user_id')) {
-            $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            $isAjax = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
                 || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
                 || (isset($_SERVER['CONTENT_TYPE']) && str_contains($_SERVER['CONTENT_TYPE'], 'multipart'));
             if ($isAjax) {
@@ -61,7 +61,7 @@ abstract class Controller
     {
         $token = $_POST['_csrf'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
         if (!$this->session->verifyCsrf($token)) {
-            $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            $isAjax = strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
                 || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json')
                 || (isset($_SERVER['CONTENT_TYPE']) && str_contains($_SERVER['CONTENT_TYPE'], 'multipart'));
             if ($isAjax) {

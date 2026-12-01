@@ -152,6 +152,10 @@ class MainActivity : AppCompatActivity() {
             userAgentString = userAgentString + " TheraPanoAdminApp/" + BuildConfig.VERSION_NAME
             if (Build.VERSION.SDK_INT >= 33) isAlgorithmicDarkeningAllowed = false
         }
+        // Android-WebView sendet sonst bei JEDER Anfrage "X-Requested-With: de.therapano.admin" – der Server hielt Seitenaufrufe dadurch für AJAX
+        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
+            androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(w.settings, emptySet())
+        }
         CookieManager.getInstance().apply { setAcceptCookie(true); setAcceptThirdPartyCookies(w, false) }
         w.addJavascriptInterface(JsBridge(), "TPAdmin")
 
