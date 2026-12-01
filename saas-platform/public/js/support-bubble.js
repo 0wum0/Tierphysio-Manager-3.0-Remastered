@@ -42,6 +42,8 @@
     function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; }
 
     /* ── Liste ── */
+    var STATE = { suspended: ['Gesperrt', 'sb-st-red'], cancelled: ['Gekündigt', 'sb-st-grey'], paused: ['Pausiert', 'sb-st-blue'], pending: ['Ausstehend', 'sb-st-amber'] };
+    function stateTag(s) { var m = STATE[s]; return m ? '<span class="sb-state ' + m[1] + '">' + m[0] + '</span>' : ''; }
     function loadList() {
         return api('/api/admin/support/threads').then(function (j) {
             if (!j.success) return;
@@ -50,7 +52,7 @@
             list.innerHTML = j.items.map(function (i) {
                 return '<button type="button" class="sb-item' + (i.needs_reply ? ' wait' : '') + '" data-id="' + i.id + '">' +
                     '<span class="sb-av">' + esc((i.tenant || '?').trim().charAt(0).toUpperCase()) + '</span><span class="sb-main">' +
-                    '<span class="sb-row"><span class="sb-name">' + esc(i.tenant) + '</span><span class="sb-time">' + esc(fmt(i.last_at)) + '</span></span>' +
+                    '<span class="sb-row"><span class="sb-name">' + esc(i.tenant) + stateTag(i.tenant_status) + '</span><span class="sb-time">' + esc(fmt(i.last_at)) + '</span></span>' +
                     (i.subject ? '<span class="sb-sub" style="font-weight:600;color:inherit">' + esc(i.subject) + '</span>' : '') +
                     '<span class="sb-sub">' + (i.needs_reply ? '<span class="sb-tag">Wartet</span>' : '') + esc(i.preview) + '</span></span></button>';
             }).join('');
@@ -82,7 +84,7 @@
         headAv.textContent = (t.tenant || '?').trim().charAt(0).toUpperCase();
         if (t.tenant_id) { title.setAttribute('href', '/admin/tenants/' + t.tenant_id); title.setAttribute('title', 'Praxisprofil öffnen'); }
         else { title.setAttribute('href', '/admin/feedback/' + t.id); title.removeAttribute('title'); }
-        title.textContent = t.tenant;
+        title.innerHTML = esc(t.tenant) + stateTag(t.tenant_status);
         sub.textContent = t.subject || 'Support-Anfrage #' + t.id;
         fullLink.href = '/admin/feedback/' + t.id;
         statusSel.value = t.status; statusSel.setAttribute('data-s', t.status);

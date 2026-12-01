@@ -4,6 +4,7 @@
    ═══════════════════════════════════════════════════════════════════════════ #}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 
 {# ── Schnellaktionen ─────────────────────────────────────────────────────── #}
 <div class="card mb-3">
@@ -431,7 +432,7 @@
                 {% for pay in recent_payments %}
                 <div class="px-4 py-2 border-bottom d-flex align-items-center justify-content-between gap-2">
                     <div class="overflow-hidden flex-grow-1">
-                        <div class="fw-600 fs-sm text-truncate">{{ pay.practice_name ?? 'Unbekannt' }}</div>
+                        <div class="fw-600 fs-sm text-truncate">{{ pay.practice_name ?? 'Unbekannt' }}{{ ui.state(pay.tenant_status ?? '') }}</div>
                         <div class="text-muted fs-xs">{{ pay.created_at|date('d.m.Y H:i') }}</div>
                     </div>
                     <div class="text-end flex-shrink-0">
@@ -551,7 +552,7 @@
                 <span class="fs-md flex-shrink-0">{{ catIcon[fb.category] ?? '💬' }}</span>
                 <div class="flex-grow-1 overflow-hidden">
                     <div class="d-flex align-items-center gap-1 flex-wrap mb-1">
-                        <span class="fw-600 fs-sm">{{ fb.practice_name ?? 'Anonym' }}</span>
+                        <span class="fw-600 fs-sm">{{ fb.practice_name ?? 'Anonym' }}</span>{{ ui.state(fb.tenant_status ?? '') }}
                         <span class="badge {{ catBadge[fb.category] ?? 'bg-secondary' }} bg-opacity-75 fs-nano">{{ catDe[fb.category] ?? fb.category }}</span>
                         {% if fb.rating %}<span class="text-warning fs-xs">{% for s in 1..fb.rating %}★{% endfor %}</span>{% endif %}
                     </div>

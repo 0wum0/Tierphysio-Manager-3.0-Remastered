@@ -4,6 +4,7 @@
 {% block title %}Praxis Cronjobs - SaaS Admin{% endblock %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 <div class="row mb-4">
     <div class="col-12">
         <h4 class="fw-bold mb-3 text-primary"><i class="bi bi-clock-history me-2"></i>Praxis Cronjobs</h4>
@@ -162,7 +163,7 @@
                                 {% for tenant in tenants %}
                                 <tr>
                                     <td class="ps-4">
-                                        <div class="fw-bold text-white">{{ tenant.practice_name }}</div>
+                                        <div class="fw-bold text-white">{{ tenant.practice_name }}{{ ui.state(tenant.status ?? '') }}</div>
                                         <small class="text-muted">ID: {{ tenant.id }}</small>
                                     </td>
                                     <td>

@@ -1,6 +1,7 @@
 {% extends 'layouts/base.twig' %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 {% set statusLabels = {'open':'Offen','in_progress':'In Bearbeitung','resolved':'Erledigt','closed':'Geschlossen'} %}
 {% set statusColors = {'open':'warning','in_progress':'primary','resolved':'success','closed':'secondary'} %}
 {% set typeIcons    = {'bug':'🐛','feature':'💡','support':'🆘','question':'❓','praise':'⭐','other':'💬'} %}
@@ -41,7 +42,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-sm-4">
                         <div class="text-muted fs-xs mb-1">Von</div>
-                        <div class="fw-600 fs-sm">{{ item.practice_name ?? item.tenant_name ?? 'Anonym' }}</div>
+                        <div class="fw-600 fs-sm">{{ item.practice_name ?? item.tenant_name ?? 'Anonym' }}{{ ui.state(item.tenant_status ?? '') }}</div>
                         {% if item.user_name %}<div class="text-muted fs-xs">{{ item.user_name }}</div>{% endif %}
                         {% if item.tenant_email or item.email %}
                         <div class="text-muted fs-xs">{{ item.tenant_email ?? item.email }}</div>

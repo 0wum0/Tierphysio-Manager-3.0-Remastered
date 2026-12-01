@@ -229,7 +229,7 @@ class DashboardController extends Controller
     {
         try {
             return $this->db->fetchAll(
-                "SELECT f.*, t.practice_name
+                "SELECT f.*, t.practice_name, t.status AS tenant_status
                  FROM feedback f
                  LEFT JOIN tenants t ON t.id = f.tenant_id
                  ORDER BY f.created_at DESC
@@ -263,7 +263,7 @@ class DashboardController extends Controller
     {
         try {
             return $this->db->fetchAll(
-                "SELECT pay.*, t.practice_name
+                "SELECT pay.*, t.practice_name, t.status AS tenant_status
                  FROM payments pay
                  LEFT JOIN tenants t ON t.id = pay.tenant_id
                  ORDER BY pay.created_at DESC

@@ -2,6 +2,7 @@
 {% set active_nav = 'tenants' %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 {% set statusDe = {'active':'Aktiv','trial':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','trialing':'Testphase','past_due':'Zahlung überfällig','grace':'Karenzzeit','founders_discount':'Founder-Preis'} %}
 {% set qs = (search ? '&q=' ~ search|url_encode : '') %}
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -64,11 +65,11 @@
                     'grace':              'bg-warning-lt text-warning',
                     'founders_discount':  'bg-success-lt text-success',
                 } %}
-                <tr>
+                <tr class="{{ tenant.status in ['suspended','cancelled'] ? 'row-inactive row-' ~ tenant.status : '' }}">
                     <td class="px-4 text-secondary" style="font-size:.8rem;">{{ tenant.id }}</td>
                     <td>
                         <div class="fw-medium">
-                            <a href="/admin/tenants/{{ tenant.id }}" class="text-reset text-decoration-none">{{ tenant.practice_name }}</a>
+                            <a href="/admin/tenants/{{ tenant.id }}" class="text-reset text-decoration-none">{{ tenant.practice_name }}</a>{{ ui.state(tenant.status) }}
                             {% if tenant.is_founder %}
                             <span title="Early-Tester Founder ({{ tenant.grandfathered_price ?? '39'}}€/Monat)" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px;vertical-align:2px;letter-spacing:.03em;">★ FOUNDER</span>
                             {% endif %}
@@ -87,7 +88,7 @@
                     </td>
                     <td>
                         <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ statusDe[tenant.status] ?? tenant.status }}</span>
-                        {% if tenant.sub_status and tenant.sub_status != tenant.status %}
+                        {% if tenant.sub_status and tenant.sub_status != tenant.status and tenant.status in ['active','trial'] %}
                         <span class="badge {{ statusMap[tenant.sub_status] ?? 'bg-secondary' }} fs-xxs">{{ statusDe[tenant.sub_status] ?? tenant.sub_status }}</span>
                         {% endif %}
                     </td>

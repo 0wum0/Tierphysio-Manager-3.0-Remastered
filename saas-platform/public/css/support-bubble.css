@@ -113,3 +113,6 @@ html[data-bs-theme="light"] .sb-doc { background:rgba(0,0,0,.06); }
     .sb-status { max-width:7.8rem; font-size:.7rem; padding:0 .25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .sb-fab, .sb-panel { animation:none !important; transition:none !important; } }
+
+.sb-state { display:inline-block; margin-left:.4rem; padding:.05rem .45rem; border-radius:999px; font-size:.62rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; vertical-align:middle; }
+.sb-st-red { background:#dc2626; color:#fff; } .sb-st-grey { background:#64748b; color:#fff; } .sb-st-blue { background:#0284c7; color:#fff; } .sb-st-amber { background:#f59e0b; color:#111; }

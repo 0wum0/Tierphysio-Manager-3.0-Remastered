@@ -51,7 +51,7 @@ class FeedbackController extends Controller
         );
 
         $items = $this->db->fetchAll(
-            "SELECT f.*, t.practice_name
+            "SELECT f.*, t.practice_name, t.status AS tenant_status
              FROM feedback f
              LEFT JOIN tenants t ON t.id = f.tenant_id
              {$whereSQL}
@@ -90,7 +90,7 @@ class FeedbackController extends Controller
         $this->requireAuth();
         $id   = (int)($params['id'] ?? 0);
         $item = $this->db->fetch(
-            "SELECT f.*, t.practice_name, t.email AS tenant_email
+            "SELECT f.*, t.practice_name, t.status AS tenant_status, t.email AS tenant_email
              FROM feedback f
              LEFT JOIN tenants t ON t.id = f.tenant_id
              WHERE f.id = ?",
@@ -349,12 +349,13 @@ class FeedbackController extends Controller
         $hasAtt = $this->ensureReplyAttachmentColumns();
         $attSel = $hasAtt ? ",(SELECT r.attachment_name FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_att" : ",NULL AS last_att";
         $rows = $this->db->fetchAll(
-            "SELECT f.id, f.tenant_id, f.tenant_name, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at, f.attachment_path,
+            "SELECT f.id, f.tenant_id, f.tenant_name, tn.status AS tenant_status, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at, f.attachment_path,
                     COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1), f.created_at) AS last_at,
                     (SELECT r.sender_type FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_sender,
                     (SELECT r.message FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_message
                     {$attSel}
              FROM feedback f
+             LEFT JOIN tenants tn ON tn.id = f.tenant_id
              WHERE f.status IN ('open','in_progress')
              ORDER BY last_at DESC
              LIMIT 30"
@@ -369,6 +370,7 @@ class FeedbackController extends Controller
                 'id'          => (int)$r['id'],
                 'tenant_id'   => $r['tenant_id'] ? (int)$r['tenant_id'] : null,
                 'tenant'      => (string)($r['tenant_name'] ?: 'Unbekannte Praxis'),
+                'tenant_status' => (string)($r['tenant_status'] ?? ''),
                 'subject'     => (string)($r['subject'] ?? ''),
                 'preview'     => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? ''), 0, 110),
                 'status'      => (string)$r['status'],
@@ -387,7 +389,7 @@ class FeedbackController extends Controller
     {
         $this->requireAuth();
         $id = (int)($params['id'] ?? 0);
-        $f  = $this->db->fetch("SELECT * FROM feedback WHERE id = ?", [$id]);
+        $f  = $this->db->fetch("SELECT f.*, tn.status AS tenant_status FROM feedback f LEFT JOIN tenants tn ON tn.id = f.tenant_id WHERE f.id = ?", [$id]);
         if (!$f) {
             $this->json(['success' => false, 'message' => 'Anfrage nicht gefunden.'], 404);
         }
@@ -423,6 +425,7 @@ class FeedbackController extends Controller
                 'id'        => $id,
                 'tenant_id' => $f['tenant_id'] ? (int)$f['tenant_id'] : null,
                 'tenant'    => (string)($f['tenant_name'] ?: 'Unbekannte Praxis'),
+                'tenant_status' => (string)($f['tenant_status'] ?? ''),
                 'subject'   => (string)($f['subject'] ?? ''),
                 'status'    => (string)$f['status'],
             ],

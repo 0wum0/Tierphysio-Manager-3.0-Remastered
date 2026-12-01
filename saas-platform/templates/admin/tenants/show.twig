@@ -2,6 +2,7 @@
 {% set active_nav = 'tenants' %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 {% set statusDe = {'active':'Aktiv','trial':'Testphase','trialing':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','past_due':'Zahlung überfällig','grace':'Karenzzeit','expired':'Abgelaufen'} %}
 {% set statusMap = {
     'active':    'badge-active',
@@ -53,6 +54,11 @@
     </div>
 </div>
 
+{% if tenant.status in ['suspended','cancelled','paused','pending'] %}
+{% set banner = {'suspended':['danger','bi-slash-circle-fill','Diese Praxis ist gesperrt. Mitarbeiter können sich nicht anmelden, bis sie reaktiviert wird.'],'cancelled':['secondary','bi-x-circle-fill','Das Abo dieser Praxis ist gekündigt.'],'paused':['info','bi-pause-circle-fill','Diese Praxis ist pausiert.'],'pending':['warning','bi-hourglass-split','Diese Praxis wartet auf Freischaltung.']} %}
+<div class="alert alert-{{ banner[tenant.status][0] }} d-flex align-items-center gap-2 mb-3" role="status"><i class="bi {{ banner[tenant.status][1] }}"></i><span>{{ banner[tenant.status][2] }}</span></div>
+{% endif %}
+
 <div class="row g-3">
     {# Left column #}
     <div class="col-lg-8">
@@ -66,7 +72,7 @@
                 <div class="row g-3">
                     <div class="col-sm-6">
                         <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Praxisname</div>
-                        <div class="fw-medium mt-1">{{ tenant.practice_name }}</div>
+                        <div class="fw-medium mt-1">{{ tenant.practice_name }}{{ ui.state(tenant.status) }}</div>
                     </div>
                     <div class="col-sm-6">
                         <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Therapeut</div>

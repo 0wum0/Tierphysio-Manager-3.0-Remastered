@@ -326,3 +326,10 @@ textarea.form-control { min-height: 5rem; }
     .page-inner > *, .card, .tp-kpi, .btn { animation: none !important; transition: none !important; }
     a.card:hover, .tp-kpi:hover { transform: none; }
 }
+
+/* Praxen-Liste: gesperrte/gekündigte Praxen sind auf einen Blick erkennbar */
+.table > tbody > tr.row-inactive > td:first-child { box-shadow: inset 3px 0 0 var(--tp-red); }
+.table > tbody > tr.row-cancelled > td:first-child { box-shadow: inset 3px 0 0 var(--tp-tx-3); }
+.table > tbody > tr.row-inactive > td { background: color-mix(in srgb, var(--tp-red) 5%, transparent); }
+.table > tbody > tr.row-cancelled > td { background: color-mix(in srgb, var(--tp-tx-3) 7%, transparent); }
+.table > tbody > tr.row-inactive .fw-medium a, .table > tbody > tr.row-inactive .fw-600 { opacity: .92; }

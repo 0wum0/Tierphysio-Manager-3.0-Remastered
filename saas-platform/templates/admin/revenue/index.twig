@@ -1,6 +1,7 @@
 {% extends 'layouts/base.twig' %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 
 {# ── Header ─────────────────────────────────────────────────────────────── #}
 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
@@ -181,7 +182,7 @@
                     <td>
                         <a href="/admin/tenants/{{ inv.tenant_id }}" class="text-info text-decoration-none fw-500 fs-sm">
                             {{ inv.practice_name }}
-                        </a>
+                        </a>{{ ui.state(inv.tenant_status ?? '') }}
                     </td>
                     <td class="fw-700 text-success fs-sm">{{ inv.total_amount|number_format(2, ',', '.') }} €</td>
                     <td><span class="badge bg-success bg-opacity-15 text-success fs-nano">Bezahlt</span></td>

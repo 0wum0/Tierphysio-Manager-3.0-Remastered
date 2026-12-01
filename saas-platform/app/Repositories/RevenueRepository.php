@@ -205,7 +205,7 @@ class RevenueRepository
     {
         try {
             return $this->db->fetchAll("
-                SELECT i.*, t.practice_name
+                SELECT i.*, t.practice_name, t.status AS tenant_status
                 FROM saas_invoices i
                 JOIN tenants t ON t.id = i.tenant_id
                 WHERE i.status = 'paid'

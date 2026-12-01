@@ -1,6 +1,7 @@
 {% extends 'layouts/base.twig' %}
 
 {% block content %}
+{% import 'admin/_macros.twig' as ui %}
 {# ── Stats row ── #}
 <div class="row g-3 mb-3">
     <div class="col-6 col-md-3">
@@ -83,7 +84,7 @@
                 {% for item in items %}
                 <tr class="{% if not item.is_read %}table-active border-start border-3 border-primary{% endif %}">
                     <td class="px-4">
-                        <div class="fw-600 fs-sm">{{ item.practice_name ?? item.tenant_name ?? 'Anonym' }}</div>
+                        <div class="fw-600 fs-sm">{{ item.practice_name ?? item.tenant_name ?? 'Anonym' }}{{ ui.state(item.tenant_status ?? '') }}</div>
                         {% if item.email %}<div class="text-muted fs-xs">{{ item.email }}</div>{% endif %}
                     </td>
                     <td>
