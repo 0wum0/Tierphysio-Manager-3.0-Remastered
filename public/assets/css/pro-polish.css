@@ -23,7 +23,8 @@ body {
    Sidebar + Kopfzeile bleiben stehen, nur der Inhalt blendet weich über. */
 @view-transition { navigation: auto; }
 .app-sidebar { view-transition-name: pp-sidebar; }
-.app-header  { view-transition-name: pp-header; }
+/* Kein view-transition-name auf dem Header: erzeugt einen Stacking-Context, Dropdowns (Nachrichten, Benachrichtigungen,
+   Profil) wurden dadurch hinter den Seiteninhalt gesetzt. */
 ::view-transition-old(root),
 ::view-transition-new(root) {
     animation-duration: 150ms;
@@ -183,4 +184,41 @@ body {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+
+/* ── Dashboard mobil/Tablet: feste Reihenfolge, kein Verschieben ───────────
+   Termine → Geburtstage → Einnahmen/Umsatz → Rest. Gespeicherte Desktop-Anordnung gilt nur ab 992px. */
+@media (max-width: 991.98px) {
+    #dashboard-grid > [data-panel-id] { order: 20; }
+    #dashboard-grid > [data-panel-id="panel-appointments"]   { order: 1; }
+    #dashboard-grid > [data-panel-id="panel-birthdays"]      { order: 2; }
+    #dashboard-grid > [data-panel-id="panel-kpi-revenue"]    { order: 3; }
+    #dashboard-grid > [data-panel-id="panel-activity-kpis"]  { order: 4; }
+    #dashboard-grid > [data-panel-id="panel-revenue-chart"]  { order: 5; }
+    #dashboard-grid .panel-hdr > h2 { cursor: default; }
+}
+
+/* ── Patienten-Dialog (Akte): passt links/rechts, nichts läuft über ─────── */
+#pd-tab-nav, #modal-tcp-fullview .nav-tabs { scrollbar-width: none; -ms-overflow-style: none; scroll-snap-type: x proximity; }
+#pd-tab-nav::-webkit-scrollbar, #modal-tcp-fullview .nav-tabs::-webkit-scrollbar { display: none; }
+#pd-tab-nav > *, #modal-tcp-fullview .nav-tabs > li { scroll-snap-align: start; flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 640px) {
+    /* Tab-Leisten: Rand ausblenden als Hinweis „hier geht es weiter“ */
+    #pd-tab-nav, #modal-tcp-fullview .nav-tabs {
+        -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+                mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 22px), transparent 100%);
+    }
+    /* Info-Karte: Foto (80px) neben den Patientendaten, Besitzer darunter in voller Breite */
+    #modal-patient-detail .pd-info-card { flex-direction: row !important; flex-wrap: wrap; gap: .85rem; padding: .85rem; align-items: flex-start; }
+    #modal-patient-detail .pd-info-photo { width: 80px !important; height: 100px !important; aspect-ratio: auto; flex: 0 0 80px; }
+    #modal-patient-detail .pd-info-col { flex: 1 1 150px; min-width: 0; padding: 0; margin: 0; }
+    #modal-patient-detail .pd-info-col:last-child { flex: 1 1 100%; }
+    /* Upload (Vorher/Nachher): ein Feld pro Zeile statt gequetschter Dreierreihe */
+    #pd-tcp-media-form { grid-template-columns: 1fr !important; }
+    #pd-tcp-media-form > * { grid-column: 1 / -1 !important; }
+    #pd-tcp-media-form .btn { width: 100%; }
+    /* Vollansicht-Dialog: Vollbild mit abgedunkeltem Hintergrund statt halb durchsichtig über der Akte */
+    #modal-tcp-fullview { background: rgba(0, 0, 0, .6); }
+    #modal-tcp-fullview .modal-dialog { margin: 0; max-width: 100vw !important; min-height: 100%; }
+    #modal-tcp-fullview .modal-content { min-height: 100dvh; border-radius: 0; }
 }

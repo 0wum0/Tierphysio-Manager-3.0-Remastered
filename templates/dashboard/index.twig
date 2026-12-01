@@ -1127,10 +1127,13 @@ var _dInvoiceInflow   = {{ invoice_inflow|default({})|json_encode|replace({'</':
     var grid = document.getElementById('dashboard-grid');
     if (!grid || typeof Sortable === 'undefined') return;
 
-    Sortable.create(grid, {
+    /* Verschieben nur am Desktop (≥ 992px); mobil gilt die feste Reihenfolge aus pro-polish.css */
+    var desktopMq = window.matchMedia('(min-width: 992px)');
+    var sortable = Sortable.create(grid, {
         handle: '.panel-hdr h2',
         animation: 200,
         ghostClass: 'panel-selected',
+        disabled: !desktopMq.matches,
         onEnd: function() {
             var order = Array.from(grid.querySelectorAll('[data-panel-id]'))
                             .map(function(el) { return el.getAttribute('data-panel-id'); });
@@ -1141,6 +1144,9 @@ var _dInvoiceInflow   = {{ invoice_inflow|default({})|json_encode|replace({'</':
             });
         }
     });
+    var syncSortable = function() { sortable.option('disabled', !desktopMq.matches); };
+    if (desktopMq.addEventListener) desktopMq.addEventListener('change', syncSortable);
+    else if (desktopMq.addListener) desktopMq.addListener(syncSortable);
 })();
 
 /* ── Dashboard panel position reset ── */

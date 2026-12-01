@@ -49,3 +49,13 @@ Browser → Web-Routen → Controller → Repositories → Twig-Template.
   "erstellen"; `var(--bs-light)` kippt im Dark-Mode nicht (weiße Karte mit hellem Text im Steuerexport) → in pro-polish.css umgebogen;
   Kalender-Statistik-Label Kontrast; Eingangsmeldung-Aktionsleiste umbricht mobil.
 - Offen: Flutter-App, Kalender-Detailansichten, echte Browser-Prüfung mit Live-Daten (Sweep lief mit Fake-Daten, Diagramm-Libs blockiert).
+
+### Fixes nach Praxis-Meldung (Dez 2026)
+- **Dropdowns hinter dem Inhalt:** `view-transition-name` auf `.app-header` erzeugte einen Stacking-Context → Nachrichten-/Benachrichtigungs-/Profil-Menü
+  wurden vom Seiteninhalt überdeckt. Entfernt (nur `.app-sidebar` behält einen Namen). **Regel:** keine `view-transition-name` auf Elemente mit Dropdowns.
+- **Mobil-Menü schließt bei Klick daneben:** `layout.twig` hatte den SmartAdmin-Backdrop (`.backdrop[data-toggleclass=app-mobile-menu-open]`) nicht → ergänzt.
+- **Dashboard:** Verschieben (Sortable) nur ab 992px; mobil/Tablet feste Reihenfolge per CSS `order` (Termine → Geburtstage → Umsatz → Aktivität → Rest),
+  unabhängig vom serverseitig gespeicherten Desktop-Layout. Es gibt aktuell kein eigenes Ausgaben-Panel auf dem Dashboard.
+- **Patienten-Dialog mobil:** Info-Karte (Foto neben Patientendaten, Besitzer darunter), Tab-Leisten ohne Scrollbalken mit Rand-Ausblendung, Upload-Formular
+  einspaltig, Vollansicht-Dialog als Vollbild mit abgedunkeltem Hintergrund.
+
