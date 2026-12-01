@@ -1,0 +1,2 @@
+-keepclassmembers class de.therapano.admin.MainActivity$JsBridge { public *; }
+-keepattributes *Annotation*,JavascriptInterface

@@ -2,6 +2,7 @@
 <html lang="de" data-bs-theme="dark" class="set-nav-dark">
 <head>
     <meta charset="UTF-8">
+    <script>if(/TheraPanoAdminApp/.test(navigator.userAgent))document.documentElement.classList.add("in-app");</script>
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, maximum-scale=5">
     <title>{% block title %}{{ (page_title is defined and page_title) ? page_title : 'TheraPano Admin' }}{% endblock %}</title>
@@ -24,7 +25,7 @@
 
     {# Premium Admin UI — design token layer on top of SmartAdmin #}
     <link rel="stylesheet" href="/css/admin-premium.css?v=3">
-    <link rel="stylesheet" href="/css/admin-pro.css?v=9">
+    <link rel="stylesheet" href="/css/admin-pro.css?v=10">
     <link rel="stylesheet" href="/css/support-bubble.css?v=3">
     <script src="/js/admin-pro.js?v=2" defer></script>
 

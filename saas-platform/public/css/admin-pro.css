@@ -357,3 +357,14 @@ html[data-bs-theme="light"] [style*="color:#e2e8f0" i], html[data-bs-theme="ligh
 html[data-bs-theme="light"] [style*="background:rgba(167,139,250" i] { background: rgba(124,58,237,.12) !important; }
 .badge[style*="background:#a78bfa"] { background: #7c3aed !important; color: #fff !important; }
 html[data-bs-theme="light"] .alert[style*="color"] strong { color: inherit; }
+
+/* ── 21. Android-App (WebView, User-Agent "TheraPanoAdminApp"): native Navigation übernimmt, Web-Kopf/-Leiste entfallen ── */
+html.in-app .app-sidebar, html.in-app .app-header, html.in-app .mobile-menu-icon, html.in-app .app-sidebar-overlay { display: none !important; }
+html.in-app body, html.in-app .app-wrap { --menu-width: 0rem; --app-header-height: 0rem; }
+html.in-app .app-main, html.in-app .app-body, html.in-app .page-wrapper { margin-left: 0 !important; padding-left: 0 !important; width: 100% !important; max-width: 100% !important; }
+html.in-app .page-inner { padding: 1rem; }
+html.in-app .subheader { position: static; }
+html.in-app .sb-root { bottom: .9rem; right: .9rem; }
+html.in-app { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+html.in-app body { -webkit-user-select: none; user-select: none; }
+html.in-app input, html.in-app textarea, html.in-app [contenteditable], html.in-app .sb-msg, html.in-app .table td { -webkit-user-select: text; user-select: text; }

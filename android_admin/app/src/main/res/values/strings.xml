@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TheraPano Admin</string>
+    <string name="nav_dashboard">Übersicht</string>
+    <string name="nav_tenants">Praxen</string>
+    <string name="nav_support">Support</string>
+    <string name="nav_invoices">Rechnungen</string>
+    <string name="nav_more">Mehr</string>
+    <string name="channel_support">Support-Anfragen</string>
+    <string name="channel_support_desc">Meldet neue Support-Nachrichten der Praxen</string>
+    <string name="offline_title">Keine Verbindung</string>
+    <string name="offline_text">Die Verwaltung ist gerade nicht erreichbar. Prüfe deine Internetverbindung und versuche es erneut.</string>
+    <string name="retry">Erneut versuchen</string>
+    <string name="locked_title">App gesperrt</string>
+    <string name="locked_text">Entsperre die Verwaltung mit Fingerabdruck, Gesicht oder Geräte-PIN.</string>
+    <string name="unlock">Entsperren</string>
+</resources>
