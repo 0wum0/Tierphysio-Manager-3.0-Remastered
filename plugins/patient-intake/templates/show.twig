@@ -170,6 +170,41 @@
         </div>
     </div>
 
+    {# ── Anamnese + Zustimmungsnachweis ── #}
+    {% set has_anamnese = submission.health_conditions or submission.medication or submission.allergies or submission.surgeries or submission.vet_name %}
+    <div class="lg-card" style="grid-column:span 2;">
+        <div class="card-body">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;font-size:0.88rem;line-height:1.7;">
+                <div>
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.6rem;">Anamnese (vom Halter angegeben)</div>
+                    {% if has_anamnese %}
+                        {% if submission.health_conditions %}<div><strong>Vorerkrankungen:</strong> {{ submission.health_conditions|nl2br }}</div>{% endif %}
+                        {% if submission.medication %}<div><strong>Medikamente:</strong> {{ submission.medication|nl2br }}</div>{% endif %}
+                        {% if submission.allergies %}<div><strong>Allergien:</strong> {{ submission.allergies|nl2br }}</div>{% endif %}
+                        {% if submission.surgeries %}<div><strong>Operationen/Unfälle:</strong> {{ submission.surgeries|nl2br }}</div>{% endif %}
+                        {% if submission.vet_name %}<div><strong>Haustierarzt:</strong> {{ submission.vet_name }}</div>{% endif %}
+                    {% else %}
+                        <span style="color:var(--text-muted);">Keine Angaben.</span>
+                    {% endif %}
+                </div>
+                <div>
+                    <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.6rem;">Zustimmungsnachweis</div>
+                    {% if submission.privacy_accepted_at %}
+                    <div>✅ Datenschutzerklärung zur Kenntnis genommen: {{ submission.privacy_accepted_at|date('d.m.Y H:i') }} (Version {{ submission.privacy_version }})</div>
+                    {% else %}
+                    <div style="color:var(--text-muted);">Datenschutz: kein Nachweis (Anmeldung vor Einführung des Nachweises).</div>
+                    {% endif %}
+                    {% if submission.contract_accepted_at %}
+                    <div>✅ Behandlungsvertrag akzeptiert: {{ submission.contract_accepted_at|date('d.m.Y H:i') }} (Version {{ submission.contract_version }})</div>
+                    {% else %}
+                    <div style="color:var(--text-muted);">Behandlungsvertrag: kein Nachweis.</div>
+                    {% endif %}
+                    <div style="color:var(--text-muted);font-size:0.8rem;">IP: {{ submission.ip_address ?: '—' }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     {# ── Quick actions ── #}
     {% if submission.status not in ['uebernommen','abgelehnt'] %}
     <div class="lg-card" style="grid-column:span 2;background:linear-gradient(135deg,rgba(79,124,255,0.08),rgba(139,92,246,0.08));border-color:rgba(79,124,255,0.25);">

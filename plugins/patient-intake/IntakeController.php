@@ -36,6 +36,24 @@ class IntakeController extends Controller
        PUBLIC: Multi-Step Wizard (no auth)
     ───────────────────────────────────────────────────────── */
 
+    /* Versionen der rechtlichen Texte — bei inhaltlicher Änderung erhöhen (Nachweis pro Anmeldung). */
+    private const PRIVACY_VERSION  = '2026-12';
+    private const CONTRACT_VERSION = '2026-12';
+
+    /** Platzhalter für den Behandlungsvertrag (Praxisname, Absagefrist, Ausfallhonorar-Quote). */
+    private function contractVars(): array
+    {
+        $hours   = max(1, (int)$this->settingsRepository->get('contract_cancellation_hours', '24'));
+        $percent = (int)$this->settingsRepository->get('contract_no_show_percent', '50');
+        $percent = max(0, min(100, $percent));
+        return [
+            'contract_company'  => (string)$this->settingsRepository->get('company_name', 'die Praxis'),
+            'contract_hours'    => $hours,
+            'contract_percent'  => $percent,
+            'contract_version'  => self::CONTRACT_VERSION,
+        ];
+    }
+
     public function form(array $params = []): void
     {
         $slug = (string)($params['slug'] ?? '');
@@ -57,10 +75,10 @@ class IntakeController extends Controller
             return;
         }
 
-        $this->renderPublic('@patient-intake/form.twig', [
+        $this->renderPublic('@patient-intake/form.twig', array_merge([
             'page_title' => 'Patientenanmeldung',
             'intake_slug' => $slug,
-        ]);
+        ], $this->contractVars()));
     }
 
     public function submit(array $params = []): void
@@ -116,6 +134,16 @@ class IntakeController extends Controller
             exit;
         }
 
+        /* Behandlungsvertrag: ebenfalls Pflicht-Haken (separat vom Datenschutz) */
+        if ((string)($_POST['contract_accepted'] ?? '') !== '1') {
+            header('Content-Type: application/json');
+            echo json_encode([
+                'ok'     => false,
+                'errors' => ['Bitte bestätigen Sie den Behandlungsvertrag, um die Anmeldung abzuschließen.'],
+            ]);
+            exit;
+        }
+
         $ownerData = $this->buildOwnerData();
         $dogs      = $this->collectDogs();
         $errors    = $this->validateOwnerAndDogs($ownerData, $dogs);
@@ -152,6 +180,15 @@ class IntakeController extends Controller
                 'reason'             => $reason,
                 'appointment_wish'   => $appointmentWish,
                 'notes'              => $notes,
+                'health_conditions'  => $this->sanitize($this->post('health_conditions', '')),
+                'medication'         => $this->sanitize($this->post('medication', '')),
+                'allergies'          => $this->sanitize($this->post('allergies', '')),
+                'surgeries'          => $this->sanitize($this->post('surgeries', '')),
+                'vet_name'           => $this->sanitize($this->post('vet_name', '')),
+                'privacy_accepted_at'  => $now,
+                'privacy_version'      => self::PRIVACY_VERSION,
+                'contract_accepted_at' => $now,
+                'contract_version'     => self::CONTRACT_VERSION,
                 'status'             => 'neu',
                 'ip_address'         => $ip,
                 'created_at'         => $now,
@@ -293,7 +330,7 @@ class IntakeController extends Controller
                  * Fix in plugins/patient-invite/InviteController.php. */
                 $ins = $pdo->prepare(
                     "INSERT INTO `{$db->prefix('owners')}` (first_name, last_name, email, phone, street, zip, city, gdpr_consent, gdpr_consent_at, created_at, updated_at)
-                     VALUES (?,?,?,?,?,?,?,1,NOW(),NOW(),NOW())"
+                     VALUES (?,?,?,?,?,?,?,1,COALESCE(?, NOW()),NOW(),NOW())"
                 );
                 $ins->execute([
                     $submission['owner_first_name'],
@@ -303,6 +340,7 @@ class IntakeController extends Controller
                     $submission['owner_street'],
                     $submission['owner_zip'],
                     $submission['owner_city'],
+                    $submission['privacy_accepted_at'] ?? null,
                 ]);
                 $ownerId = (int)$pdo->lastInsertId();
             }
@@ -324,9 +362,21 @@ class IntakeController extends Controller
 
             /* 3. Create patient — use PDO directly */
             $ins2 = $pdo->prepare(
-                "INSERT INTO `{$db->prefix('patients')}` (name, species, breed, gender, birth_date, color, chip_number, owner_id, photo, status, created_at, updated_at)
-                 VALUES (?,?,?,?,?,?,?,?,?,'aktiv',NOW(),NOW())"
+                "INSERT INTO `{$db->prefix('patients')}` (name, species, breed, gender, birth_date, color, chip_number, owner_id, photo, notes, status, created_at, updated_at)
+                 VALUES (?,?,?,?,?,?,?,?,?,?,'aktiv',NOW(),NOW())"
             );
+            $anamneseParts = [];
+            foreach ([
+                'health_conditions' => 'Vorerkrankungen/Diagnosen',
+                'medication'        => 'Medikamente',
+                'allergies'         => 'Allergien/Unverträglichkeiten',
+                'surgeries'         => 'Operationen/Unfälle',
+                'vet_name'          => 'Haustierarzt',
+            ] as $col => $label) {
+                $v = trim((string)($submission[$col] ?? ''));
+                if ($v !== '') { $anamneseParts[] = $label . ': ' . $v; }
+            }
+            $patientNotes = $anamneseParts ? "Anamnese (Anmeldeformular):\n" . implode("\n", $anamneseParts) : null;
             $allowedGenders = ['männlich', 'weiblich', 'kastriert', 'sterilisiert', 'unbekannt'];
             $gender = in_array($submission['patient_gender'] ?? '', $allowedGenders, true)
                 ? $submission['patient_gender']
@@ -342,6 +392,7 @@ class IntakeController extends Controller
                 $submission['patient_chip'],
                 $ownerId,
                 $photoFilename,
+                $patientNotes,
             ]);
             $patientId = (int)$pdo->lastInsertId();
 

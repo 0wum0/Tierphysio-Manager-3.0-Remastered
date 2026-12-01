@@ -343,6 +343,20 @@
                                     <a href="/tierhalter" class="btn btn-sm" style="background:rgba(168,85,247,0.12);color:#a855f7;border:1px solid rgba(168,85,247,0.25);">→</a>
                                 </div>
                             </div>
+                            <div class="list-group-item d-flex align-items-center justify-content-between px-3 py-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="stat-card-icon" style="--stat-color:#a855f7;"><svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></div>
+                                    <span class="stat-card-label">{% if is_trainer ?? false %}Neue Halter{% else %}Neue Besitzer{% endif %} (Quartal)</span>
+                                </div>
+                                <span class="fw-800 fs-4" style="color:#a855f7;">{{ stats.new_owners_quarter }}</span>
+                            </div>
+                            <div class="list-group-item d-flex align-items-center justify-content-between px-3 py-3">
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="stat-card-icon" style="--stat-color:#a855f7;"><svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 5v14M5 12h14"/></svg></div>
+                                    <span class="stat-card-label">{% if is_trainer ?? false %}Neue Halter{% else %}Neue Besitzer{% endif %} (Jahr)</span>
+                                </div>
+                                <span class="fw-800 fs-4" style="color:#a855f7;">{{ stats.new_owners_year }}</span>
+                            </div>
                             <div class="list-group-item d-flex align-items-center justify-content-between px-3 py-3{% if stats.cancelled_count > 0 %} border-start border-danger border-3{% endif %}">
                                 <div class="d-flex align-items-center gap-3">
                                     <div class="stat-card-icon" style="--stat-color:#dc2626;">

@@ -30,11 +30,29 @@ class DashboardService
         $totalPatients = $this->patientRepository->count();
         $totalOwners   = $this->ownerRepository->count();
 
+        $quarterStartMonth = (int)(floor(((int)date('n') - 1) / 3) * 3) + 1;
+        $quarterStart = date('Y-') . str_pad((string)$quarterStartMonth, 2, '0', STR_PAD_LEFT) . '-01 00:00:00';
+
         return array_merge($invoiceStats, [
             'new_patients'    => $newPatients,
             'total_patients'  => $totalPatients,
             'total_owners'    => $totalOwners,
+            'new_owners_quarter' => $this->countOwnersSince($quarterStart),
+            'new_owners_year'    => $this->countOwnersSince(date('Y-01-01 00:00:00')),
         ]);
+    }
+
+    /** Neu angelegte Besitzer/Halter seit einem Zeitpunkt (owners.created_at). */
+    private function countOwnersSince(string $since): int
+    {
+        try {
+            return (int)$this->db->fetchColumn(
+                "SELECT COUNT(*) FROM `{$this->t('owners')}` WHERE created_at >= ?",
+                [$since]
+            );
+        } catch (\Throwable) {
+            return 0;
+        }
     }
 
     public function getChartData(string $type): array

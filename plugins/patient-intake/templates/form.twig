@@ -549,6 +549,35 @@
                     <label for="notes">Weitere Anmerkungen</label>
                     <textarea id="notes" name="notes" rows="3" placeholder="z.B. bekannte Diagnosen, Vorbehandlungen, Allergien, Besonderheiten..."></textarea>
                 </div>
+
+                {% if not (is_trainer ?? false) %}
+                <div style="margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid color-mix(in srgb, var(--bs-primary) 18%, transparent);">
+                    <div style="font-weight:700; margin-bottom:.25rem;">Gesundheit Ihres Tieres</div>
+                    <div style="font-size:.82rem; color:var(--bs-secondary-color); margin-bottom:1rem;">
+                        Freiwillige Angaben — sie helfen uns, die Behandlung sicher zu planen.
+                    </div>
+                    <div class="form-group">
+                        <label for="health_conditions">Vorerkrankungen / Diagnosen</label>
+                        <textarea id="health_conditions" name="health_conditions" rows="2" placeholder="z.B. HD/ED, Arthrose, Herzerkrankung, Epilepsie..."></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top:.85rem;">
+                        <label for="medication">Aktuelle Medikamente / Nahrungsergänzung</label>
+                        <textarea id="medication" name="medication" rows="2"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top:.85rem;">
+                        <label for="allergies">Allergien / Unverträglichkeiten</label>
+                        <textarea id="allergies" name="allergies" rows="2"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top:.85rem;">
+                        <label for="surgeries">Operationen / Unfälle</label>
+                        <textarea id="surgeries" name="surgeries" rows="2"></textarea>
+                    </div>
+                    <div class="form-group" style="margin-top:.85rem;">
+                        <label for="vet_name">Haustierarzt / Tierklinik</label>
+                        <input type="text" id="vet_name" name="vet_name" maxlength="200">
+                    </div>
+                </div>
+                {% endif %}
                 <div class="form-nav">
                     <button type="button" class="btn-prev" data-prev="2">← Zurück</button>
                     <button type="button" class="btn-next" data-next="4">
@@ -606,6 +635,47 @@
                     </div>
                 </div>
 
+                {# Behandlungsvertrag — separater Pflicht-Haken mit Volltext. Zustimmung wird mit
+                   Zeitstempel + Version in patient_intake_submissions gespeichert. #}
+                <div style="margin-top:1.75rem; padding:1rem 1.15rem; border:1px solid color-mix(in srgb, var(--bs-primary) 30%, transparent); background: color-mix(in srgb, var(--bs-primary) 6%, transparent); border-radius:12px;">
+                    <details style="margin-bottom:.9rem;">
+                        <summary style="cursor:pointer; font-weight:700; font-size:.88rem;">Behandlungsvertrag lesen</summary>
+                        <div style="font-size:.82rem; line-height:1.6; margin-top:.75rem; max-height:260px; overflow:auto; padding-right:.5rem;">
+                            <p><strong>1. Gegenstand.</strong> {{ contract_company }} erbringt für das angemeldete Tier
+                            {% if is_trainer ?? false %}Trainingsleistungen{% else %}tierphysiotherapeutische Leistungen{% endif %}
+                            nach Absprache. Die Leistungen ersetzen keine tierärztliche Untersuchung oder Behandlung; ein bestimmter
+                            Behandlungserfolg kann nicht zugesichert werden. Ich versichere, dass meine Angaben zum Tier wahrheitsgemäß
+                            sind, und informiere {{ contract_company }} über Änderungen des Gesundheitszustands.</p>
+                            <p><strong>2. Vergütung.</strong> Die Leistungen werden nach der jeweils vereinbarten bzw. ausgehängten
+                            Preisliste berechnet. Die Rechnung ist innerhalb der darauf genannten Frist zu begleichen.</p>
+                            <p><strong>3. Termine und Absage.</strong> Vereinbarte Termine sind verbindlich und für das Tier reserviert.
+                            Ich kann einen Termin bis {{ contract_hours }} Stunden vorher kostenfrei absagen (telefonisch, per Nachricht
+                            oder E-Mail).
+                            {% if contract_percent > 0 %}
+                            Bei späterer Absage oder Nichterscheinen kann {{ contract_company }} ein Ausfallhonorar in Höhe von
+                            {{ contract_percent }} % der vereinbarten Vergütung verlangen, abzüglich ersparter Aufwendungen. Das Ausfallhonorar
+                            entfällt, wenn der Termin anderweitig vergeben werden kann oder ich die Verhinderung nicht zu vertreten habe
+                            (z.&nbsp;B. plötzliche Erkrankung, auf Verlangen nachzuweisen). Mir bleibt der Nachweis vorbehalten, dass ein
+                            geringerer Schaden entstanden ist.
+                            {% endif %}</p>
+                            <p><strong>4. Haftung.</strong> Ich beaufsichtige mein Tier während des Termins und hafte als Tierhalter nach den
+                            gesetzlichen Vorschriften; eine Tierhalterhaftpflichtversicherung wird empfohlen. {{ contract_company }} haftet nach
+                            den gesetzlichen Vorschriften.</p>
+                            <p><strong>5. Datenschutz.</strong> Die Verarbeitung meiner Daten erfolgt gemäß der Datenschutzerklärung.</p>
+                            <p style="color:var(--bs-secondary-color);">Version {{ contract_version }}</p>
+                        </div>
+                    </details>
+                    <div class="form-group" style="flex-direction:row; align-items:flex-start; gap:0.85rem; margin-bottom:0;">
+                        <input type="checkbox" id="contract_accepted" name="contract_accepted" value="1"
+                               style="margin-top:3px; flex-shrink:0; width:20px; height:20px; cursor:pointer; accent-color: var(--bs-primary);" required>
+                        <label for="contract_accepted" style="font-size:0.85rem; color:var(--bs-body-color); cursor:pointer; line-height:1.55;">
+                            <strong>Behandlungsvertrag — Pflichtfeld <span class="req">*</span></strong><br>
+                            Ich habe den Behandlungsvertrag gelesen und stimme ihm zu, insbesondere der Regelung zu Terminabsagen
+                            ({{ contract_hours }} Stunden).
+                        </label>
+                    </div>
+                </div>
+
                 {# DSGVO-Pflicht-Haken — Die Anmeldung lässt sich ohne aktiven
                    Haken weder clientseitig (HTML `required`) noch serverseitig
                    (Validierung in IntakeController) absenden. Der Link führt
@@ -619,9 +689,9 @@
                             Ich habe die
                             <a href="/datenschutz" target="_blank" rel="noopener"
                                style="color:var(--bs-primary); text-decoration:underline;">Datenschutzerklärung</a>
-                            gelesen und willige in die Verarbeitung meiner Daten zum Zweck der
-                            Terminvereinbarung und {% if is_trainer ?? false %}Betreuung meines Hundes{% else %}Behandlung meines Tieres{% endif %} ein
-                            (DSGVO Art. 6 Abs. 1 lit. a). Diese Einwilligung kann ich jederzeit widerrufen.
+                            gelesen und zur Kenntnis genommen. Meine Daten werden zur Terminvereinbarung und zur
+                            Durchführung der {% if is_trainer ?? false %}Betreuung meines Hundes{% else %}Behandlung meines Tieres{% endif %}
+                            verarbeitet (Art. 6 Abs. 1 lit. b DSGVO). Über meine Rechte, u.&nbsp;a. Auskunft und Löschung, informiert die Datenschutzerklärung.
                         </label>
                     </div>
                 </div>
