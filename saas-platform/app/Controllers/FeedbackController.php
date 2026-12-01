@@ -190,16 +190,28 @@ class FeedbackController extends Controller
             return;
         }
 
-        $adminName = $this->session->get('saas_user', 'TheraPano Support');
+        $this->storeAdminReply($id, $message);
+
+        $this->session->flash('success', 'Antwort gesendet.');
+        $this->redirect('/admin/feedback/' . $id);
+    }
+
+    /**
+     * Speichert eine Admin-Antwort und löst Benachrichtigungen aus
+     * (SaaS-Notification, Push an den Praxis-Nutzer, E-Mail an die Praxis).
+     * Gemeinsam genutzt von der Detailseite und der Support-Bubble.
+     */
+    private function storeAdminReply(int $id, string $message): string
+    {
+        $adminName = (string)$this->session->get('saas_user', 'TheraPano Support');
 
         $this->db->execute(
             "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'admin', ?, ?)",
             [$id, $adminName, $message]
         );
 
-        // Mark feedback as having unread reply for tenant, set status to in_progress if still open
         $this->db->execute(
-            "UPDATE feedback SET unread_replies = 1, status = IF(status = 'open', 'in_progress', status) WHERE id = ?",
+            "UPDATE feedback SET unread_replies = 1, is_read = 1, status = IF(status = 'open', 'in_progress', status) WHERE id = ?",
             [$id]
         );
 
@@ -250,8 +262,99 @@ class FeedbackController extends Controller
             error_log('[FeedbackController::reply] customer mail: ' . $e->getMessage());
         }
 
-        $this->session->flash('success', 'Antwort gesendet.');
-        $this->redirect('/admin/feedback/' . $id);
+        return $adminName;
+    }
+
+    // ── Support-Bubble (JSON) ──────────────────────────────────────────────
+    /** GET /api/admin/support/threads — Liste der letzten Konversationen */
+    public function apiThreads(array $params = []): void
+    {
+        $this->requireAuth();
+        $rows = $this->db->fetchAll(
+            "SELECT f.id, f.tenant_name, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at,
+                    COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC LIMIT 1), f.created_at) AS last_at,
+                    (SELECT r.sender_type FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_sender,
+                    (SELECT r.message FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_message
+             FROM feedback f
+             WHERE f.status IN ('open','in_progress')
+             ORDER BY last_at DESC
+             LIMIT 30"
+        );
+        $items = [];
+        foreach ($rows as $r) {
+            $lastIsTenant = ($r['last_sender'] ?? 'tenant') !== 'admin';   // wartet auf Antwort
+            $text = html_entity_decode((string)($r['last_message'] ?? $r['message']), ENT_QUOTES, 'UTF-8');
+            $items[] = [
+                'id'           => (int)$r['id'],
+                'tenant'       => (string)($r['tenant_name'] ?: 'Unbekannte Praxis'),
+                'subject'      => (string)($r['subject'] ?? ''),
+                'preview'      => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? ''), 0, 110),
+                'status'       => (string)$r['status'],
+                'priority'     => (string)($r['priority'] ?? 'normal'),
+                'needs_reply'  => $lastIsTenant,
+                'unread'       => !(int)$r['is_read'],
+                'last_at'      => (string)$r['last_at'],
+            ];
+        }
+        $waiting = count(array_filter($items, static fn(array $i): bool => $i['needs_reply']));
+        $this->json(['success' => true, 'items' => $items, 'waiting' => $waiting]);
+    }
+
+    /** GET /api/admin/support/threads/{id} — Verlauf einer Konversation */
+    public function apiThread(array $params = []): void
+    {
+        $this->requireAuth();
+        $id = (int)($params['id'] ?? 0);
+        $f  = $this->db->fetch("SELECT * FROM feedback WHERE id = ?", [$id]);
+        if (!$f) {
+            $this->json(['success' => false, 'message' => 'Anfrage nicht gefunden.'], 404);
+        }
+        if (!(int)$f['is_read']) {
+            $this->db->execute("UPDATE feedback SET is_read = 1, read_at = NOW() WHERE id = ?", [$id]);
+        }
+        $messages = [[
+            'from'    => 'tenant',
+            'name'    => (string)($f['user_name'] ?: $f['tenant_name'] ?: 'Praxis'),
+            'message' => html_entity_decode((string)$f['message'], ENT_QUOTES, 'UTF-8'),
+            'at'      => (string)$f['created_at'],
+        ]];
+        foreach ($this->db->fetchAll("SELECT sender_type, sender_name, message, created_at FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC, id ASC", [$id]) as $r) {
+            $messages[] = [
+                'from'    => $r['sender_type'] === 'admin' ? 'admin' : 'tenant',
+                'name'    => (string)$r['sender_name'],
+                'message' => $r['sender_type'] === 'admin' ? (string)$r['message'] : html_entity_decode((string)$r['message'], ENT_QUOTES, 'UTF-8'),
+                'at'      => (string)$r['created_at'],
+            ];
+        }
+        $this->json([
+            'success'  => true,
+            'thread'   => [
+                'id'      => $id,
+                'tenant'  => (string)($f['tenant_name'] ?: 'Unbekannte Praxis'),
+                'subject' => (string)($f['subject'] ?? ''),
+                'status'  => (string)$f['status'],
+            ],
+            'messages' => $messages,
+        ]);
+    }
+
+    /** POST /api/admin/support/threads/{id}/reply — Antwort aus der Bubble */
+    public function apiReply(array $params = []): void
+    {
+        $this->requireAuth();
+        $this->verifyCsrf();
+        $id      = (int)($params['id'] ?? 0);
+        $message = trim((string)($_POST['message'] ?? ''));
+        if ($id === 0 || $message === '') {
+            $this->json(['success' => false, 'message' => 'Nachricht darf nicht leer sein.'], 422);
+        }
+        if (!$this->db->fetch("SELECT id FROM feedback WHERE id = ?", [$id])) {
+            $this->json(['success' => false, 'message' => 'Anfrage nicht gefunden.'], 404);
+        }
+        $name = $this->storeAdminReply($id, $message);
+        $this->json(['success' => true, 'reply' => [
+            'from' => 'admin', 'name' => $name, 'message' => $message, 'at' => date('Y-m-d H:i:s'),
+        ]]);
     }
 
     public function apiUnreadCount(array $params = []): void

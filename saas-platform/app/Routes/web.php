@@ -241,6 +241,9 @@ $router->post('/admin/feedback/{id}/status',       [FeedbackController::class, '
 $router->post('/admin/feedback/{id}/delete',       [FeedbackController::class, 'delete']);
 $router->post('/admin/feedback/mark-all-read',     [FeedbackController::class, 'markAllRead']);
 $router->get('/api/admin/feedback/unread-count',   [FeedbackController::class, 'apiUnreadCount']);
+$router->get('/api/admin/support/threads',             [FeedbackController::class, 'apiThreads']);
+$router->get('/api/admin/support/threads/{id}',        [FeedbackController::class, 'apiThread']);
+$router->post('/api/admin/support/threads/{id}/reply', [FeedbackController::class, 'apiReply']);
 
 // ── Public Feedback API (called by TierPhysio App) ──────────────────────────
 $router->post('/api/feedback',                     [FeedbackController::class, 'apiSubmit']);
