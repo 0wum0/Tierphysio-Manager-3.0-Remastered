@@ -89,13 +89,14 @@ class SubscriptionRepository
         );
     }
 
+    /** Monatlich wiederkehrender Umsatz (MRR): Monatsabos voll, Jahresabos anteilig (1/12). */
     public function revenueThisMonth(): float
     {
         $result = $this->db->fetchColumn(
-            "SELECT SUM(amount) FROM subscriptions
-             WHERE status = 'active' AND billing_cycle = 'monthly'"
+            "SELECT SUM(CASE WHEN billing_cycle = 'yearly' THEN amount / 12 ELSE amount END) FROM subscriptions
+             WHERE status = 'active' AND billing_cycle IN ('monthly','yearly')"
         );
-        return (float)($result ?? 0);
+        return round((float)($result ?? 0), 2);
     }
 
     public function revenueThisYear(): float

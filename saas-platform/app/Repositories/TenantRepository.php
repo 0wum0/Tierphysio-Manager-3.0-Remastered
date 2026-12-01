@@ -239,6 +239,58 @@ class TenantRepository
         $this->db->execute("DELETE FROM tenants WHERE id = ?", [$id]);
     }
 
+    /** Gefilterte Liste (Suche + Status) mit denselben Joins wie all() — für die Praxen-Übersicht. */
+    public function listFiltered(string $search, string $status, int $limit, int $offset): array
+    {
+        [$where, $args] = $this->filterSql($search, $status);
+        try {
+            return $this->db->fetchAll(
+                "SELECT t.*, p.name AS plan_name, p.slug AS plan_slug,
+                        s.status AS sub_status, s.grandfathered_price, s.grandfathered_reason,
+                        s.trial_ends_at AS sub_trial_ends_at, s.next_billing
+                 FROM tenants t
+                 LEFT JOIN plans p ON p.id = t.plan_id
+                 LEFT JOIN subscriptions s ON s.tenant_id = t.id
+                     AND s.id = (SELECT id FROM subscriptions WHERE tenant_id = t.id ORDER BY created_at DESC LIMIT 1)
+                 {$where}
+                 ORDER BY t.created_at DESC
+                 LIMIT ? OFFSET ?",
+                array_merge($args, [$limit, $offset])
+            );
+        } catch (\Throwable) {
+            return $this->db->fetchAll(
+                "SELECT t.*, p.name AS plan_name, p.slug AS plan_slug
+                 FROM tenants t LEFT JOIN plans p ON p.id = t.plan_id
+                 {$where}
+                 ORDER BY t.created_at DESC
+                 LIMIT ? OFFSET ?",
+                array_merge($args, [$limit, $offset])
+            );
+        }
+    }
+
+    public function countFiltered(string $search, string $status): int
+    {
+        [$where, $args] = $this->filterSql($search, $status);
+        return (int)$this->db->fetchColumn("SELECT COUNT(*) FROM tenants t {$where}", $args);
+    }
+
+    /** @return array{0:string,1:array} */
+    private function filterSql(string $search, string $status): array
+    {
+        $cond = []; $args = [];
+        if ($search !== '') {
+            $like = '%' . addcslashes($search, '%_\\') . '%';
+            $cond[] = '(t.practice_name LIKE ? OR t.owner_name LIKE ? OR t.email LIKE ? OR t.city LIKE ?)';
+            array_push($args, $like, $like, $like, $like);
+        }
+        if ($status !== '' && in_array($status, ['active', 'trial', 'pending', 'paused', 'cancelled', 'suspended'], true)) {
+            $cond[] = 't.status = ?';
+            $args[] = $status;
+        }
+        return [$cond ? 'WHERE ' . implode(' AND ', $cond) : '', $args];
+    }
+
     public function search(string $term): array
     {
         $like = "%{$term}%";

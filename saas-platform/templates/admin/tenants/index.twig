@@ -2,15 +2,16 @@
 {% set active_nav = 'tenants' %}
 
 {% block content %}
-<div class="d-flex align-items-center justify-content-between mb-4">
-    <div>
-        <p class="text-secondary mb-0" style="font-size:.875rem;">{{ total }} Praxen insgesamt</p>
-    </div>
-    <div class="d-flex gap-2">
+{% set statusDe = {'active':'Aktiv','trial':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','trialing':'Testphase','past_due':'Zahlung überfällig','grace':'Karenzzeit','founders_discount':'Founder-Preis'} %}
+{% set qs = (search ? '&q=' ~ search|url_encode : '') %}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <p class="text-secondary mb-0" style="font-size:.875rem;">{{ total }} {{ total == 1 ? 'Praxis' : 'Praxen' }}{% if search or status %} gefunden{% else %} insgesamt{% endif %}</p>
+    <div class="d-flex gap-2 flex-wrap">
         <form method="GET" action="/admin/tenants" class="d-flex gap-2">
-            <input type="text" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Suche..." style="width:220px;">
-            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i></button>
-            {% if search %}<a href="/admin/tenants" class="btn btn-sm btn-outline-secondary"><i class="bi bi-x"></i></a>{% endif %}
+            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+            <input type="search" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Name, E-Mail oder Ort suchen …" style="width:240px;" aria-label="Praxen suchen">
+            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Suchen"><i class="bi bi-search"></i></button>
+            {% if search %}<a href="/admin/tenants{{ status ? '?status=' ~ status : '' }}" class="btn btn-sm btn-outline-secondary" aria-label="Suche zurücksetzen"><i class="bi bi-x"></i></a>{% endif %}
         </form>
         <form method="POST" action="/admin/tenants/fix-storage" onsubmit="return confirm('Storage-Ordner für alle Praxen ohne Ordner anlegen?');">
             <input type="hidden" name="_csrf" value="{{ csrf_token }}">
@@ -22,6 +23,16 @@
             <i class="bi bi-plus-lg me-1"></i>Neue Praxis
         </a>
     </div>
+</div>
+
+<div class="d-flex gap-2 flex-wrap mb-3" role="tablist" aria-label="Nach Status filtern">
+    {% set tabs = [['', 'Alle', counts.total], ['active', 'Aktiv', counts.active], ['trial', 'Testphase', counts.trial], ['pending', 'Ausstehend', counts.pending], ['paused', 'Pausiert', counts.paused], ['suspended', 'Gesperrt', counts.suspended], ['cancelled', 'Gekündigt', counts.cancelled]] %}
+    {% for t in tabs %}{% if t[0] == '' or t[2] > 0 %}
+    <a href="/admin/tenants{{ t[0] or search ? '?' : '' }}{{ t[0] ? 'status=' ~ t[0] : '' }}{{ t[0] and search ? '&' : '' }}{{ search ? 'q=' ~ search|url_encode : '' }}"
+       class="btn btn-sm {{ status == t[0] ? 'btn-primary' : 'btn-outline-secondary' }}" role="tab" aria-selected="{{ status == t[0] ? 'true' : 'false' }}">
+        {{ t[1] }} <span class="opacity-75">{{ t[2] }}</span>
+    </a>
+    {% endif %}{% endfor %}
 </div>
 
 <div class="card">
@@ -57,7 +68,7 @@
                     <td class="px-4 text-secondary" style="font-size:.8rem;">{{ tenant.id }}</td>
                     <td>
                         <div class="fw-medium">
-                            {{ tenant.practice_name }}
+                            <a href="/admin/tenants/{{ tenant.id }}" class="text-reset text-decoration-none">{{ tenant.practice_name }}</a>
                             {% if tenant.is_founder %}
                             <span title="Early-Tester Founder ({{ tenant.grandfathered_price ?? '39'}}€/Monat)" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px;vertical-align:2px;letter-spacing:.03em;">★ FOUNDER</span>
                             {% endif %}
@@ -75,9 +86,9 @@
                         {% endif %}
                     </td>
                     <td>
-                        <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ tenant.status }}</span>
+                        <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ statusDe[tenant.status] ?? tenant.status }}</span>
                         {% if tenant.sub_status and tenant.sub_status != tenant.status %}
-                        <span class="badge {{ statusMap[tenant.sub_status] ?? 'bg-secondary' }} fs-xxs">{{ tenant.sub_status }}</span>
+                        <span class="badge {{ statusMap[tenant.sub_status] ?? 'bg-secondary' }} fs-xxs">{{ statusDe[tenant.sub_status] ?? tenant.sub_status }}</span>
                         {% endif %}
                     </td>
                     <td style="font-size:.75rem;">
@@ -100,7 +111,7 @@
                     </td>
                     <td class="text-secondary" style="font-size:.8rem;">{{ tenant.created_at|date('d.m.Y') }}</td>
                     <td>
-                        <a href="/admin/tenants/{{ tenant.id }}" class="btn btn-sm btn-outline-secondary">
+                        <a href="/admin/tenants/{{ tenant.id }}" class="btn btn-sm btn-outline-secondary" aria-label="Praxis öffnen" title="Praxis öffnen">
                             <i class="bi bi-eye"></i>
                         </a>
                     </td>
@@ -109,8 +120,10 @@
                 <tr>
                     <td colspan="8" class="text-center text-secondary py-5">
                         <i class="bi bi-building d-block mb-2" style="font-size:2rem;"></i>
-                        Noch keine Praxen vorhanden.
-                        <a href="/admin/tenants/create" class="d-block mt-2">Erste Praxis erstellen</a>
+                        {% if search or status %}Keine Praxis passt zu dieser Auswahl.
+                        <a href="/admin/tenants" class="d-block mt-2">Filter zurücksetzen</a>
+                        {% else %}Noch keine Praxen vorhanden.
+                        <a href="/admin/tenants/create" class="d-block mt-2">Erste Praxis erstellen</a>{% endif %}
                     </td>
                 </tr>
                 {% endfor %}
@@ -123,12 +136,12 @@
         <span class="text-secondary" style="font-size:.8rem;">Seite {{ page }} von {{ pages }}</span>
         <div class="d-flex gap-1">
             {% if page > 1 %}
-                <a href="/admin/tenants?page={{ page - 1 }}{% if search %}&q={{ search }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+                <a href="/admin/tenants?page={{ page - 1 }}{% if status %}&status={{ status }}{% endif %}{{ qs }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-chevron-left"></i>
                 </a>
             {% endif %}
             {% if page < pages %}
-                <a href="/admin/tenants?page={{ page + 1 }}{% if search %}&q={{ search }}{% endif %}" class="btn btn-sm btn-outline-secondary">
+                <a href="/admin/tenants?page={{ page + 1 }}{% if status %}&status={{ status }}{% endif %}{{ qs }}" class="btn btn-sm btn-outline-secondary">
                     <i class="bi bi-chevron-right"></i>
                 </a>
             {% endif %}

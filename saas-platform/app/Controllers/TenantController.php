@@ -59,25 +59,24 @@ class TenantController extends Controller
         $this->requireAuth();
 
         $search  = trim($this->get('q', ''));
+        $status  = trim($this->get('status', ''));
         $page    = max(1, (int)$this->get('page', 1));
         $perPage = 25;
-        $offset  = ($page - 1) * $perPage;
 
-        if ($search !== '') {
-            $tenants = $this->tenantRepo->search($search);
-            $total   = count($tenants);
-        } else {
-            $tenants = $this->tenantRepo->all($perPage, $offset);
-            $total   = $this->tenantRepo->count();
-        }
+        $total = $this->tenantRepo->countFiltered($search, $status);
+        $pages = max(1, (int)ceil($total / $perPage));
+        $page  = min($page, $pages);
+        $tenants = $this->tenantRepo->listFiltered($search, $status, $perPage, ($page - 1) * $perPage);
 
         $this->render('admin/tenants/index.twig', [
             'tenants'    => $tenants,
             'total'      => $total,
             'page'       => $page,
             'per_page'   => $perPage,
-            'pages'      => (int)ceil($total / $perPage),
+            'pages'      => $pages,
             'search'     => $search,
+            'status'     => $status,
+            'counts'     => $this->tenantRepo->getStats(),
             'page_title' => 'Praxen verwalten',
         ]);
     }

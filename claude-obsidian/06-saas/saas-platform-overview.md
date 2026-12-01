@@ -91,3 +91,11 @@ In `saas-platform/app/Routes/web.php` registriert:
 - Bubble-Kopf: Praxisname ist Link auf `/admin/tenants/{tenant_id}`; Auswahlfeld ändert den Bearbeitungsstand (`POST /api/admin/support/threads/{id}/status`); „Erledigt/Geschlossen“ entfernt die Anfrage aus der Bubble-Liste.
 - Handy: Panel folgt `visualViewport` (Tastatur verdeckt nichts mehr).
 - 403/404 und Demo (`errors/*.twig`, `demo/index.twig`) im neuen Markendesign, lokales Bootstrap statt CDN.
+
+### Review Dashboard + Praxen (Dez 2026)
+- **Dashboard-Umsatzverlauf** hatte eine falsche Monatslogik (`MONTH(started_at) <= Monat` ignorierte das Jahr) → jetzt Datumsvergleich; Jahresabos zählen anteilig (1/12), `SubscriptionRepository::revenueThisMonth()` = MRR inkl. Jahresabos.
+- Top-Praxen: keine Dubletten mehr bei mehreren aktiven Abos; Tarif-Verteilung „Ohne Tarif“ statt leerem Label; Monatsnamen deutsch.
+- Chart.js lokal (`public/js/vendor/chart.umd.js`) statt CDN, Diagramme theme-abhängig (Hell/Dunkel), Hinweis statt leerer Fläche wenn nicht ladbar.
+- **Praxen-Liste**: Suche und Seitenzahl hingen nicht zusammen (Suche ignorierte Paginierung, max. 50, ohne Abo-Daten) → `TenantRepository::listFiltered/countFiltered`, Status-Filter mit Zählern, Suche auch nach Ort, deutsche Statusnamen, Praxisname verlinkt, URL-Encoding der Suche.
+- `sa/scripts/core/smartApp.js`: Absturz wegen fehlendem `.main-content` auf jeder Admin-Seite behoben (stoppte die restliche SmartAdmin-Initialisierung).
+- Churn („Kündigungen diesen Monat“) zählt Praxen mit Status `cancelled` und `updated_at` im Monat – ungenau, solange es kein `cancelled_at` gibt (TODO).

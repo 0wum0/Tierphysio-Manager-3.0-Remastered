@@ -88,6 +88,8 @@ class DashboardController extends Controller
         ]);
     }
 
+    private const MONTHS = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+
     private function buildRevenueChart(): array
     {
         $labels = [];
@@ -96,7 +98,7 @@ class DashboardController extends Controller
             $ts     = strtotime("-{$i} months");
             $year   = (int)date('Y', $ts);
             $month  = (int)date('n', $ts);
-            $labels[] = date('M Y', $ts);
+            $labels[] = self::MONTHS[(int)date('n', $ts) - 1] . ' ' . date('y', $ts);
 
             try {
                 $snapshot = $this->db->fetch(
@@ -112,12 +114,13 @@ class DashboardController extends Controller
             } else {
                 try {
                     $sum = $this->db->fetchColumn(
-                        "SELECT COALESCE(SUM(s.amount),0) FROM subscriptions s
+                        "SELECT COALESCE(SUM(CASE WHEN s.billing_cycle = 'yearly' THEN s.amount / 12 ELSE s.amount END),0)
+                         FROM subscriptions s
                          WHERE s.status = 'active'
                            AND s.billing_cycle != 'lifetime'
-                           AND YEAR(s.started_at) <= ? AND MONTH(s.started_at) <= ?
-                           AND (s.ends_at IS NULL OR (YEAR(s.ends_at) >= ? AND MONTH(s.ends_at) >= ?))",
-                        [$year, $month, $year, $month]
+                           AND DATE(s.started_at) <= LAST_DAY(?)
+                           AND (s.ends_at IS NULL OR DATE(s.ends_at) >= ?)",
+                        [sprintf('%04d-%02d-01', $year, $month), sprintf('%04d-%02d-01', $year, $month)]
                     );
                 } catch (\Throwable) {
                     $sum = 0;
@@ -136,7 +139,7 @@ class DashboardController extends Controller
             $ts     = strtotime("-{$i} months");
             $year   = (int)date('Y', $ts);
             $month  = (int)date('n', $ts);
-            $labels[] = date('M Y', $ts);
+            $labels[] = self::MONTHS[(int)date('n', $ts) - 1] . ' ' . date('y', $ts);
             $count = $this->db->fetchColumn(
                 "SELECT COUNT(*) FROM tenants WHERE YEAR(created_at) = ? AND MONTH(created_at) = ?",
                 [$year, $month]
@@ -156,7 +159,7 @@ class DashboardController extends Controller
              GROUP BY p.id, p.name
              ORDER BY cnt DESC"
         );
-        $labels = array_column($rows, 'name');
+        $labels = array_map(fn($r) => $r['name'] ?? 'Ohne Tarif', $rows);
         $data   = array_map(fn($r) => (int)$r['cnt'], $rows);
         return ['labels' => $labels, 'data' => $data];
     }
@@ -245,7 +248,10 @@ class DashboardController extends Controller
                     p.name AS plan_name, s.amount, s.billing_cycle
              FROM tenants t
              LEFT JOIN plans p ON p.id = t.plan_id
-             LEFT JOIN subscriptions s ON s.tenant_id = t.id AND s.status = 'active'
+             LEFT JOIN subscriptions s ON s.id = (
+                 SELECT s2.id FROM subscriptions s2
+                 WHERE s2.tenant_id = t.id AND s2.status = 'active'
+                 ORDER BY s2.amount DESC, s2.id DESC LIMIT 1)
              WHERE t.status = 'active'
              ORDER BY s.amount DESC, t.created_at DESC
              LIMIT ?",

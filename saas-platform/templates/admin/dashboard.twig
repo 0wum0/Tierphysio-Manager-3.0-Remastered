@@ -42,7 +42,7 @@
     {% if trial_expiring|length > 0 %}
     <div class="alert alert-warning d-flex align-items-center gap-2 py-2 mb-0" role="alert">
         <svg class="sa-icon flex-shrink-0"><use href="/sa/icons/sprite.svg#alert-triangle"></use></svg>
-        <span><strong>{{ trial_expiring|length }} Praxis/Praxen</strong> beenden die Testphase in den nächsten 7 Tagen.</span>
+        <span><strong>{{ trial_expiring|length }} {{ trial_expiring|length == 1 ? 'Praxis beendet' : 'Praxen beenden' }}</strong> die Testphase in den nächsten 7 Tagen.</span>
         <a href="#trial-expiry" class="ms-2 fw-600 alert-link">↓ Anzeigen</a>
     </div>
     {% endif %}
@@ -56,7 +56,7 @@
     {% if stats.pending > 0 %}
     <div class="alert alert-info d-flex align-items-center gap-2 py-2 mb-0" role="alert">
         <svg class="sa-icon flex-shrink-0"><use href="/sa/icons/sprite.svg#user-plus"></use></svg>
-        <span><strong>{{ stats.pending }} ausstehende Praxis-Registrierung(en)</strong> warten auf Freigabe.</span>
+        <span><strong>{{ stats.pending }} {{ stats.pending == 1 ? 'ausstehende Praxis-Registrierung wartet' : 'ausstehende Praxis-Registrierungen warten' }}</strong> auf Freigabe.</span>
         <a href="/admin/tenants?status=pending" class="ms-2 fw-600 alert-link">Freigeben →</a>
     </div>
     {% endif %}
@@ -114,9 +114,9 @@
             <div class="tp-kpi__value {% if stats.trial_expiring_soon > 0 %}tp-kpi__value--yellow{% endif %}">{{ stats.trial_expiring_soon }}</div>
             <div class="tp-kpi__sub">
                 {% if stats.churn_this_month > 0 %}
-                <span class="tp-kpi__sub-down">{{ stats.churn_this_month }} Kündigungen diesen Monat</span>
+                <span class="tp-kpi__sub-down">{{ stats.churn_this_month }} {{ stats.churn_this_month == 1 ? 'Kündigung' : 'Kündigungen' }} diesen Monat</span>
                 {% else %}
-                <span class="tp-kpi__sub-up">{{ stats.churn_this_month }} Kündigungen diesen Monat</span>
+                <span class="tp-kpi__sub-up">{{ stats.churn_this_month }} {{ stats.churn_this_month == 1 ? 'Kündigung' : 'Kündigungen' }} diesen Monat</span>
                 {% endif %}
             </div>
         </div>
@@ -128,7 +128,7 @@
             </div>
             <div class="tp-kpi__label">Neues Feedback</div>
             <div class="tp-kpi__value tp-kpi__value--purple">{{ stats.unread_feedback }}</div>
-            <div class="tp-kpi__sub">{{ stats.suspended }} Praxen gesperrt</div>
+            <div class="tp-kpi__sub">{{ stats.suspended }} {{ stats.suspended == 1 ? 'Praxis' : 'Praxen' }} gesperrt</div>
         </div>
     </div>
 </div>
@@ -571,10 +571,19 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script src="/js/vendor/chart.umd.js?v=4.4.3"></script>
 <script>
-Chart.defaults.color = '#64748b';
-Chart.defaults.borderColor = '#1f2d3d';
+if (typeof Chart === 'undefined') {
+    document.querySelectorAll('canvas').forEach(function (c) {
+        var m = document.createElement('div'); m.className = 'text-muted fs-sm py-3 text-center';
+        m.textContent = 'Diagramm konnte nicht geladen werden.'; c.replaceWith(m);
+    });
+    window.Chart = function () {}; window.Chart.defaults = { font: {} };
+}
+const _light = document.documentElement.getAttribute('data-bs-theme') === 'light';
+const GRID = _light ? '#e2e8f0' : '#1f2d3d';
+Chart.defaults.color = _light ? '#475569' : '#94a3b8';
+Chart.defaults.borderColor = GRID;
 Chart.defaults.font.family = "'Inter', sans-serif";
 
 const CHART_COLORS = ['#6EA8FE','#a78bfa','#6ee7b7','#fde68a','#f87171','#7dd3fc','#fdba74','#c4b5fd'];
@@ -607,8 +616,8 @@ const CHART_COLORS = ['#6EA8FE','#a78bfa','#6ee7b7','#fde68a','#f87171','#7dd3fc
                 tooltip: { callbacks: { label: ctx => ' ' + ctx.parsed.y.toLocaleString('de-DE',{minimumFractionDigits:2}) + ' €' } }
             },
             scales: {
-                x: { grid: { color: '#1f2d3d' }, ticks: { font: { size: 10 } } },
-                y: { grid: { color: '#1f2d3d' }, ticks: { font: { size: 10 }, callback: v => v.toLocaleString('de-DE') + ' €' } }
+                x: { grid: { color: GRID }, ticks: { font: { size: 10 } } },
+                y: { grid: { color: GRID }, ticks: { font: { size: 10 }, callback: v => v.toLocaleString('de-DE') + ' €' } }
             }
         }
     });
@@ -637,7 +646,7 @@ const CHART_COLORS = ['#6EA8FE','#a78bfa','#6ee7b7','#fde68a','#f87171','#7dd3fc
             plugins: { legend: { display: false } },
             scales: {
                 x: { grid: { display: false }, ticks: { font: { size: 10 } } },
-                y: { grid: { color: '#1f2d3d' }, ticks: { font: { size: 10 }, stepSize: 1 } }
+                y: { grid: { color: GRID }, ticks: { font: { size: 10 }, stepSize: 1 } }
             }
         }
     });

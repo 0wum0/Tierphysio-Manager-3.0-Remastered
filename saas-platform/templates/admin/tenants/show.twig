@@ -2,6 +2,7 @@
 {% set active_nav = 'tenants' %}
 
 {% block content %}
+{% set statusDe = {'active':'Aktiv','trial':'Testphase','trialing':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','past_due':'Zahlung überfällig','grace':'Karenzzeit','expired':'Abgelaufen'} %}
 {% set statusMap = {
     'active':    'badge-active',
     'trial':     'badge-trial',
@@ -59,7 +60,7 @@
         <div class="card mb-3">
             <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
                 <span class="fw-semibold">Praxis-Informationen</span>
-                <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ tenant.status }}</span>
+                <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ statusDe[tenant.status] ?? tenant.status }}</span>
             </div>
             <div class="card-body px-4 py-3">
                 <div class="row g-3">
@@ -166,7 +167,7 @@
                             </td>
                             <td>
                                 {% set subStatus = {'active':'badge-active','trial':'badge-paused','trialing':'badge-paused','cancelled':'badge-cancelled','past_due':'badge-pending','expired':'badge-cancelled','suspended':'badge-cancelled'} %}
-                                <span class="badge {{ subStatus[sub.status] ?? 'bg-secondary' }}">{{ sub.status }}</span>
+                                <span class="badge {{ subStatus[sub.status] ?? 'bg-secondary' }}">{{ statusDe[sub.status] ?? sub.status }}</span>
                             </td>
                             <td style="font-size:.8rem;">{{ sub.started_at|date('d.m.Y') }}</td>
                             <td style="font-size:.8rem;">{{ sub.ends_at ? sub.ends_at|date('d.m.Y') : '–' }}</td>

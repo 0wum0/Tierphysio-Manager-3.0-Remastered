@@ -95,9 +95,9 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
         });
         /* Add class to app-content if sortable is active */
-        document.querySelector('.main-content').classList.add('sortable-active');
+        var _mc = document.querySelector('.main-content'); if (_mc) _mc.classList.add('sortable-active');
     } else {
-        document.querySelector('.main-content').classList.add('sortable-inactive');
+        var _mc2 = document.querySelector('.main-content'); if (_mc2) _mc2.classList.add('sortable-inactive');
     }
 
 
