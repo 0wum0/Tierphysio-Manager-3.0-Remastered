@@ -114,6 +114,43 @@ class MailService
         }
     }
 
+    /**
+     * Bestätigung an die Praxis: Support hat geantwortet. Wirft nie — Fehler werden geloggt.
+     */
+    public function sendSupportReplied(string $to, string $practiceName, string $subject, string $replyText, string $adminName = 'TheraPano Support'): bool
+    {
+        try {
+            if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                return false;
+            }
+            $e   = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+            $ref = $subject !== '' ? ' zu „' . mb_substr($subject, 0, 80) . '“' : '';
+            $url = 'https://app.therapano.de';
+            $mail = $this->mailer();
+            $mail->Timeout = 8;
+            $mail->addAddress($to, $practiceName);
+            $mail->Subject = 'Ihre Support-Anfrage wurde beantwortet – TheraPano';
+            $mail->isHTML(true);
+            $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#0f172a">'
+                . '<div style="background:#2563eb;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700">Ihre Support-Anfrage wurde beantwortet</div>'
+                . '<div style="border:1px solid #e2e8f0;border-top:0;padding:18px;border-radius:0 0 10px 10px">'
+                . '<p>Hallo ' . $e($practiceName !== '' ? $practiceName : 'liebes Praxisteam') . ',</p>'
+                . '<p>unser Support hat auf Ihre Anfrage' . $e($ref) . ' geantwortet:</p>'
+                . '<div style="padding:14px;background:#f8fafc;border-left:4px solid #2563eb;white-space:pre-wrap">' . $e($replyText) . '</div>'
+                . '<p style="font-size:13px;color:#64748b">&ndash; ' . $e($adminName) . '</p>'
+                . '<p>Sie können direkt in TheraPano im Support-Chat weiterschreiben:</p>'
+                . '<p><a href="' . $url . '" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">TheraPano öffnen</a></p>'
+                . '<p style="font-size:12px;color:#94a3b8">Bitte antworten Sie nicht auf diese E-Mail, sondern im Support-Chat in der App.</p>'
+                . '</div></div>';
+            $mail->AltBody = "Ihre Support-Anfrage$ref wurde beantwortet:\n\n$replyText\n\n– $adminName\n\nWeiterschreiben im Support-Chat: $url\n";
+            $mail->send();
+            return true;
+        } catch (\Throwable $ex) {
+            error_log('[MailService::sendSupportReplied] ' . $ex->getMessage());
+            return false;
+        }
+    }
+
     public function sendWelcome(
         string $email,
         string $name,

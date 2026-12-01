@@ -235,6 +235,21 @@ class FeedbackController extends Controller
             }
         } catch (\Throwable) {}
 
+        // E-Mail an die Praxis: Anfrage wurde beantwortet
+        try {
+            $mf = $this->db->fetch(
+                "SELECT f.email, f.tenant_name, f.subject, t.email AS tenant_email
+                 FROM feedback f LEFT JOIN tenants t ON t.id = f.tenant_id WHERE f.id = ?",
+                [$id]
+            );
+            $to = trim((string)(($mf['email'] ?? '') ?: ($mf['tenant_email'] ?? '')));
+            if ($mf && $to !== '') {
+                $this->mail->sendSupportReplied($to, (string)($mf['tenant_name'] ?? ''), (string)($mf['subject'] ?? ''), $message, (string)$adminName);
+            }
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController::reply] customer mail: ' . $e->getMessage());
+        }
+
         $this->session->flash('success', 'Antwort gesendet.');
         $this->redirect('/admin/feedback/' . $id);
     }
