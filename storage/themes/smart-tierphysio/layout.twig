@@ -2317,16 +2317,21 @@ body[data-chat-bar="1"] #feedback-fab-wrap { bottom: 5rem; }
 #feedback-fab:active { transform: scale(.95); }
 
 /* ── Modal ── */
-#feedback-modal .modal-header { border-bottom:1px solid rgba(255,255,255,.1); }
-#feedback-modal .modal-footer { border-top:1px solid rgba(255,255,255,.1); }
-#feedback-modal .nav-tabs { border-bottom:1px solid rgba(255,255,255,.1); }
-#feedback-modal .nav-link { color:rgba(255,255,255,.6);font-size:.82rem;padding:.4rem .9rem; }
-#feedback-modal .nav-link.active { color:#fff;border-color:transparent transparent var(--bs-primary); }
+#feedback-modal .modal-content { background:var(--bs-body-bg);color:var(--bs-body-color); }
+#feedback-modal .form-control,#feedback-modal .form-select { color:var(--bs-body-color); }
+#feedback-modal ::placeholder { color:var(--bs-secondary-color);opacity:1; }
+#feedback-modal .modal-header { border-bottom:1px solid var(--bs-border-color); }
+#feedback-modal .modal-footer { border-top:1px solid var(--bs-border-color); }
+#feedback-modal .nav-tabs { border-bottom:1px solid var(--bs-border-color);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none; }
+#feedback-modal .nav-tabs::-webkit-scrollbar { display:none; }
+#feedback-modal .nav-link { white-space:nowrap; }
+#feedback-modal .nav-link { color:var(--bs-secondary-color);font-size:.82rem;padding:.4rem .7rem; }
+#feedback-modal .nav-link.active { color:var(--bs-body-color);font-weight:600;border-color:transparent transparent var(--bs-primary); }
 #feedback-modal select,
 #feedback-modal textarea,
 #feedback-modal input[type="text"],
 #feedback-modal input[type="file"] {
-    background:var(--bs-body-bg);border-color:rgba(255,255,255,.15);color:var(--bs-body-color);
+    background:var(--bs-body-bg);border-color:var(--bs-border-color);color:var(--bs-body-color);
 }
 #feedback-modal select:focus,#feedback-modal textarea:focus,#feedback-modal input:focus {
     border-color:var(--bs-primary);box-shadow:0 0 0 3px rgba(37,99,235,.2);
@@ -2336,38 +2341,40 @@ body[data-chat-bar="1"] #feedback-fab-wrap { bottom: 5rem; }
 #feedback-success { display:none; }
 
 /* ── Chat thread ── */
-.fb-thread { max-height:min(52vh,420px);min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:.15rem;padding:.75rem .85rem;
-  background:#0b141a;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:18px 18px; }
-.fb-day { align-self:center;margin:.55rem 0 .4rem;padding:.18rem .7rem;border-radius:.5rem;background:rgba(255,255,255,.09);color:rgba(255,255,255,.7);font-size:.68rem;font-weight:600; }
+.fb-thread { --fbc-bg:#0b141a;--fbc-me:#005c4b;--fbc-them:#202c33;--fbc-tx:#e9edef;--fbc-dim:rgba(233,237,239,.6);--fbc-chip:rgba(255,255,255,.09);--fbc-dot:rgba(255,255,255,.035);
+  max-height:min(52vh,420px);min-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:.15rem;padding:.75rem .85rem;
+  background-color:var(--fbc-bg);background-image:radial-gradient(var(--fbc-dot) 1px,transparent 1px);background-size:18px 18px; }
+html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc-them:#ffffff;--fbc-tx:#111b21;--fbc-dim:rgba(17,27,33,.55);--fbc-chip:#ffffff;--fbc-dot:rgba(0,0,0,.05); }
+.fb-day { align-self:center;margin:.55rem 0 .4rem;padding:.18rem .7rem;border-radius:.5rem;background:var(--fbc-chip);color:var(--fbc-dim);box-shadow:0 1px 1px rgba(0,0,0,.08);font-size:.68rem;font-weight:600; }
 .fb-row { display:flex;margin-top:.18rem; }
 .fb-row.me { justify-content:flex-end; }
 .fb-bub { position:relative;max-width:82%;padding:.4rem .6rem .3rem;border-radius:.65rem;font-size:.86rem;line-height:1.4;word-break:break-word;box-shadow:0 1px 1px rgba(0,0,0,.25); }
-.fb-row.me .fb-bub { background:#005c4b;color:#e9edef;border-top-right-radius:.15rem; }
-.fb-row.them .fb-bub { background:#202c33;color:#e9edef;border-top-left-radius:.15rem; }
+.fb-row.me .fb-bub { background:var(--fbc-me);color:var(--fbc-tx);border-top-right-radius:.15rem; }
+.fb-row.them .fb-bub { background:var(--fbc-them);color:var(--fbc-tx);border-top-left-radius:.15rem; }
 .fb-who { display:block;font-size:.7rem;font-weight:700;color:#53bdeb;margin-bottom:.1rem; }
 .fb-txt { white-space:pre-wrap; }
-.fb-time { float:right;margin:.35rem 0 0 .6rem;font-size:.64rem;color:rgba(233,237,239,.6);display:inline-flex;gap:.15rem;align-items:center; }
-.fb-tick { color:rgba(233,237,239,.55); } .fb-tick.read { color:#53bdeb; }
+.fb-time { float:right;margin:.35rem 0 0 .6rem;font-size:.64rem;color:var(--fbc-dim);display:inline-flex;gap:.15rem;align-items:center; }
+.fb-tick { color:var(--fbc-dim); } .fb-tick.read { color:#53bdeb; }
 .fb-img { display:block;max-width:100%;max-height:220px;border-radius:.45rem;margin-bottom:.3rem;cursor:zoom-in; }
-.fb-doc { display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;margin-bottom:.3rem;border-radius:.5rem;background:rgba(0,0,0,.22);color:inherit;text-decoration:none; }
-.fb-doc:hover { background:rgba(0,0,0,.32);color:inherit; }
+.fb-doc { display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;margin-bottom:.3rem;border-radius:.5rem;background:rgba(127,127,127,.18);color:inherit;text-decoration:none; }
+.fb-doc:hover { background:rgba(127,127,127,.3);color:inherit; }
 .fb-doc b { display:block;font-size:.8rem;font-weight:600;word-break:break-all; } .fb-doc small { opacity:.65;font-size:.68rem; }
 .fb-compose { display:flex;align-items:flex-end;gap:.45rem; }
 .fb-compose textarea { border-radius:1.2rem !important;resize:none; }
-.fb-clip { flex:none;width:2.2rem;height:2.2rem;border-radius:50%;border:0;background:rgba(255,255,255,.08);color:inherit;display:grid;place-items:center;cursor:pointer; }
-.fb-clip:hover { background:rgba(255,255,255,.16); }
-.fb-pending { display:none;align-items:center;gap:.6rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:.6rem;background:rgba(255,255,255,.07);font-size:.78rem; }
+.fb-clip { flex:none;width:2.2rem;height:2.2rem;border-radius:50%;border:0;background:var(--bs-tertiary-bg);color:inherit;display:grid;place-items:center;cursor:pointer; }
+.fb-clip:hover { background:var(--bs-secondary-bg); }
+.fb-pending { display:none;align-items:center;gap:.6rem;margin-bottom:.5rem;padding:.4rem .6rem;border-radius:.6rem;background:var(--bs-tertiary-bg);font-size:.78rem; }
 .fb-pending.on { display:flex; } .fb-pending img { width:2.4rem;height:2.4rem;object-fit:cover;border-radius:.4rem; }
 .fb-pending button { margin-left:auto;border:0;background:none;color:inherit;font-size:1.1rem;cursor:pointer; }
-.fb-err { color:#fca5a5;font-size:.76rem;margin-bottom:.4rem;display:none; }
+.fb-err { color:var(--bs-danger);font-size:.76rem;margin-bottom:.4rem;display:none; }
 .fb-thread-loading { text-align:center;padding:1.5rem;opacity:.5;font-size:.82rem; }
 
 .fb-ticket-item {
     cursor:pointer;padding:.55rem .85rem;border-radius:8px;
-    transition:background .15s;border:1px solid rgba(255,255,255,.08);
+    transition:background .15s;border:1px solid var(--bs-border-color);
     margin-bottom:.4rem;
 }
-.fb-ticket-item:hover { background:rgba(255,255,255,.06); }
+.fb-ticket-item:hover { background:var(--bs-tertiary-bg); }
 .fb-ticket-item.has-unread { border-color:var(--bs-primary); }
 .fb-ticket-item.fb-ticket-broadcast { border-color:rgba(124,58,237,.45);background:rgba(124,58,237,.06); }
 .fb-ticket-item.fb-ticket-broadcast:hover { background:rgba(124,58,237,.12); }
@@ -2402,7 +2409,7 @@ body[data-chat-bar="1"] #feedback-fab-wrap { bottom: 5rem; }
                     </svg>
                     Feedback &amp; Support
                 </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
             </div>
 
             {# Tabs #}
@@ -2509,13 +2516,13 @@ body[data-chat-bar="1"] #feedback-fab-wrap { bottom: 5rem; }
 
                         {# Single thread view (hidden initially) #}
                         <div id="fb-thread-view" style="display:none;">
-                            <div class="d-flex align-items-center gap-2 px-3 pt-2 pb-1 border-bottom" style="border-color:rgba(255,255,255,.1)!important;">
+                            <div class="d-flex align-items-center gap-2 px-3 pt-2 pb-1 border-bottom" style="border-color:var(--bs-border-color)!important;">
                                 <button class="btn btn-xs btn-outline-secondary" id="fb-back-btn" style="font-size:.72rem;padding:2px 8px;">← Zurück</button>
                                 <span id="fb-thread-subject" class="fw-semibold fs-sm text-truncate flex-1"></span>
                                 <span id="fb-thread-status" class="badge bg-secondary" style="font-size:.65rem;"></span>
                             </div>
                             <div class="fb-thread" id="fb-thread-messages"></div>
-                            <div class="border-top px-3 py-2" style="border-color:rgba(255,255,255,.1)!important;" id="fb-reply-area">
+                            <div class="border-top px-3 py-2" style="border-color:var(--bs-border-color)!important;" id="fb-reply-area">
                                 <div class="fb-err" id="fb-reply-err" role="alert"></div>
                                 <div class="fb-pending" id="fb-pending"><img id="fb-pending-img" alt="" style="display:none"><span id="fb-pending-ico" style="display:inline-flex"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#53bdeb;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></span><span id="fb-pending-name" class="text-truncate"></span><button type="button" id="fb-pending-x" aria-label="Anhang entfernen">&times;</button></div>
                                 <div class="fb-compose">
@@ -2551,13 +2558,13 @@ body[data-chat-bar="1"] #feedback-fab-wrap { bottom: 5rem; }
 
                         {# News thread view (hidden initially) #}
                         <div id="fb-news-thread-view" style="display:none;">
-                            <div class="d-flex align-items-center gap-2 px-3 pt-2 pb-1 border-bottom" style="border-color:rgba(255,255,255,.1)!important;">
+                            <div class="d-flex align-items-center gap-2 px-3 pt-2 pb-1 border-bottom" style="border-color:var(--bs-border-color)!important;">
                                 <button class="btn btn-xs btn-outline-secondary" id="fb-news-back-btn" style="font-size:.72rem;padding:2px 8px;">← Zurück</button>
                                 <span id="fb-news-thread-subject" class="fw-semibold fs-sm text-truncate flex-1"></span>
                                 <span id="fb-news-thread-status" class="badge" style="font-size:.65rem;background:#7c3aed;">Neuigkeit</span>
                             </div>
                             <div class="fb-thread" id="fb-news-thread-messages"></div>
-                            <div class="border-top px-3 py-2" style="border-color:rgba(255,255,255,.1)!important;" id="fb-news-reply-area">
+                            <div class="border-top px-3 py-2" style="border-color:var(--bs-border-color)!important;" id="fb-news-reply-area">
                                 <div class="d-flex gap-2 align-items-end">
                                     <textarea id="fb-news-reply-input" class="form-control form-control-sm flex-1"
                                               rows="2" placeholder="Antwort schreiben…" style="resize:none;"></textarea>
