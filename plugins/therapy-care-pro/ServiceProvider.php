@@ -13,6 +13,7 @@ class ServiceProvider
 {
     public function register(PluginManager $pluginManager): void
     {
+        require_once __DIR__ . '/TcpSchemaService.php';
         require_once __DIR__ . '/TherapyCareRepository.php';
         require_once __DIR__ . '/TherapyCareController.php';
         require_once __DIR__ . '/TherapyCarePortalController.php';
@@ -329,172 +330,17 @@ class ServiceProvider
     }
 
     /* ── Run plugin-own SQL migrations ── */
+    /** Self-Heal der tcp_*-Tabellen — nur mit gesetztem Tenant-Prefix (siehe TcpSchemaService). */
     private function runMigrations(): void
     {
         try {
-            $db     = Application::getInstance()->getContainer()->get(\App\Core\Database::class);
-            $prefix = $db->getPrefix();
-
-            /* Self-heal: check ALL expected tcp_* tables in a single information_schema query.
-               If any is missing, run migrations (CREATE TABLE IF NOT EXISTS + INSERT IGNORE
-               makes re-running idempotent and safe). This ensures older installations
-               automatically receive new tables added in later plugin versions. */
-            $expectedTables = [
-                'tcp_progress_categories',
-                'tcp_progress_entries',
-                'tcp_progress_media',
-                'tcp_exercise_feedback',
-                'tcp_reminder_templates',
-                'tcp_reminder_queue',
-                'tcp_reminder_logs',
-                'tcp_therapy_reports',
-                'tcp_exercise_library',
-                'tcp_natural_therapy_types',
-                'tcp_natural_therapy_entries',
-                'tcp_timeline_meta',
-                'tcp_portal_visibility',
-            ];
-
-            try {
-                $existing = $db->fetchAll(
-                    "SELECT TABLE_NAME FROM information_schema.TABLES
-                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE ?",
-                    [$prefix . 'tcp_%']
-                );
-                $existingSet = [];
-                foreach ($existing as $row) {
-                    $name = $row['TABLE_NAME'] ?? $row['table_name'] ?? null;
-                    if ($name !== null) {
-                        $existingSet[$name] = true;
-                    }
-                }
-
-                $missing = false;
-                foreach ($expectedTables as $t) {
-                    if (!isset($existingSet[$prefix . $t])) {
-                        $missing = true;
-                        error_log('[TherapyCare Pro self-heal] missing table: ' . $prefix . $t);
-                        break;
-                    }
-                }
-                if (!$missing) {
-                    return; /* All good — fast path */
-                }
-            } catch (\Throwable $e) {
-                /* information_schema query failed for some reason — fall through to full migration run */
-                error_log('[TherapyCare Pro self-heal check] ' . $e->getMessage());
+            $db = Application::getInstance()->getContainer()->get(\App\Core\Database::class);
+            if ($db->getPrefix() === '') {
+                return;
             }
-
-            $migrationDir = __DIR__ . '/migrations';
-            if (!is_dir($migrationDir)) return;
-
-            $files = glob($migrationDir . '/*.sql');
-            if (!$files) return;
-            sort($files);
-
-            foreach ($files as $file) {
-                $sql = file_get_contents($file);
-
-                /* Replace {{PREFIX}} placeholder with tenant prefix.
-                   Affects BOTH table names AND FK-constraint names
-                   so multi-tenant installs never collide on constraint names. */
-                $sql = str_replace('{{PREFIX}}', $prefix, $sql);
-
-                $statements = $this->splitSql($sql);
-                foreach ($statements as $stmt) {
-                    try {
-                        $db->getPdo()->exec($stmt);
-                    } catch (\Throwable $e) {
-                        $msg = $e->getMessage();
-                        /* Suppress only "already exists" — duplicate/FK-name errors
-                           must now be visible because constraint names are prefixed
-                           per tenant and should never collide. */
-                        if (stripos($msg, 'already exists') === false) {
-                            error_log('[TherapyCare Pro migration] ' . $msg . ' — SQL: ' . substr($stmt, 0, 200));
-                        }
-                    }
-                }
-            }
+            (new TcpSchemaService($db))->ensure();
         } catch (\Throwable $e) {
             error_log('[TherapyCare Pro runMigrations] ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Split a SQL file into individual statements, correctly handling:
-     * - Single-line comments (--)
-     * - Multi-line comments (/* ... *\/)
-     * - Single-quoted string literals (with escaped quotes)
-     */
-    private function splitSql(string $sql): array
-    {
-        $statements = [];
-        $current    = '';
-        $len        = strlen($sql);
-        $i          = 0;
-
-        while ($i < $len) {
-            $ch = $sql[$i];
-
-            /* Single-line comment: skip to end of line */
-            if ($ch === '-' && isset($sql[$i + 1]) && $sql[$i + 1] === '-') {
-                $end = strpos($sql, "\n", $i);
-                $i   = $end === false ? $len : $end + 1;
-                continue;
-            }
-
-            /* Multi-line comment: skip to closing */
-            if ($ch === '/' && isset($sql[$i + 1]) && $sql[$i + 1] === '*') {
-                $end = strpos($sql, '*/', $i + 2);
-                $i   = $end === false ? $len : $end + 2;
-                continue;
-            }
-
-            /* Quoted string: copy verbatim including the closing quote */
-            if ($ch === "'") {
-                $current .= $ch;
-                $i++;
-                while ($i < $len) {
-                    $qch = $sql[$i];
-                    $current .= $qch;
-                    $i++;
-                    if ($qch === '\\') {
-                        /* escaped character — copy next char too */
-                        if ($i < $len) { $current .= $sql[$i]; $i++; }
-                        continue;
-                    }
-                    if ($qch === "'") {
-                        /* check for doubled quote (SQL escape) */
-                        if (isset($sql[$i]) && $sql[$i] === "'") {
-                            $current .= $sql[$i]; $i++;
-                            continue;
-                        }
-                        break;
-                    }
-                }
-                continue;
-            }
-
-            /* Statement terminator */
-            if ($ch === ';') {
-                $stmt = trim($current);
-                if ($stmt !== '') {
-                    $statements[] = $stmt;
-                }
-                $current = '';
-                $i++;
-                continue;
-            }
-
-            $current .= $ch;
-            $i++;
-        }
-
-        $stmt = trim($current);
-        if ($stmt !== '') {
-            $statements[] = $stmt;
-        }
-
-        return $statements;
     }
 }

@@ -1293,58 +1293,113 @@ class TherapyCareController extends Controller
     public function apiProgressData(array $params = []): void
     {
         $patientId = (int)$params['id'];
-        $entries   = $this->repo->getProgressEntriesForPatient($patientId);
-        $latest    = $this->repo->getLatestProgressForPatient($patientId);
-        $cats      = $this->repo->getActiveProgressCategories();
-        $chart     = $this->buildChartData($cats, $entries);
-
-        $this->json(['entries' => $entries, 'latest' => $latest, 'chart' => $chart]);
+        try {
+            $payload = $this->withSchemaHeal(function () use ($patientId): array {
+                $entries = $this->repo->getProgressEntriesForPatient($patientId);
+                $latest  = $this->repo->getLatestProgressForPatient($patientId);
+                $cats    = $this->repo->getActiveProgressCategories();
+                return ['entries' => $entries, 'latest' => $latest, 'chart' => $this->buildChartData($cats, $entries)];
+            });
+            $this->json($payload);
+        } catch (\Throwable $e) {
+            error_log('[TherapyCare Pro apiProgressData] ' . $e->getMessage());
+            $this->json(['ok' => false, 'error' => $e->getMessage()], 500);
+        }
     }
 
     public function apiModalData(array $params = []): void
     {
         $patientId = (int)$params['id'];
         try {
-            $cats    = $this->repo->getActiveProgressCategories();
-            $entries = $this->repo->getProgressEntriesForPatient($patientId);
-            $latest  = $this->repo->getLatestProgressForPatient($patientId);
-            $chart   = $this->buildChartData($cats, $entries);
-            $natural = $this->repo->getNaturalEntriesForPatient($patientId);
-            $reports = $this->repo->getTherapyReportsForPatient($patientId);
-            $vis     = $this->repo->getPortalVisibility($patientId);
-
-            /* Medien für Patienten-Modal-Akte (Sprint A, L1.1).
-             * Minimaler Payload, damit das JS im Modal direkt Galerie
-             * + Upload-Form rendern kann, ohne weitere Roundtrips. */
-            $media = $this->repo->getMediaForPatient($patientId, 60);
-            $isTrainer = ($this->settingsRepo->get('practice_type', 'therapeut') === 'trainer');
-
-            $this->json([
-                'ok'         => true,
-                'categories' => $cats,
-                'latest'     => $latest,
-                'chart'      => $chart,
-                'natural'    => $natural,
-                'reports'    => $reports,
-                'visibility' => $vis,
-                /* Neu für Modal-Galerie/Upload: */
-                'entries_brief' => array_map(static fn($e) => [
-                    'id'             => (int)$e['id'],
-                    'entry_date'     => $e['entry_date'],
-                    'category_name'  => $e['category_name']  ?? '',
-                    'category_color' => $e['category_color'] ?? '#4f7cff',
-                    'score'          => (int)($e['score']     ?? 0),
-                    'scale_max'      => (int)($e['scale_max'] ?? 10),
-                ], $entries),
-                'media'        => $media,
-                'story_url'    => '/patienten/' . $patientId . '/fortschritt/story',
-                'media_url_base' => '/patienten/' . $patientId . '/fortschritt/media',
-                'is_trainer'   => $isTrainer,
-                'csrf_token'   => $this->session->generateCsrfToken(),
-            ]);
+            $payload = $this->withSchemaHeal(fn(): array => $this->buildModalData($patientId));
+            $this->json($payload);
         } catch (\Throwable $e) {
+            error_log('[TherapyCare Pro apiModalData] ' . $e->getMessage());
             $this->json(['ok' => false, 'error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Führt $fn aus; scheitert es (z. B. fehlende tcp_*-Tabellen im Tenant), werden die Tabellen
+     * nachgezogen und genau ein weiterer Versuch gestartet. Bleibt der Fehler, wird er mit
+     * Diagnose (fehlende Tabellen) weitergereicht.
+     */
+    private function withSchemaHeal(callable $fn): array
+    {
+        try {
+            return $fn();
+        } catch (\Throwable $first) {
+            $db     = \App\Core\Application::getInstance()->getContainer()->get(Database::class);
+            $schema = new TcpSchemaService($db);
+            $res    = $schema->ensure(true);
+            error_log('[TherapyCare Pro] Heal nach Fehler "' . $first->getMessage() . '": fehlend=' . implode(',', $res['missing']));
+            try {
+                $out = $fn();
+                $out['healed'] = true;
+                return $out;
+            } catch (\Throwable $second) {
+                $detail = $second->getMessage();
+                if ($res['missing']) {
+                    $detail .= ' | fehlende Tabellen: ' . implode(', ', $res['missing']);
+                }
+                if ($res['errors']) {
+                    $detail .= ' | Schema-Fehler: ' . implode(' ; ', array_slice($res['errors'], 0, 2));
+                }
+                throw new \RuntimeException($detail, 0, $second);
+            }
+        }
+    }
+
+    /** Payload für das Patienten-Modal. Optionale Bereiche fallen einzeln aus, ohne alles zu blockieren. */
+    private function buildModalData(int $patientId): array
+    {
+        $cats    = $this->repo->getActiveProgressCategories();
+        $entries = $this->repo->getProgressEntriesForPatient($patientId);
+        $latest  = $this->repo->getLatestProgressForPatient($patientId);
+        $chart   = $this->buildChartData($cats, $entries);
+
+        $warnings = [];
+        $optional = function (string $label, callable $fn, mixed $fallback) use (&$warnings): mixed {
+            try {
+                return $fn();
+            } catch (\Throwable $e) {
+                $warnings[] = $label . ': ' . $e->getMessage();
+                error_log('[TherapyCare Pro modal-data] ' . $label . ': ' . $e->getMessage());
+                return $fallback;
+            }
+        };
+
+        $natural = $optional('Naturheilkunde', fn() => $this->repo->getNaturalEntriesForPatient($patientId), []);
+        $reports = $optional('Berichte', fn() => $this->repo->getTherapyReportsForPatient($patientId), []);
+        $vis     = $optional('Portal-Sichtbarkeit', fn() => $this->repo->getPortalVisibility($patientId),
+                             ['patient_id' => $patientId, 'show_progress' => 1, 'show_natural' => 0, 'show_reports' => 0]);
+        /* Medien für Patienten-Modal-Akte (Sprint A, L1.1): Galerie + Upload-Form ohne weitere Roundtrips. */
+        $media   = $optional('Medien', fn() => $this->repo->getMediaForPatient($patientId, 60), []);
+        $isTrainer = ($this->settingsRepo->get('practice_type', 'therapeut') === 'trainer');
+
+        return [
+            'ok'         => true,
+            'categories' => $cats,
+            'latest'     => $latest,
+            'chart'      => $chart,
+            'natural'    => $natural,
+            'reports'    => $reports,
+            'visibility' => $vis,
+            'entries_brief' => array_map(static fn($e) => [
+                'id'             => (int)$e['id'],
+                'entry_date'     => $e['entry_date'],
+                'category_name'  => $e['category_name']  ?? '',
+                'category_color' => $e['category_color'] ?? '#4f7cff',
+                'score'          => (int)($e['score']     ?? 0),
+                'scale_max'      => (int)($e['scale_max'] ?? 10),
+            ], $entries),
+            'media'        => $media,
+            'story_url'    => '/patienten/' . $patientId . '/fortschritt/story',
+            'media_url_base' => '/patienten/' . $patientId . '/fortschritt/media',
+            'is_trainer'   => $isTrainer,
+            'csrf_token'   => $this->session->generateCsrfToken(),
+            'warnings'     => $warnings,
+        ];
     }
 
     public function apiPortalVisibility(array $params = []): void

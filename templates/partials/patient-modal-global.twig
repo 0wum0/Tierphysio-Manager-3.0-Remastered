@@ -1654,6 +1654,14 @@ function loadVetReports(patientId) {
 }
 
 /* --- TCP Fortschritt --- */
+function _tcpErrHtml(detail, retryJs) {
+    var d = String(detail || '').replace(/[<>&"]/g, function(c){ return {'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]; });
+    return '<div style="text-align:center;padding:1.5rem;color:var(--bs-secondary-color);font-size:0.85rem;">'
+         + 'Therapiefortschritt konnte nicht geladen werden.'
+         + (d ? '<div style="margin-top:.4rem;font-size:.72rem;opacity:.8;word-break:break-word;">' + d + '</div>' : '')
+         + (retryJs ? '<div style="margin-top:.8rem;"><button type="button" class="btn btn-secondary btn-sm" onclick="' + retryJs + '">Erneut versuchen</button></div>' : '')
+         + '</div>';
+}
 function loadTcpData(patientId) {
     if (_tcpLoaded) return;
     _tcpLoaded = true;
@@ -1666,7 +1674,7 @@ function loadTcpData(patientId) {
     fetch('/api/tcp/patienten/'+patientId+'/modal-data', {headers:{'X-Requested-With':'XMLHttpRequest'}})
         .then(function(r){return r.json();})
         .then(function(data) {
-            if (!data.ok) { listEl.innerHTML = '<div style="text-align:center;padding:1.5rem;color:var(--bs-secondary-color);font-size:0.85rem;">TherapyCare Pro nicht aktiv.</div>'; return; }
+            if (!data.ok) { _tcpLoaded = false; listEl.innerHTML = _tcpErrHtml(data.error, 'loadTcpData(' + patientId + ')'); return; }
             var cats   = data.categories || [];
             var latest = data.latest     || [];
             if (!cats.length) { listEl.innerHTML = '<div style="text-align:center;padding:1.5rem;color:var(--bs-secondary-color);font-size:0.85rem;">Keine Kategorien konfiguriert.</div>'; return; }
@@ -1762,7 +1770,7 @@ function loadTcpData(patientId) {
                 tcpRepList.innerHTML = hr;
             }
         })
-        .catch(function() { /* TCP Plugin nicht aktiv */ });
+        .catch(function(err) { _tcpLoaded = false; if (listEl) listEl.innerHTML = _tcpErrHtml(err && err.message ? err.message : 'Keine gültige Antwort vom Server (Sitzung abgelaufen?)', 'loadTcpData(' + patientId + ')'); });
 }
 
 /* ═════════════════════════════════════════════════════════════════
@@ -2049,7 +2057,7 @@ window.openTcpFullView = function(activeTab) {
     fetch('/api/tcp/patienten/'+patientId+'/modal-data', {headers:{'X-Requested-With':'XMLHttpRequest'}})
         .then(function(r){return r.json();})
         .then(function(md) {
-            if (!md.ok) throw new Error('TCP nicht aktiv');
+            if (!md.ok) throw new Error(md.error || 'TherapyCare-Daten nicht verfügbar');
             return fetch('/api/tcp/patienten/'+patientId+'/fortschritt', {headers:{'X-Requested-With':'XMLHttpRequest'}})
                 .then(function(r){return r.json();})
                 .then(function(pd) {
@@ -2057,10 +2065,10 @@ window.openTcpFullView = function(activeTab) {
                     _tcpfvRender(_tcpCache, patientId);
                 });
         })
-        .catch(function() {
+        .catch(function(err) {
             ['progress','natural','reports'].forEach(function(t) {
                 var el = document.getElementById('tcpfv-panel-'+t);
-                if (el) el.innerHTML = '<div style="text-align:center;padding:2rem;color:var(--bs-secondary-color);font-size:0.85rem;">Daten nicht verf\u00fcgbar \u2014 TherapyCare Pro Plugin pr\u00fcfen.</div>';
+                if (el) el.innerHTML = _tcpErrHtml(err && err.message ? err.message : 'Keine gültige Antwort vom Server (Sitzung abgelaufen?)', 'openTcpFullView(\'' + t + '\')');
             });
         });
 };
