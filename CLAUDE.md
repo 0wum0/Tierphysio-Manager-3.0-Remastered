@@ -20,6 +20,9 @@ Vor jeder Arbeit muss Claude zuerst lesen:
 - API Responses nicht brechen
 - Bestehende Funktionen nicht kaputt machen
 
+## Git-Workflow
+- Immer direkt auf `main` committen (kein Feature-Branch, kein PR nötig) — Anweisung des Inhabers.
+
 ## Nach jeder Änderung
 Claude muss prüfen, ob /claude-obsidian aktualisiert werden muss.
 
