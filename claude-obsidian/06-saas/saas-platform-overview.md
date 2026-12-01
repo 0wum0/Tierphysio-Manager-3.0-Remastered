@@ -77,3 +77,10 @@ In `saas-platform/app/Routes/web.php` registriert:
 - JSON-Endpunkte (Session-Auth + CSRF): `GET /api/admin/support/threads`, `GET /api/admin/support/threads/{id}` (markiert gelesen), `POST /api/admin/support/threads/{id}/reply`. Antwort nutzt `FeedbackController::storeAdminReply()` – identisch zur Detailseite (Notification, Push, Kunden-Mail).
 - Praxis-Nachrichten sind in der DB HTML-escaped gespeichert → API dekodiert sie, JS rendert per textContent.
 - `admin-pro.css` Abschnitt 19: Tiefe/Schatten, Tabellen, Formulare, Fokusringe, Dropdown/Modal, Scrollleisten, Seiteneintritt. Keine Animation mit Fill-Mode `both/forwards` auf `.page-inner > *` (würde Stacking-Context erzeugen, Dropdowns verschwinden).
+
+### Öffentliche Seiten neu (Dez 2026)
+- Ein Designsystem für alle öffentlichen Seiten: `public/css/public-pro.css` + `public/js/public-pro.js` (keine Abhängigkeiten, Bootstrap/Icons lokal statt CDN, kein GSAP mehr; `landing.css/js` entfernt).
+- Layouts: `layouts/landing.twig` (Landing, Registrierung), `layouts/public.twig` (Rechtstexte, behält `tenant_name`-Logik), neu `layouts/auth.twig` (Split-Screen für `/login`, `/admin/login`, Passwort vergessen/zurücksetzen – Formulare, Feldnamen und Actions unverändert).
+- Robustheit: Inhalte sind ohne JS sichtbar (`html.no-js`); Reveal per IntersectionObserver mit Sicherheitsnetz; `prefers-reduced-motion` schaltet Animationen ab. Vorher blieb die Landing leer, wenn das GSAP-CDN blockiert war.
+- Animationen: Hero-Produktfenster (3D-Neigung per Maus, Linie zeichnet sich, schwebende Chips), wechselndes Hero-Wort, Marquee, Zähler, Spotlight-Karten, FAQ mit Höhenanimation, Scroll-Fortschritt, Sticky-Nav.
+- Preiskarten sind klassenbasiert (`.pp-plan`), Plan-Daten/Variablen unverändert. Fehlerseiten (403/404) und Demo (`demo/index.twig`) nutzen noch das alte Design.

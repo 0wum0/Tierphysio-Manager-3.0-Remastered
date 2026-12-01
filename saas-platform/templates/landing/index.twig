@@ -2,43 +2,81 @@
 
 {% block title %}TheraPano – Premium Praxis-Software für Tierherapie & Hundeschulen{% endblock %}
 
-{% block styles %}
-<link rel="stylesheet" href="/css/landing.css?v={{ "now"|date("U") }}">
-{% endblock %}
+
 
 {% block content %}
-<!-- HERO SECTION -->
+<!-- HERO -->
 <section class="hero">
-    <div class="container text-center">
-        <div class="row justify-content-center">
-            <div class="col-lg-10">
-                <span class="section-kicker reveal-hidden">Die Zukunft der Tiertherapie</span>
-                <h1 class="section-title reveal-hidden" style="font-size: clamp(2.5rem, 6vw, 4.5rem); line-height: 1.05;">
-                    Vom Praxistalltag zum <br>
-                    <span class="gradient-text">High-Performance Cockpit.</span>
-                </h1>
-                <p class="mx-auto mb-5 reveal-hidden" style="max-width: 750px; font-size: 1.25rem; color: var(--lp-muted);">
-                    TheraPano bündelt klinische Dokumentation, Patientenentwicklung und Praxismanagement in einer einzigen, hochintelligenten Plattform. Maßgeschneidert für Tiertherapeuten, Tierheilpraktiker, Tiertrainer und Hundeschulen.
-                </p>
-                <div class="d-flex justify-content-center gap-3 reveal-hidden">
-                    <a href="/register" class="btn-nav-primary px-5 py-3 h5 mb-0">Jetzt kostenlos starten</a>
-                    <a href="/demo" class="btn-nav-outline px-5 py-3 h5 mb-0">Live-Demo erleben</a>
+    <div class="pp-atmos" aria-hidden="true"><div class="pp-grid"></div><div class="pp-blob b1"></div><div class="pp-blob b2"></div><div class="pp-blob b3"></div></div>
+    <div class="container">
+        <div class="row align-items-center g-5">
+            <div class="col-lg-6">
+                <span class="pp-eyebrow reveal-hidden"><span class="dot"></span>Neu: 3D-Schmerzanalyse für Hund, Katze &amp; Pferd</span>
+                <h1 class="pp-h1 reveal-hidden">Die Praxissoftware für <br><span class="gradient-text pp-rotator" data-words="Tierphysiotherapie|Tierheilpraktiker|Hundeschulen|Reha-Zentren|mobile Praxen"><span class="w">Tierphysiotherapie</span></span></h1>
+                <p class="pp-lead reveal-hidden">Patientenakte, Befund in 3D, GoBD-konforme Rechnungen und ein Besitzerportal &ndash; in einem System, das sich im Alltag schneller anfühlt als Papier.</p>
+                <div class="d-flex flex-wrap gap-3 mt-4 reveal-hidden">
+                    <a href="/register" class="btn-nav-primary is-lg">Kostenlos testen <i class="bi bi-arrow-right"></i></a>
+                    <a href="/demo" class="btn-nav-outline is-lg"><i class="bi bi-play-circle"></i> Live-Demo erleben</a>
+                </div>
+                <div class="pp-trust reveal-hidden">
+                    <span><i class="bi bi-check2-circle"></i>14 Tage unverbindlich</span>
+                    <span><i class="bi bi-check2-circle"></i>Keine Einrichtungsgebühr</span>
+                    <span><i class="bi bi-check2-circle"></i>Jederzeit kündbar</span>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="pp-stage reveal-hidden" aria-hidden="true">
+                    <div class="pp-chip c3"><i class="bi bi-calendar-check"></i><div><b>Nächster Termin</b><small>Milo &middot; heute 14:30</small></div></div>
+                    <div class="pp-window">
+                        <div class="pp-win-bar"><i></i><i></i><i></i><span>app.therapano.de &middot; Dashboard</span></div>
+                        <div class="pp-win-body">
+                            <div class="pp-kpis">
+                                <div class="pp-kpi"><small>Patienten</small><b>128</b><em>+6</em></div>
+                                <div class="pp-kpi"><small>Umsatz</small><b>4.820 €</b><em>+14 %</em></div>
+                                <div class="pp-kpi"><small>Offen</small><b>3</b></div>
+                            </div>
+                            <div class="pp-chart">
+                                <div class="pp-chart-h"><span>Umsatzverlauf &middot; 12 Monate</span><span>Prognose</span></div>
+                                <svg viewBox="0 0 300 100" preserveAspectRatio="none">
+                                    <defs>
+                                        <linearGradient id="ppg" x1="0" x2="1"><stop offset="0" stop-color="#4F8CFF"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient>
+                                        <linearGradient id="ppa" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4F8CFF" stop-opacity=".35"/><stop offset="1" stop-color="#4F8CFF" stop-opacity="0"/></linearGradient>
+                                    </defs>
+                                    <path class="area" d="M0 82 C25 78 40 60 65 64 S110 40 135 46 S185 24 210 30 S265 8 300 12 L300 100 L0 100Z"/>
+                                    <path class="line" pathLength="1" d="M0 82 C25 78 40 60 65 64 S110 40 135 46 S185 24 210 30 S265 8 300 12"/>
+                                </svg>
+                            </div>
+                            <div class="pp-rows">
+                                <div class="pp-row"><span class="av">🐕</span><div><b>Milo &middot; Physiotherapie</b><small>Unterwasser-Laufband &middot; 45 Min.</small></div><span class="tag">Schmerzfrei</span></div>
+                                <div class="pp-row"><span class="av">🐈</span><div><b>Luna &middot; Erstbefund</b><small>3D-Schmerzanalyse &middot; 4 Regionen</small></div><span class="tag amber">Befund offen</span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pp-chip c1"><i class="bi bi-cash-coin"></i><div><b>Rechnung bezahlt</b><small>+ 79,00 € &middot; gerade eben</small></div></div>
+                    <div class="pp-chip c2"><i class="bi bi-heart-pulse"></i><div><b>Hausaufgabe erledigt</b><small>Besitzerportal &middot; Video</small></div></div>
                 </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- BRAND STRIP -->
-<section class="brand-strip py-4 border-top border-bottom" style="background: rgba(0,0,0,0.2);">
+<!-- LAUFBAND -->
+<section class="brand-strip" aria-label="Für wen TheraPano gemacht ist">
+    <div class="pp-marquee">
+        {% for i in 1..2 %}
+        <span>🐾 Tierphysiotherapie</span><span>🌿 Tierheilpraktiker</span><span>🦮 Hundeschulen &amp; Tiertrainer</span><span>🐴 Pferdetherapie</span><span>🏥 Reha-Zentren</span><span>🚐 Mobile Praxen</span>
+        {% endfor %}
+    </div>
+</section>
+
+<!-- KENNZAHLEN -->
+<section class="pp-stats" id="features">
     <div class="container">
-        <div class="d-flex flex-wrap justify-content-around gap-4 text-muted small fw-bold text-uppercase" style="letter-spacing: 0.1em;">
-            <span>🐾 Tierphysiotherapie</span>
-            <span>🌿 Tierheilpraktiker</span>
-            <span>🦮 Hundeschulen & Tiertrainer</span>
-            <span>🐴 Pferdetherapie</span>
-            <span>🏥 Reha-Zentren</span>
-            <span>🚐 Mobile Praxen</span>
+        <div class="row g-3 row-cols-2 row-cols-lg-4">
+            <div class="col reveal-hidden"><div class="pp-stat"><b data-count="34">34</b><span>anatomische Muskelzonen pro Tierart</span></div></div>
+            <div class="col reveal-hidden"><div class="pp-stat"><b data-count="3">3</b><span>eigene 3D-Modelle: Hund, Katze, Pferd</span></div></div>
+            <div class="col reveal-hidden"><div class="pp-stat"><b data-count="100" data-suffix=" %">100 %</b><span>GoBD-konforme Rechnungsführung</span></div></div>
+            <div class="col reveal-hidden"><div class="pp-stat"><b data-count="14">14</b><span>Tage kostenlos mit vollem Funktionsumfang</span></div></div>
         </div>
     </div>
 </section>
@@ -357,74 +395,52 @@
                 
                 <h4 class="faq-group-title reveal-hidden">🚀 Einstieg & Arbeitsalltag</h4>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wie erstelle ich eine Rechnung direkt aus der Akte? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Über die Schnell-Aktion "Rechnung" in der Patienten-Akte. TheraPano übernimmt automatisch alle unberechneten Termine und Befunde dieses Patienten in einen Rechnungsentwurf. Du prüfst nur noch kurz den GoBD-Status und sendest die Rechnung direkt per E-Mail oder druckst sie aus.
-                    </div>
+                    <button class="faq-question">Wie erstelle ich eine Rechnung direkt aus der Akte? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Über die Schnell-Aktion "Rechnung" in der Patienten-Akte. TheraPano übernimmt automatisch alle unberechneten Termine und Befunde dieses Patienten in einen Rechnungsentwurf. Du prüfst nur noch kurz den GoBD-Status und sendest die Rechnung direkt per E-Mail oder druckst sie aus.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Was ist das Theracare (TCP) Modul? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        TCP steht für Therapy Care Progress. Es ist ein spezialisiertes Modul zur Visualisierung von Heilungsverläufen. Du kannst Schmerz-Scores, Beweglichkeitsparameter und Vitalwerte grafisch darstellen. Dies ist besonders wertvoll für die Kommunikation mit Tierhaltern, um Fortschritte objektiv belegbar zu machen.
-                    </div>
+                    <button class="faq-question">Was ist das Theracare (TCP) Modul? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">TCP steht für Therapy Care Progress. Es ist ein spezialisiertes Modul zur Visualisierung von Heilungsverläufen. Du kannst Schmerz-Scores, Beweglichkeitsparameter und Vitalwerte grafisch darstellen. Dies ist besonders wertvoll für die Kommunikation mit Tierhaltern, um Fortschritte objektiv belegbar zu machen.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wie funktioniert die 3D-Schmerzanalyse genau? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Direkt in der Patientenakte öffnest du ein rotierbares 3D-Modell des jeweiligen Tieres (Hund, Katze oder Pferd). Klicke auf eine der anatomisch benannten Muskelregionen, um Schmerzstärke (0&ndash;10), Schmerzart und eine Notiz zu erfassen &mdash; alles wird gespeichert und beim nächsten Öffnen wieder angezeigt.
-                    </div>
+                    <button class="faq-question">Wie funktioniert die 3D-Schmerzanalyse genau? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Direkt in der Patientenakte öffnest du ein rotierbares 3D-Modell des jeweiligen Tieres (Hund, Katze oder Pferd). Klicke auf eine der anatomisch benannten Muskelregionen, um Schmerzstärke (0&ndash;10), Schmerzart und eine Notiz zu erfassen &mdash; alles wird gespeichert und beim nächsten Öffnen wieder angezeigt.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wechsle ich problemlos von meiner alten Software? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Ja. Unser Migrations-Assistent importiert deine bestehenden Daten aus einem Datenexport deiner bisherigen Software und richtet deine neue Praxis samt Admin-Zugang automatisch ein &mdash; du musst nicht bei null anfangen.
-                    </div>
+                    <button class="faq-question">Wechsle ich problemlos von meiner alten Software? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Ja. Unser Migrations-Assistent importiert deine bestehenden Daten aus einem Datenexport deiner bisherigen Software und richtet deine neue Praxis samt Admin-Zugang automatisch ein &mdash; du musst nicht bei null anfangen.</div></div></div>
                 </div>
 
                 <h4 class="faq-group-title mt-5 reveal-hidden">💰 Finanzen & Rechtssicherheit</h4>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Ist TheraPano wirklich GoBD-konform? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Ja. Wir haben eine dedizierte GoBD-Infrastruktur implementiert. Das bedeutet unter anderem: Rechnungen können nach dem Festschreiben nicht mehr einfach gelöscht werden. Stattdessen gibt es ein revisionssicheres Stornosystem mit korrekten Korrekturbelegen und Belegnummernkreisen, die lückenlos dokumentiert werden.
-                    </div>
+                    <button class="faq-question">Ist TheraPano wirklich GoBD-konform? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Ja. Wir haben eine dedizierte GoBD-Infrastruktur implementiert. Das bedeutet unter anderem: Rechnungen können nach dem Festschreiben nicht mehr einfach gelöscht werden. Stattdessen gibt es ein revisionssicheres Stornosystem mit korrekten Korrekturbelegen und Belegnummernkreisen, die lückenlos dokumentiert werden.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wie funktioniert das Mahnwesen? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        TheraPano zeigt dir überfällige Rechnungen übersichtlich an und führt dich durch das komplette deutsche Mahnverfahren: Zahlungserinnerung &rarr; 1. Mahnung &rarr; 2. Mahnung &rarr; letzte Mahnung. Die Stufe wird automatisch hochgezählt, Mahngebühren berechnet und pro Stufe ein eigenes PDF im Design deiner Praxis erzeugt. Den Versand einer Mahnstufe löst du bewusst per Klick aus &mdash; so behältst du die Kontrolle, bevor eine förmliche Mahnung rausgeht.
-                    </div>
+                    <button class="faq-question">Wie funktioniert das Mahnwesen? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">TheraPano zeigt dir überfällige Rechnungen übersichtlich an und führt dich durch das komplette deutsche Mahnverfahren: Zahlungserinnerung &rarr; 1. Mahnung &rarr; 2. Mahnung &rarr; letzte Mahnung. Die Stufe wird automatisch hochgezählt, Mahngebühren berechnet und pro Stufe ein eigenes PDF im Design deiner Praxis erzeugt. Den Versand einer Mahnstufe löst du bewusst per Klick aus &mdash; so behältst du die Kontrolle, bevor eine förmliche Mahnung rausgeht.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Kann ich meine Rechnungen optisch an meine Praxis anpassen? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Ja. Du kannst dein Firmenlogo hochladen, Farben (z.&nbsp;B. Sidebar- und Akzentfarbe), Schriftart und -größe frei wählen sowie eigene Texte für Rechnung, Quittung, Erinnerung und Mahnung hinterlegen. Deine Bankdaten, Steuernummer und Kontaktdaten erscheinen automatisch im Rechnungskopf.
-                    </div>
+                    <button class="faq-question">Kann ich meine Rechnungen optisch an meine Praxis anpassen? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Ja. Du kannst dein Firmenlogo hochladen, Farben (z.&nbsp;B. Sidebar- und Akzentfarbe), Schriftart und -größe frei wählen sowie eigene Texte für Rechnung, Quittung, Erinnerung und Mahnung hinterlegen. Deine Bankdaten, Steuernummer und Kontaktdaten erscheinen automatisch im Rechnungskopf.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Kann ich meinen Steuerberater direkt beliefern? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Ja. Der Steuerexport liefert wahlweise ein DATEV-Buchungsstapel-Format, ein Kassenbuch für Barzahlungen oder ein ZIP-Komplettpaket mit allen Rechnungs-PDFs, allen Ausgabenbelegen und CSV-Journalen &mdash; direkt verwendbar für deinen Steuerberater oder zum Import in gängige Steuersoftware.
-                    </div>
+                    <button class="faq-question">Kann ich meinen Steuerberater direkt beliefern? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Ja. Der Steuerexport liefert wahlweise ein DATEV-Buchungsstapel-Format, ein Kassenbuch für Barzahlungen oder ein ZIP-Komplettpaket mit allen Rechnungs-PDFs, allen Ausgabenbelegen und CSV-Journalen &mdash; direkt verwendbar für deinen Steuerberater oder zum Import in gängige Steuersoftware.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wie genau ist die Jahresprognose? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Die Prognose basiert auf einem statistischen Modell, das deine durchschnittlichen Monatsumsätze, die aktuelle Termindichte im Kalender und saisonale Trends (z.B. Ferienzeiten) einbezieht. Je mehr Daten du im System hast, desto präziser wird die Vorhersage deines Praxiserfolgs.
-                    </div>
+                    <button class="faq-question">Wie genau ist die Jahresprognose? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Die Prognose basiert auf einem statistischen Modell, das deine durchschnittlichen Monatsumsätze, die aktuelle Termindichte im Kalender und saisonale Trends (z.B. Ferienzeiten) einbezieht. Je mehr Daten du im System hast, desto präziser wird die Vorhersage deines Praxiserfolgs.</div></div></div>
                 </div>
 
                 <h4 class="faq-group-title mt-5 reveal-hidden">🔒 Sicherheit & Technik</h4>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Wie sind meine Daten voneinander getrennt? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        TheraPano nutzt eine echte Multi-Tenant-Architektur. Das bedeutet, dass jeder Kunde technisch isolierte Datenbestände hat. Deine Patientendaten, Finanzen und Dokumente sind durch strikte Präfixe und Zugriffsfilter von den Daten anderer Praxen getrennt – für maximale Datensicherheit.
-                    </div>
+                    <button class="faq-question">Wie sind meine Daten voneinander getrennt? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">TheraPano nutzt eine echte Multi-Tenant-Architektur. Das bedeutet, dass jeder Kunde technisch isolierte Datenbestände hat. Deine Patientendaten, Finanzen und Dokumente sind durch strikte Präfixe und Zugriffsfilter von den Daten anderer Praxen getrennt – für maximale Datensicherheit.</div></div></div>
                 </div>
                 <div class="faq-item reveal-hidden">
-                    <button class="faq-question">Was bedeutet der Beta-Status der Apps? <i class="bi bi-plus"></i></button>
-                    <div class="faq-answer">
-                        Unsere Web-App ist auf jedem Gerät sofort einsatzbereit &mdash; ganz ohne Installation. Zusätzlich entwickeln wir native Apps für Windows und Android, die sich in der Beta-Phase befinden und regelmäßige Updates erhalten. iOS/macOS sind für eine spätere Ausbaustufe geplant.
-                    </div>
+                    <button class="faq-question">Was bedeutet der Beta-Status der Apps? <i class="bi bi-chevron-down"></i></button>
+                    <div class="faq-answer"><div><div class="faq-answer-inner">Unsere Web-App ist auf jedem Gerät sofort einsatzbereit &mdash; ganz ohne Installation. Zusätzlich entwickeln wir native Apps für Windows und Android, die sich in der Beta-Phase befinden und regelmäßige Updates erhalten. iOS/macOS sind für eine spätere Ausbaustufe geplant.</div></div></div>
                 </div>
 
             </div>
@@ -432,12 +448,14 @@
     </div>
 </section>
 
-<!-- PRICING SECTION -->
+<!-- PREISE -->
 <section class="py-5" id="pricing">
-    <div class="container py-5 text-center reveal-hidden">
-        <span class="section-kicker">Deine Wahl</span>
-        <h2 class="section-title">Transparente <span class="gradient-text">Preispläne.</span></h2>
-        <p class="text-muted mx-auto mb-5" style="max-width:580px;">Keine versteckten Kosten, keine Einrichtungsgebühr – jederzeit kündbar. Wähle den Tarif, der zu deiner Praxis passt.</p>
+    <div class="container py-5 text-center">
+        <div class="reveal-hidden">
+            <span class="section-kicker">Deine Wahl</span>
+            <h2 class="section-title">Transparente <span class="gradient-text">Preispläne.</span></h2>
+            <p class="mx-auto mb-5" style="max-width:36rem;">Keine versteckten Kosten, keine Einrichtungsgebühr &ndash; jederzeit kündbar. Wähle den Tarif, der zu deiner Praxis passt.</p>
+        </div>
 
         {% set planMeta = {
             'basic':             { badge: 'Einsteiger',             badgeColor: '#64748b', featured: false, subtitle: 'Für den Einstieg' },
@@ -452,111 +470,61 @@
             'dogschool_pro':     { badge: '⭐ Hundeschule Pro',     badgeColor: '#2563eb', featured: true,  subtitle: 'Professionelle Hundeschule' },
         } %}
 
-        <div class="row g-4 mt-0 justify-content-center align-items-stretch text-start">
+        <div class="row g-4 mt-0 justify-content-center align-items-stretch">
             {% if plans is defined %}
                 {% for plan in plans %}
                 {% set features = plan.features ? plan.features|json_decode : [] %}
                 {% set meta = planMeta[plan.slug] ?? { badge: '', badgeColor: '#64748b', featured: false, subtitle: '' } %}
-                {% set isFeatured = meta.featured %}
-                    <div class="col-md-6 col-lg-4 d-flex">
-                        <div class="w-100 position-relative d-flex flex-column"
-                             style="background:rgba(30,41,59,.85);border:1px solid {{ isFeatured ? '#2563eb' : 'rgba(255,255,255,0.1)' }};border-radius:18px;padding:2rem;{% if isFeatured %}box-shadow:0 0 50px rgba(37,99,235,.2);{% endif %}">
-
-                            {% if isFeatured %}
-                            <div style="position:absolute;inset:0;border-radius:18px;background:linear-gradient(135deg,rgba(37,99,235,.07),transparent);pointer-events:none;"></div>
+                <div class="col-md-6 col-xl-4 reveal-hidden">
+                    <div class="pp-plan{% if meta.featured %} featured{% endif %}">
+                        {% if meta.featured %}<span class="ribbon">Am beliebtesten</span>{% endif %}
+                        {% if meta.badge %}<span class="badge-pill" style="background:{{ meta.badgeColor }};">{{ meta.badge }}</span>{% endif %}
+                        <h3>{{ plan.name }}</h3>
+                        {% if meta.subtitle %}<p class="sub">{{ meta.subtitle }}</p>{% endif %}
+                        <div class="price">
+                            {% if plan.price_month is defined and plan.price_month %}
+                                <b>{{ plan.price_month }}&nbsp;€</b><span>/ Monat</span>
+                            {% else %}
+                                <b>Kostenlos</b>
                             {% endif %}
-
-                            {% if meta.badge %}
-                            <div style="margin-top:-2.8rem;margin-bottom:.75rem;text-align:center;">
-                                <span style="background:{{ meta.badgeColor }};color:#fff;font-size:.72rem;font-weight:700;letter-spacing:.07em;padding:.35em 1em;border-radius:20px;display:inline-block;">
-                                    {{ meta.badge }}
-                                </span>
-                            </div>
-                            {% endif %}
-
-                            <div class="mb-1">
-                                <h3 class="h4 fw-bold mb-0" style="color:#f1f5f9;">{{ plan.name }}</h3>
-                                {% if meta.subtitle %}<p class="mb-0 mt-1" style="color:#94a3b8;font-size:.82rem;">{{ meta.subtitle }}</p>{% endif %}
-                            </div>
-
-                            <div class="my-3 pb-3" style="border-bottom:1px solid rgba(255,255,255,0.08);">
-                                {% if (plan.price_month is defined and plan.price_month) %}
-                                    <span class="fw-bold" style="font-size:2.2rem;color:#f1f5f9;">{{ plan.price_month }}€</span>
-                                    <span class="opacity-50 ms-1" style="font-size:.9rem;">/Monat</span>
-                                {% else %}
-                                    <span class="fw-bold" style="font-size:2.2rem;color:#f1f5f9;">Kostenlos</span>
-                                {% endif %}
-                                {% if plan.trial_days is defined and plan.trial_days > 0 %}
-                                <div class="mt-2">
-                                    <span style="background:rgba(99,102,241,.15);color:#a5b4fc;font-size:.72rem;border:1px solid rgba(99,102,241,.3);padding:.25em .75em;border-radius:20px;display:inline-block;">
-                                        <i class="bi bi-clock me-1"></i>{{ plan.trial_days }} Tage kostenlos testen
-                                    </span>
-                                </div>
-                                {% endif %}
-                            </div>
-
-                            <ul class="list-unstyled flex-grow-1 mb-4" style="font-size:.86rem;">
-                                {% if plan.max_users is defined %}
-                                <li class="mb-2 d-flex align-items-center gap-2">
-                                    <i class="bi bi-people" style="color:#60a5fa;min-width:16px;"></i>
-                                    <span style="color:#cbd5e1;">{% if plan.max_users == -1 %}Unbegrenzte Benutzer{% else %}Bis zu {{ plan.max_users }} Benutzer{% endif %}</span>
-                                </li>
-                                {% endif %}
-                                {% for f in features %}
-                                <li class="mb-2 d-flex align-items-center gap-2">
-                                    <i class="{{ f|feature_icon }}" style="color:#60a5fa;min-width:16px;"></i>
-                                    <span style="color:#cbd5e1;">{{ f|feature_label }}</span>
-                                </li>
-                                {% endfor %}
-                            </ul>
-
-                            <a href="/register/{{ plan.slug }}"
-                               class="btn w-100 fw-semibold py-2 mt-auto"
-                               style="{% if isFeatured %}background:#2563eb;color:#fff;border:none;{% else %}background:transparent;color:#60a5fa;border:1px solid rgba(37,99,235,.6);{% endif %}border-radius:10px;">
-                                {% if plan.price_month is not defined or plan.price_month == 0 %}Jetzt kostenlos starten{% else %}Jetzt starten{% endif %}
-                            </a>
                         </div>
+                        {% if plan.trial_days is defined and plan.trial_days > 0 %}
+                            <div><span class="trial"><i class="bi bi-clock"></i>{{ plan.trial_days }} Tage kostenlos testen</span></div>
+                        {% endif %}
+                        <ul>
+                            {% if plan.max_users is defined %}
+                            <li><i class="bi bi-people-fill"></i><span>{% if plan.max_users == -1 %}Unbegrenzte Benutzer{% else %}Bis zu {{ plan.max_users }} Benutzer{% endif %}</span></li>
+                            {% endif %}
+                            {% for f in features %}
+                            <li><i class="bi bi-check-circle-fill"></i><span>{{ f|feature_label }}</span></li>
+                            {% endfor %}
+                        </ul>
+                        <a href="/register/{{ plan.slug }}" class="{{ meta.featured ? 'btn-nav-primary' : 'btn-nav-outline' }} is-lg">
+                            {% if plan.price_month is not defined or plan.price_month == 0 %}Jetzt kostenlos starten{% else %}Jetzt starten{% endif %}
+                        </a>
                     </div>
+                </div>
                 {% endfor %}
             {% endif %}
         </div>
 
-        <div class="mt-4" style="font-size:.85rem;color:#475569;">
-            <i class="bi bi-shield-fill-check me-1" style="color:#4ade80;"></i>DSGVO-konform &nbsp;·&nbsp;
-            <i class="bi bi-server me-1"></i>EU-Hosting &nbsp;·&nbsp;
-            <i class="bi bi-x-circle me-1"></i>Jederzeit kündbar
+        <div class="mt-5 d-flex flex-wrap justify-content-center gap-2">
+            <span class="pp-seal"><i class="bi bi-shield-fill-check"></i> DSGVO-konform</span><span class="pp-seal"><i class="bi bi-server"></i> EU-Hosting</span><span class="pp-seal"><i class="bi bi-x-circle"></i> Jederzeit kündbar</span>
         </div>
     </div>
 </section>
 
-<section class="py-5 text-center reveal-hidden">
-    <div class="container py-5">
-        <h2 class="section-title h1 mb-4">Bereit für den <br><span class="gradient-text">nächsten Schritt?</span></h2>
-        <p class="text-muted mb-5 mx-auto" style="max-width: 600px;">Teste TheraPano 14 Tage lang völlig unverbindlich mit vollem Funktionsumfang.</p>
-        <a href="/register" class="btn-nav-primary btn-lg px-5 py-3 h4">Kostenlos testen</a>
+<!-- ABSCHLUSS -->
+<section class="py-5">
+    <div class="container">
+        <div class="pp-cta reveal-hidden">
+            <h2>Bereit für den <span class="gradient-text">nächsten Schritt?</span></h2>
+            <p class="mx-auto mb-4" style="max-width:34rem;">Teste TheraPano 14 Tage lang völlig unverbindlich &ndash; mit vollem Funktionsumfang und ohne Kreditkarte.</p>
+            <div class="d-flex flex-wrap gap-3 justify-content-center">
+                <a href="/register" class="btn-nav-primary is-lg">Kostenlos testen <i class="bi bi-arrow-right"></i></a>
+                <a href="/demo" class="btn-nav-outline is-lg">Live-Demo ansehen</a>
+            </div>
+        </div>
     </div>
 </section>
-{% endblock %}
-
-{% block scripts %}
-<script src="/js/landing.js?v={{ "now"|date("U") }}" defer></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        const faqs = document.querySelectorAll('.faq-question');
-        faqs.forEach(q => {
-            q.addEventListener('click', () => {
-                const item = q.parentElement;
-                item.classList.toggle('active');
-                const icon = q.querySelector('i');
-                icon.classList.toggle('bi-plus');
-                icon.classList.toggle('bi-dash');
-                
-                const answer = item.querySelector('.faq-answer');
-                if (item.classList.contains('active')) {
-                    gsap.from(answer, { opacity: 0, y: -10, duration: 0.4 });
-                }
-            });
-        });
-    });
-</script>
 {% endblock %}

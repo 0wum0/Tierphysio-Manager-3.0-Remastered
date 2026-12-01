@@ -1,99 +1,91 @@
 <!DOCTYPE html>
-<html lang="de" data-bs-theme="dark">
+<html lang="de" data-bs-theme="dark" class="no-js">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}{{ page_title ?? 'Tierphysio SaaS' }}{% endblock %} – {{ app_name }}</title>
+    <meta name="theme-color" content="#060A13">
+    <title>{% block title %}{{ page_title ?? 'TheraPano' }}{% endblock %} – TheraPano</title>
 
+    <script>document.documentElement.className = document.documentElement.className.replace('no-js', 'js');</script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-
-    <style>
-        :root {
-            --saas-primary: #2563eb;
-        }
-        [data-bs-theme="dark"] {
-            --bs-body-bg: #0f172a;
-            --bs-body-color: #e2e8f0;
-        }
-        body { font-family: 'Inter', sans-serif; background: #0f172a; }
-
-        .navbar-brand { font-weight: 700; color: #fff !important; }
-        .navbar-brand span { color: var(--saas-primary); }
-        .navbar { background: rgba(15,23,42,.95); backdrop-filter: blur(10px); border-bottom: 1px solid #1e293b; }
-
-        .form-control, .form-select {
-            background: #1e293b;
-            border-color: #334155;
-            color: #e2e8f0;
-        }
-        .form-control:focus, .form-select:focus {
-            background: #1e293b;
-            border-color: var(--saas-primary);
-            color: #e2e8f0;
-            box-shadow: 0 0 0 3px rgba(37,99,235,.15);
-        }
-        .form-label { color: #94a3b8; font-size: .875rem; font-weight: 500; }
-        .card { background: #1e293b; border: 1px solid #334155; }
-        footer { background: #1e293b; border-top: 1px solid #334155; }
-    </style>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/css/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/css/public-pro.css?v=1" rel="stylesheet">
     {% block styles %}{% endblock %}
 </head>
-<body>
+<body class="pp-body">
+<a class="pp-skip" href="#main">Zum Inhalt springen</a>
+<div class="pp-progress" aria-hidden="true"></div>
 
-<nav class="navbar navbar-expand-lg sticky-top">
-    <div class="container">
-        <a class="navbar-brand" href="/">Thera<span>Pano</span></a>
-        <div class="ms-auto d-flex gap-2">
-            {% if tenant_name %}
-                <a href="/account" class="btn btn-sm btn-outline-primary">
-                    <i class="bi bi-person-circle me-1"></i>{{ tenant_name }}
-                </a>
-                <a href="/logout" class="btn btn-sm btn-outline-secondary">Abmelden</a>
-            {% else %}
-                <a href="/login" class="btn btn-sm btn-outline-secondary">Anmelden</a>
-                <a href="/register" class="btn btn-sm btn-primary">Kostenlos testen</a>
-            {% endif %}
+<nav class="tp-nav" aria-label="Hauptnavigation">
+    <div class="container d-flex align-items-center justify-content-between">
+        <a href="/" class="brand" aria-label="TheraPano Startseite"><span class="pp-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2.3"/><circle cx="10" cy="5.6" r="2.3"/><circle cx="16" cy="5.6" r="2.3"/><circle cx="20" cy="10" r="2.3"/><path d="M12.9 11c-3 0-6.2 3.3-6.2 6 0 1.9 1.4 3 3 3 1 0 1.8-.4 3.2-.4s2.2.4 3.2.4c1.6 0 3-1.1 3-3 0-2.7-3.2-6-6.2-6z"/></svg></span><span>Thera<span>Pano</span></span></a>
+        <div class="d-flex align-items-center gap-4">
+            <div class="d-none d-lg-flex gap-4">
+                <a href="/#features" class="nav-link-custom">Funktionen</a>
+                <a href="/#pricing" class="nav-link-custom">Preise</a>
+                <a href="/#faq" class="nav-link-custom">FAQ</a>
+            </div>
+            <div class="d-flex gap-2 align-items-center">
+                {% if tenant_name %}
+                <a href="/account" class="btn-nav-outline"><i class="bi bi-person-circle"></i> {{ tenant_name }}</a>
+                <a href="/logout" class="btn-nav-outline d-none d-sm-inline-flex">Abmelden</a>
+                {% else %}
+                <a href="/login" class="btn-nav-outline d-none d-sm-inline-flex">Anmelden</a>
+                <a href="/register" class="btn-nav-primary">Kostenlos testen</a>
+                {% endif %}
+                <button class="tp-hamburger" id="tp-menu-toggle" aria-label="Menü öffnen" aria-expanded="false" aria-controls="tp-mobile-menu"><i class="bi bi-list"></i></button>
+            </div>
         </div>
     </div>
 </nav>
+<div class="tp-mobile-menu" id="tp-mobile-menu">
+    <a href="/#features">Funktionen</a>
+    <a href="/#pricing">Preise</a>
+    <a href="/#faq">FAQ</a>
+    <a href="/login" class="btn-login">Login</a>
+    <a href="/register" class="btn-login" style="background:var(--pp-grad);color:#04101f;border:0;">Kostenlos testen</a>
+</div>
 
-<main>
-    {% if flash_success %}
-        <div class="container mt-3">
-            <div class="alert alert-success alert-dismissible fade show">
-                <i class="bi bi-check-circle me-2"></i>{{ flash_success }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        </div>
-    {% endif %}
-    {% if flash_error %}
-        <div class="container mt-3">
-            <div class="alert alert-danger alert-dismissible fade show">
-                <i class="bi bi-exclamation-triangle me-2"></i>{{ flash_error }}
-                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-            </div>
-        </div>
-    {% endif %}
-
+{% if flash_success or flash_error %}
+<div class="container mt-4">
+    {% if flash_success %}<div class="alert alert-success"><i class="bi bi-check-circle me-2"></i>{{ flash_success }}</div>{% endif %}
+    {% if flash_error %}<div class="alert alert-danger"><i class="bi bi-exclamation-triangle me-2"></i>{{ flash_error }}</div>{% endif %}
+</div>
+{% endif %}
+<main id="main">
     {% block content %}{% endblock %}
 </main>
 
-<footer class="py-4 mt-5">
-    <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <span style="color:#64748b;font-size:.85rem;">&copy; {{ "now"|date("Y") }} Tierphysio SaaS &bull; DSGVO-konform &bull; EU-Hosting</span>
-        <div class="d-flex gap-3" style="font-size:.85rem;">
-            <a href="/impressum" class="text-decoration-none" style="color:#64748b">Impressum</a>
-            <a href="/legal/datenschutz" class="text-decoration-none" style="color:#64748b">Datenschutz</a>
-            <a href="/legal/agb" class="text-decoration-none" style="color:#64748b">AGB</a>
-            <a href="/legal/av-vertrag" class="text-decoration-none" style="color:#64748b">AVV</a>
+<footer class="pp-footer">
+    <div class="container">
+        <div class="row g-5">
+            <div class="col-lg-5">
+                <a href="/" class="brand"><span class="pp-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2.3"/><circle cx="10" cy="5.6" r="2.3"/><circle cx="16" cy="5.6" r="2.3"/><circle cx="20" cy="10" r="2.3"/><path d="M12.9 11c-3 0-6.2 3.3-6.2 6 0 1.9 1.4 3 3 3 1 0 1.8-.4 3.2-.4s2.2.4 3.2.4c1.6 0 3-1.1 3-3 0-2.7-3.2-6-6.2-6z"/></svg></span>Thera<span style="color:var(--pp-blue)">Pano</span></a>
+                <p class="mt-3 mb-3" style="max-width:24rem;font-size:.92rem;">Die Praxis-Software für Tierphysiotherapeuten, Tierheilpraktiker und Hundeschulen &ndash; Akte, Abrechnung und Besitzerportal in einem System.</p>
+                <span class="pp-seal"><i class="bi bi-shield-lock-fill"></i> SSL-verschlüsselt</span><span class="pp-seal"><i class="bi bi-geo-alt-fill"></i> EU-Hosting</span><span class="pp-seal"><i class="bi bi-patch-check-fill"></i> DSGVO</span><span class="pp-seal"><i class="bi bi-journal-check"></i> GoBD</span>
+            </div>
+            <div class="col-6 col-lg-2 offset-lg-1">
+                <h6>Produkt</h6>
+                <a class="fl" href="/#features">Funktionen</a><a class="fl" href="/#pricing">Preise</a><a class="fl" href="/#faq">FAQ</a><a class="fl" href="/demo">Live-Demo</a>
+            </div>
+            <div class="col-6 col-lg-2">
+                <h6>Konto</h6>
+                <a class="fl" href="/login">Login</a><a class="fl" href="/register">Registrieren</a><a class="fl" href="/forgot-password">Passwort vergessen</a>
+            </div>
+            <div class="col-6 col-lg-2">
+                <h6>Rechtliches</h6>
+                <a class="fl" href="/impressum">Impressum</a><a class="fl" href="/datenschutz">Datenschutz</a><a class="fl" href="/legal/agb">AGB</a><a class="fl" href="/legal/av-vertrag">AV-Vertrag</a>
+            </div>
         </div>
+        <div class="legal"><span>&copy; {{ "now"|date("Y") }} TheraPano. Alle Rechte vorbehalten.</span><span>Entwickelt für das Wohl von Tier und Therapeut.</span></div>
     </div>
 </footer>
 
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/bootstrap.bundle.min.js"></script>
+<script src="/js/public-pro.js?v=1" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
