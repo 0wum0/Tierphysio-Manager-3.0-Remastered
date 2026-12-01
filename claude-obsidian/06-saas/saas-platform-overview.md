@@ -71,3 +71,9 @@ In `saas-platform/app/Routes/web.php` registriert:
 - Markup-Fehler: `admin/migration/import.twig` hatte ein überzähliges `</div>` (schloss `.page-inner` zu früh → Inhalt ohne Rand, 12px Überlauf).
 - Prüfung ohne DB: Twig-Harness (Platzhalter-Daten) + Playwright-Audit über alle 37 Admin-Seiten (Dunkel/Hell × Desktop/Handy):
   Überlauf, abgeschnittener Text, Kontrast. Offen: Landing-/Register-/Login-Seiten der Plattform, Seiten mit echten Daten (Diagramme, Stripe-Einstellungen).
+
+### Support-Bubble + Design-Feinschliff (Dez 2026)
+- Schwebende Chat-Bubble unten rechts auf **jeder** SaaS-Admin-Seite (`templates/layouts/base.twig`, nur eingeloggt): Liste offener Anfragen (Badge = wartet auf Antwort), Verlauf, direkt antworten (Strg+Enter). Assets: `public/css/support-bubble.css`, `public/js/support-bubble.js`.
+- JSON-Endpunkte (Session-Auth + CSRF): `GET /api/admin/support/threads`, `GET /api/admin/support/threads/{id}` (markiert gelesen), `POST /api/admin/support/threads/{id}/reply`. Antwort nutzt `FeedbackController::storeAdminReply()` – identisch zur Detailseite (Notification, Push, Kunden-Mail).
+- Praxis-Nachrichten sind in der DB HTML-escaped gespeichert → API dekodiert sie, JS rendert per textContent.
+- `admin-pro.css` Abschnitt 19: Tiefe/Schatten, Tabellen, Formulare, Fokusringe, Dropdown/Modal, Scrollleisten, Seiteneintritt. Keine Animation mit Fill-Mode `both/forwards` auf `.page-inner > *` (würde Stacking-Context erzeugen, Dropdowns verschwinden).
