@@ -24,6 +24,10 @@
     {# App custom overrides #}
     <link rel="stylesheet" media="screen, print" href="/themes/smart-tierphysio/bridge.css?v=20260318a">
 
+    {# Pro Polish — einheitliche Optik, flüssige Übergänge, mobile Tabellen #}
+    <link rel="stylesheet" media="screen, print" href="/assets/css/pro-polish.css?v=20261201a">
+    <script src="/assets/js/pro-polish.js?v=20261201a" defer></script>
+
     {# Per-user UI settings from DB — must be before saveloadscript.js #}
     <script>window.__serverUiSettings = {{ (server_ui_settings ?? 'null')|json_encode|raw }};</script>
     {# Save/Load functionality — MUST be in <head> so theme is applied before CSS renders #}

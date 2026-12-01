@@ -1,0 +1,173 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PRO POLISH — einheitliche, professionelle Oberfläche + flüssige Bedienung
+   Wird NACH bridge.css / Theme geladen. Nur Verfeinerungen, keine Farbwechsel.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+    --pp-ease: cubic-bezier(.22, .61, .36, 1);
+    --pp-line: color-mix(in srgb, var(--bs-body-color, #888) 14%, transparent);
+}
+
+/* ── Grundlagen: Schrift, Scrollen, Touch ─────────────────────────────── */
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+}
+.table, .card-body .fw-bold, .fw-800, .fw-700 { font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in srgb, var(--accent, #4f7cff) 35%, transparent); }
+
+/* ── Flüssige Seitenwechsel (Chrome/Edge/Safari 18+, sonst unverändert) ───
+   Sidebar + Kopfzeile bleiben stehen, nur der Inhalt blendet weich über. */
+@view-transition { navigation: auto; }
+.app-sidebar { view-transition-name: pp-sidebar; }
+.app-header  { view-transition-name: pp-header; }
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 150ms;
+    animation-timing-function: var(--pp-ease);
+}
+
+/* ── Interaktionen: weiche, kurze Übergänge ───────────────────────────── */
+.btn, .form-control, .form-select, .dropdown-item, .nav-link, .list-group-item {
+    transition: background-color .16s var(--pp-ease), border-color .16s var(--pp-ease),
+                color .16s var(--pp-ease), box-shadow .2s var(--pp-ease), transform .1s var(--pp-ease);
+}
+.btn:active:not(:disabled):not(.disabled) { transform: translateY(1px); }
+.card { transition: box-shadow .2s var(--pp-ease), border-color .2s var(--pp-ease); }
+.table-hover > tbody > tr { transition: background-color .12s var(--pp-ease); }
+
+/* Absende-Knopf nach Klick: Zustand sichtbar, kein Doppelklick (siehe pro-polish.js) */
+.btn.pp-loading { position: relative; pointer-events: none; opacity: .8; }
+.btn.pp-loading::after {
+    content: ""; display: inline-block; width: .9em; height: .9em; margin-left: .55rem;
+    border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%;
+    vertical-align: -.12em; animation: pp-spin .7s linear infinite;
+}
+@keyframes pp-spin { to { transform: rotate(360deg); } }
+
+/* ── Tabellen: ruhig, ohne Gitterlinien, lesbarer Kopf ─────────────────── */
+.table { --bs-table-border-color: var(--pp-line); }
+.table > :not(caption) > * > * {
+    border-left-width: 0; border-right-width: 0;
+    padding: .72rem .9rem; vertical-align: middle;
+}
+.table > thead > tr > th {
+    font-size: .76rem; font-weight: 600; letter-spacing: .02em; white-space: nowrap;
+    color: var(--bs-secondary-color);
+    border-bottom: 1px solid var(--bs-border-color);
+}
+/* Heller Tabellenkopf (.table-light) wirkt im Dark-Mode wie ein Fremdkörper */
+[data-bs-theme="dark"] .table-light,
+[data-bs-theme="dark"] .table > thead.table-light > tr > th {
+    --bs-table-bg: var(--bs-tertiary-bg);
+    --bs-table-color: var(--bs-secondary-color);
+    background-color: var(--bs-tertiary-bg);
+    color: var(--bs-secondary-color);
+    border-color: var(--bs-border-color);
+}
+.table-responsive { -webkit-overflow-scrolling: touch; }
+
+/* ── Kennzahlen-Karten: gleiche Höhe, gleiche Ausrichtung ─────────────── */
+.card .card-body > .text-muted.small.text-uppercase {
+    text-transform: none !important;
+    letter-spacing: .01em !important;
+    font-size: .8rem !important;
+    font-weight: 600;
+    line-height: 1.25;
+    display: flex; align-items: flex-start; gap: .4rem;
+    min-height: 2.5em;
+}
+.card .card-body > .text-muted.small.text-uppercase > svg { flex: 0 0 auto; margin: .15em 0 0 !important; width: 14px; height: 14px; }
+
+/* ── Formulare: einheitliche Höhe und Fokus ───────────────────────────── */
+.form-control:focus, .form-select:focus {
+    box-shadow: 0 0 0 .22rem color-mix(in srgb, var(--accent, #4f7cff) 22%, transparent);
+}
+.form-label { font-weight: 600; font-size: .84rem; }
+
+/* ── Seitenleiste: Filterfeld ruhiger ─────────────────────────────────── */
+.nav-filter input[type="text"], .nav-filter .form-control {
+    border-style: solid; border-color: var(--pp-line); border-radius: 10px;
+}
+
+/* ── Mobil ────────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+    .app-wrap > * { min-width: 0; }
+    html, body { overflow-x: clip; }
+    .app-header { padding-inline: .75rem; gap: .25rem; }
+    .app-header .btn-system { padding-inline: .45rem; }
+    .panel-toolbar, .card-header { flex-wrap: wrap; row-gap: .5rem; }
+    .panel-toolbar { max-width: 100%; width: 100%; }
+    .panel-toolbar form, .panel-toolbar .input-group, .card-header form { width: 100%; }
+    .card-header > .panel-toolbar:not(.ms-0) { margin-left: 0 !important; }
+    .panel-hdr { flex-wrap: wrap; height: auto; min-height: 0; row-gap: .6rem; padding: .85rem 1rem; }
+    .panel-hdr > h2 { flex: 1 1 100%; white-space: normal; }
+    .panel-hdr > .panel-toolbar { margin-left: 0 !important; flex: 1 1 100%; }
+    .panel-hdr .panel-toolbar .btn-group { max-width: 100%; flex-wrap: wrap; }
+    /* Schwebender Chat-Button darf keine Inhalte/Aktionen verdecken */
+    .content-wrapper, #js-page-content { padding-bottom: 5.5rem; }
+
+    /* Menü-Knopf: dezent statt Riesen-Pill */
+    .mobile-menu-icon {
+        --mobile-menu-icon-width: 2.5rem;
+        border-radius: .8rem;
+        background: color-mix(in srgb, var(--bs-body-color) 10%, transparent);
+        box-shadow: none; color: var(--bs-body-color);
+    }
+    .mobile-menu-icon:hover { background: color-mix(in srgb, var(--bs-body-color) 16%, transparent); box-shadow: none; }
+    .mobile-menu-icon .sa-icon { width: 1.35rem; height: 1.35rem; stroke: currentColor; }
+
+    /* Filter-Karten und folgende Inhalte: sauberer Abstand */
+    .card + .patient-grid, .card + .row, .card + .card, form + .patient-grid { margin-top: 1rem; }
+}
+
+/* Rechnungspositionen: auf dem Handy untereinander statt 6 Mini-Spalten */
+@media (max-width: 640px) {
+    .pos-head { display: none !important; }
+    .position-row { grid-template-columns: 1fr 1fr 44px !important; row-gap: .5rem !important;
+        padding: .75rem; border: 1px solid var(--pp-line); border-radius: 12px; }
+    .position-row > :nth-child(1), .position-row > :nth-child(2) { grid-column: 1 / -1; }
+    .position-row > .remove-position { grid-column: 3; grid-row: 3 / span 1; align-self: stretch; }
+    .position-row > .pos-qty { grid-column: 1; }
+    .position-row > .pos-price { grid-column: 2; }
+    .position-row > .pos-tax { grid-column: 1 / 3; }
+}
+
+/* Tabellen werden auf dem Handy zu Karten (Beschriftung via pro-polish.js) */
+@media (max-width: 640px) {
+    .table.pp-stack, .table.pp-stack > tbody, .table.pp-stack > tbody > tr, .table.pp-stack > tbody > tr > td {
+        display: block; width: 100%;
+    }
+    .table.pp-stack > thead { display: none; }
+    .table.pp-stack > tbody > tr {
+        border: 1px solid var(--bs-border-color); border-radius: 14px;
+        margin: 0 0 .7rem; padding: .45rem .95rem; background: var(--bs-tertiary-bg);
+    }
+    .table.pp-stack > tbody > tr > td {
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+        border: 0; padding: .4rem 0; text-align: right; word-break: break-word;
+        background: transparent !important; box-shadow: none !important;
+    }
+    .table.pp-stack > tbody > tr > td::before {
+        content: attr(data-label); flex: 0 0 36%; text-align: left;
+        color: var(--bs-secondary-color); font-size: .78rem; font-weight: 600;
+    }
+    .table.pp-stack > tbody > tr > td:first-child {
+        justify-content: flex-start; text-align: left; font-weight: 600;
+        padding-bottom: .55rem; margin-bottom: .2rem; border-bottom: 1px solid var(--pp-line);
+    }
+    .table.pp-stack > tbody > tr > td:first-child::before,
+    .table.pp-stack > tbody > tr > td[data-label=""]::before { display: none; }
+    .table.pp-stack > tbody > tr > td[colspan] { display: block; text-align: center; }
+    .table.pp-stack > tbody > tr > td:last-child[data-label=""] { justify-content: flex-end; padding-top: .6rem; }
+}
+
+/* ── Barrierefreiheit: weniger Bewegung respektieren ──────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
