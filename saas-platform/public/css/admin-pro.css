@@ -333,3 +333,27 @@ textarea.form-control { min-height: 5rem; }
 .table > tbody > tr.row-inactive > td { background: color-mix(in srgb, var(--tp-red) 5%, transparent); }
 .table > tbody > tr.row-cancelled > td { background: color-mix(in srgb, var(--tp-tx-3) 7%, transparent); }
 .table > tbody > tr.row-inactive .fw-medium a, .table > tbody > tr.row-inactive .fw-600 { opacity: .92; }
+
+/* ── 20. Hellmodus: fest verdrahtete Pastellfarben (für Dunkel gedacht) werden kontrastreich ── */
+html[data-bs-theme="light"] [style*="color:#c4b5fd" i], html[data-bs-theme="light"] [style*="color: #c4b5fd" i],
+html[data-bs-theme="light"] [style*="color:#a78bfa" i], html[data-bs-theme="light"] [style*="color: #a78bfa" i] { color: #6d28d9 !important; }
+html[data-bs-theme="light"] [style*="color:#f87171" i], html[data-bs-theme="light"] [style*="color: #f87171" i],
+html[data-bs-theme="light"] [style*="color:#fca5a5" i], html[data-bs-theme="light"] [style*="color: #fca5a5" i] { color: #b91c1c !important; }
+html[data-bs-theme="light"] [style*="color:#7dd3fc" i], html[data-bs-theme="light"] [style*="color: #7dd3fc" i],
+html[data-bs-theme="light"] [style*="color:#60a5fa" i], html[data-bs-theme="light"] [style*="color: #60a5fa" i],
+html[data-bs-theme="light"] [style*="color:#93c5fd" i], html[data-bs-theme="light"] [style*="color: #93c5fd" i] { color: #1d4ed8 !important; }
+html[data-bs-theme="light"] [style*="color:#34d399" i], html[data-bs-theme="light"] [style*="color: #34d399" i],
+html[data-bs-theme="light"] [style*="color:#6ee7b7" i], html[data-bs-theme="light"] [style*="color: #6ee7b7" i],
+html[data-bs-theme="light"] [style*="color:#4ade80" i], html[data-bs-theme="light"] [style*="color: #4ade80" i],
+html[data-bs-theme="light"] [style*="color:#86efac" i], html[data-bs-theme="light"] [style*="color: #86efac" i] { color: #047857 !important; }
+html[data-bs-theme="light"] [style*="color:#fbbf24" i], html[data-bs-theme="light"] [style*="color: #fbbf24" i],
+html[data-bs-theme="light"] [style*="color:#fde68a" i], html[data-bs-theme="light"] [style*="color: #fde68a" i],
+html[data-bs-theme="light"] [style*="color:#fdba74" i], html[data-bs-theme="light"] [style*="color: #fdba74" i],
+html[data-bs-theme="light"] [style*="color:#fb923c" i], html[data-bs-theme="light"] [style*="color: #fb923c" i] { color: #92400e !important; }
+html[data-bs-theme="light"] [style*="color:#94a3b8" i], html[data-bs-theme="light"] [style*="color: #94a3b8" i] { color: #475569 !important; }
+html[data-bs-theme="light"] [style*="color:#cbd5e1" i], html[data-bs-theme="light"] [style*="color: #cbd5e1" i] { color: #334155 !important; }
+html[data-bs-theme="light"] [style*="color:#f1f5f9" i], html[data-bs-theme="light"] [style*="color: #f1f5f9" i],
+html[data-bs-theme="light"] [style*="color:#e2e8f0" i], html[data-bs-theme="light"] [style*="color: #e2e8f0" i] { color: #0f172a !important; }
+html[data-bs-theme="light"] [style*="background:rgba(167,139,250" i] { background: rgba(124,58,237,.12) !important; }
+.badge[style*="background:#a78bfa"] { background: #7c3aed !important; color: #fff !important; }
+html[data-bs-theme="light"] .alert[style*="color"] strong { color: inherit; }

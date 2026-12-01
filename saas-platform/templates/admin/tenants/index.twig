@@ -71,7 +71,7 @@
                         <div class="fw-medium">
                             <a href="/admin/tenants/{{ tenant.id }}" class="text-reset text-decoration-none">{{ tenant.practice_name }}</a>{{ ui.state(tenant.status) }}
                             {% if tenant.is_founder %}
-                            <span title="Early-Tester Founder ({{ tenant.grandfathered_price ?? '39'}}€/Monat)" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px;vertical-align:2px;letter-spacing:.03em;">★ FOUNDER</span>
+                            <span title="Early-Tester Founder ({{ tenant.grandfathered_price ?? '39'}}€/Monat)" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#2a1600;border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px;vertical-align:2px;letter-spacing:.03em;">★ FOUNDER</span>
                             {% endif %}
                         </div>
                         <div style="font-size:.75rem;color:#64748b;">{{ tenant.city }}{% if tenant.country %}, {{ tenant.country }}{% endif %}</div>
