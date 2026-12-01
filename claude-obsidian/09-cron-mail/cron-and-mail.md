@@ -44,7 +44,7 @@ SaaS cron_runner.php (PHP CLI, jede Stunde)
 | `calendar_reminders` | `/kalender/cron/erinnerungen` | alle 15 Min | `calendar_cron_secret` |
 | `tcp_reminders` | `/tcp/cron/erinnerungen` | alle 15 Min | `tcp_cron_token` |
 | `google_sync` | `/google-kalender/cron` | stündlich | `google_sync_cron_secret` |
-| `smart_reminders` | `/portal/cron/smart-erinnerungen` | täglich 09:00 | `portal_smart_reminder_token` |
+| `smart_reminders` | `/portal/cron/smart-erinnerungen` | Dispatcher: täglich 09:00 (Übungs-Erinnerung intern auf Wochentag gegated, s.u.) | `portal_smart_reminder_token` |
 | `holiday_greetings` | `/api/holiday-cron` | täglich 08:00 | `cron_secret` |
 | `dispatcher` | `/cron/dispatcher` | alle 10 Min | `cron_dispatcher_token` |
 | Kurse | `/kurse/cron/erinnerungen` | stündlich | `course_reminder_token` |
@@ -97,6 +97,20 @@ Token fehlt/korrupt → auto-generieren + speichern + weiterausführen.
 ohne zu prüfen ob sie existiert → `Table not found` Exception → unkontrollierter Crash.
 **Fix:** `tableExists()` + `ensureBirthdayEmailsSentTable()` (CREATE TABLE IF NOT EXISTS) +
 try/catch in `alreadySentThisYear()` und `markSent()`.
+
+### Übungs-/Hausaufgaben-Erinnerung: täglich → wöchentlich (Sonntag) (Fix Dez 2026)
+**Ursache:** `SmartReminderService::sendExerciseReminders()` hatte keine Wochentags-Sperre,
+nur `sentCutoff = -1 day` ("max 1x pro Tag"). Der Dispatcher-Job `smart_reminders` läuft
+täglich 09:00 → Besitzer mit überfälligen Hausaufgaben bekamen JEDEN Tag eine Mail, bis sie
+eine Aufgabe abhaken. Kundenbeschwerde: "Tgl ist sehr nervig".
+**Fix:** Neues Setting `portal_exercise_reminder_weekday` (ISO 1=Mo...7=So, Standard: 7=So).
+Methode bricht sofort ab, wenn `date('N')` nicht dem konfigurierten Wochentag entspricht.
+`sentCutoff` auf `-7 days` angehoben ("max 1x pro Woche"), damit kein Doppelversand bei
+mehrfachem Cron-Lauf am selben Sonntag. Der Dispatcher-Job selbst läuft weiterhin täglich
+(günstiger Early-Return an 6 von 7 Tagen) — nur `sendExerciseReminders()` ist gated.
+Die Inaktivitäts-Erinnerung (`sendInactivityReminders()`) ist unverändert (war bereits
+auf max. 1x/Woche begrenzt).
+→ Datei: `plugins/owner-portal/SmartReminderService.php`
 
 **Ursache 4 — Google Sync no_connection als SUCCESS:**
 `CronController::executeJob()` klassifizierte HTTP 200 + `status=skipped` + `reason=no_connection`
