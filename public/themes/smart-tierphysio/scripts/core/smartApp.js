@@ -57,7 +57,9 @@ document.addEventListener('DOMContentLoaded', function () {
     /* initialize smartApp.js */
     appDOM.checkActiveStyles().debug(false);
     /* Initialize the list filter */
-    var listFilter = new ListFilter('#js-nav-menu', '#searchInput',
+    /* Nur initialisieren, wenn Skript + Elemente vorhanden sind (z.B. Besitzerportal hat keine Sidebar-Suche);
+       sonst bricht der gesamte DOMContentLoaded-Handler mit einem Fehler ab. */
+    var listFilter = (window.ListFilter && document.querySelector('#js-nav-menu') && document.querySelector('#searchInput')) ? new ListFilter('#js-nav-menu', '#searchInput',
         {
             messageSelector: '.js-filter-message',
             debounceWait: 200,
@@ -69,7 +71,7 @@ document.addEventListener('DOMContentLoaded', function () {
             onReset: function () {
                 console.log('Filter reset');
             }
-        });
+        }) : null;
     /* Panel Sorting : sortable.js 
 
        Initialize Sortable for each column 

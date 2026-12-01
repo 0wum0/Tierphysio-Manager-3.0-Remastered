@@ -328,6 +328,12 @@
 </div>
 
 <script src="/themes/smart-tierphysio/plugins/bootstrap/bootstrap.bundle.min.js"></script>
+{# smartApp.js setzt diese Module voraus (gleiche Reihenfolge wie im Praxis-Layout) — fehlten bisher → JS-Fehler auf jeder Portalseite #}
+<script src="/themes/smart-tierphysio/scripts/core/smartNavigation.js"></script>
+<script src="/themes/smart-tierphysio/scripts/core/smartFilter.js"></script>
+<script src="/themes/smart-tierphysio/scripts/core/smartSlimscroll.js"></script>
+<script src="/themes/smart-tierphysio/plugins/sortablejs/Sortable.min.js"></script>
+<script src="/themes/smart-tierphysio/plugins/waves/waves.min.js"></script>
 <script src="/themes/smart-tierphysio/scripts/core/smartApp.js"></script>
 {% block scripts %}{% endblock %}
 <script>

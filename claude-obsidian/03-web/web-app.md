@@ -43,4 +43,9 @@ Browser → Web-Routen → Controller → Repositories → Twig-Template.
 - Rechnung erstellen: Positions-Spaltenköpfe fluchten mit den Eingaben (Lösch-Button feste 36px), Positionen stapeln mobil.
 - Formulare: Absende-Knopf zeigt Ladezustand und verhindert Doppel-Absenden (8 s Sperre; Opt-out: `data-no-lock`).
 - Prüfen ohne DB: Twig-Harness mit Stub-Funktionen + Playwright-Screenshots (siehe Session-Notiz; nicht im Repo).
-- Offen: weitere Seiten (Patient-Detail, Einstellungen, Kalender, Besitzerportal, Flutter) noch nicht systematisch geprüft.
+- Automatischer Sweep über alle 127 Seiten (Dez 2026) fand und behob: Besitzerportal lud `smartApp.js` ohne dessen Module
+  (`ListFilter`, `smartSlimScroll`, Waves, Sortable → JS-Fehler auf JEDER Portalseite, restliche Initialisierung brach ab;
+  jetzt Module geladen + `ListFilter`-Init in `smartApp.js` abgesichert); Rechnung bearbeiten: gleiche Spaltenversatz-Korrektur wie
+  "erstellen"; `var(--bs-light)` kippt im Dark-Mode nicht (weiße Karte mit hellem Text im Steuerexport) → in pro-polish.css umgebogen;
+  Kalender-Statistik-Label Kontrast; Eingangsmeldung-Aktionsleiste umbricht mobil.
+- Offen: Flutter-App, Kalender-Detailansichten, echte Browser-Prüfung mit Live-Daten (Sweep lief mit Fake-Daten, Diagramm-Libs blockiert).

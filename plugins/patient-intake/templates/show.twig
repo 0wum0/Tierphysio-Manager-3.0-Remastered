@@ -14,7 +14,7 @@
             <p class="page-subtitle" style="margin:0;">Anmeldung vom {{ submission.created_at|datetime_de }}</p>
         </div>
     </div>
-    <div style="display:flex;gap:0.75rem;align-items:center;">
+    <div style="display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center;">
         {# Status selector #}
         <select id="status-select" class="form-control" style="padding:0.5rem 0.9rem;border-radius:100px;font-size:0.85rem;min-width:160px;">
             <option value="neu"            {% if submission.status == 'neu' %}selected{% endif %}>🔴 Neu</option>
