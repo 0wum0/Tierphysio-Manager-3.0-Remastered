@@ -26,7 +26,10 @@
 
     {# Pro Polish — einheitliche Optik, flüssige Übergänge, mobile Tabellen #}
     <link rel="stylesheet" media="screen, print" href="/assets/css/pro-polish.css?v=20261201a">
+    <script>document.documentElement.classList.add("pd-js");</script>
+    <link rel="stylesheet" media="screen, print" href="/assets/css/pro-design.css?v=20261201a">
     <script src="/assets/js/pro-polish.js?v=20261201a" defer></script>
+    <script src="/assets/js/pro-design.js?v=20261201a" defer></script>
 
     {# Per-user UI settings from DB — must be before saveloadscript.js #}
     <script>window.__serverUiSettings = {{ (server_ui_settings ?? 'null')|json_encode|raw }};</script>

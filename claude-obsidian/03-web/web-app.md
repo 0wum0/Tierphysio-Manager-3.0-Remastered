@@ -59,3 +59,10 @@ Browser → Web-Routen → Controller → Repositories → Twig-Template.
 - **Patienten-Dialog mobil:** Info-Karte (Foto neben Patientendaten, Besitzer darunter), Tab-Leisten ohne Scrollbalken mit Rand-Ausblendung, Upload-Formular
   einspaltig, Vollansicht-Dialog als Vollbild mit abgedunkeltem Hintergrund.
 
+
+### Pro Design – Praxis- und Hundeschul-App (Dez 2026)
+- Neue Veredelungsschicht `public/assets/css/pro-design.css` + `public/assets/js/pro-design.js`, geladen NACH Theme, `bridge.css` und `pro-polish.css` (Theme-Layout `storage/themes/smart-tierphysio/layout.twig` und Fallback `templates/layouts/base.twig`). Praxis- und Hundeschul-App teilen sich dieses Layout.
+- Anknüpfung an die Markenfarbe Lila `#886ab5`; Tokens `--pd-*` für Hell/Dunkel (Fläche, Karten, Linien, Schatten). Sidebar mit Verlauf, aktivem Marker und Hover-Bewegung; ruhige Kopfzeile (Schatten erst beim Scrollen, Klasse `pd-scrolled`).
+- Karten/Panels/Kennzahlen mit Tiefe und Hover; Buttons mit Verlauf; Formulare, Tabellen, Tabs, Seitenzahlen, Dropdowns, Modals (Einblend-Animation + Blur-Backdrop), Scrollleisten vereinheitlicht.
+- Bewegung: Seitenkopf und Karten blenden gestaffelt ein (IntersectionObserver, Sicherheitsnetz nach 2,2 s, ohne JS sichtbar), Kennzahlen zählen hoch (`.stat-card-value`), Tabs blenden ein. `prefers-reduced-motion` schaltet alles ab.
+- Regeln: KEIN `backdrop-filter`/`transform`/`view-transition-name` auf der Kopfzeile oder Elementen mit Dropdowns (Stacking-Context, Dropdowns verschwänden hinter dem Inhalt); Animationen mit Fill-Mode `backwards`; `.kpi-filter-card` ist ein Link-Wrapper und darf keine Kartenoptik bekommen.
