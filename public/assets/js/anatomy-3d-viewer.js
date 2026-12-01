@@ -26,6 +26,10 @@ import { createShortCoat } from './anatomy-fur.js?v=20261006-usable';
 import { styleAnatomy } from './anatomy-materials.js?v=20261006-layers';
 import { MUSCLE_GROUPS } from './anatomy-landmarks.js?v=20261005';
 
+/* Einzelmuskel-Modus vorerst deaktiviert (Muskelzuordnung muss fachlich neu abgestimmt werden,
+   geplant 2027). Auf true setzen, um Schalter + Muskelmodell wieder anzubieten. */
+const MUSCLE_MODE_ENABLED = false;
+
 // Only compressed model bytes are retained; GPU resources belong to one viewer.
 const MODEL_BYTES = new Map();
 const SIDE_LABELS = {left:'Links', right:'Rechts', midline:'Mittig', bilateral:'Beidseitig'};
@@ -63,7 +67,7 @@ class Anatomy3DViewer {
 
         /* UI state */
         this.selectedKey = null;
-        this.muscleMode = true;
+        this.muscleMode = MUSCLE_MODE_ENABLED;
         this._layerState = {muscle:true, fascia:true, tendon:true, skeleton:true, skin:false, fur:false};
         this._layerLoads = new Map();
         this._layerMessages = new Map();
@@ -579,7 +583,7 @@ class Anatomy3DViewer {
         }
         this._buildHotspots(species);
         this._surfaces = new PainSurfaces(this._modelMeshes, this._activeGroups(), this._exactMuscles(), this._leftSign());
-        this.container.querySelector('#a3d-muscle-mode-label').hidden = !SEGMENTED_MODELS[species];
+        this.container.querySelector('#a3d-muscle-mode-label').hidden = !MUSCLE_MODE_ENABLED || !SEGMENTED_MODELS[species];
         this.container.querySelector('#a3d-muscle-mode').checked = this.muscleMode;
         this.container.querySelector('#a3d-isolate-label').hidden = !this._exactMuscles();
         this.container.querySelector('#a3d-debug-btn').style.display = this._exactMuscles() ? 'none' : 'flex';

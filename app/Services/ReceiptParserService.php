@@ -444,10 +444,14 @@ class ReceiptParserService
             array_map('trim', explode("\n", $text)),
             fn($l) => $l !== '' && mb_strlen($l) >= 5
         ));
-        $skipped = 0;
+        /* Zeilen ueberspringen, die Adresse/Kontakt/Belegkopf sind (z.B. "Schwittmerstraße 9B",
+           "38100 Braunschweig", Tel/Mail/IBAN/USt-Id, "Rechnung Nr", Datum) — sonst landet die
+           Absenderadresse als Beschreibung in der Ausgabe. */
+        $metaPattern = '/(?:\b\d{5}\s+\p{L}|\p{L}+(?:stra(?:ß|ss)e|str\.|weg|allee|platz|gasse|ring|damm)\s*\d|'
+            . 'tel|fax|e-?mail|@|www\.|iban|bic|ust-?id|steuer|rechnung|beleg|kunden|bestell|datum|seite\s*\d|\d{1,2}\.\d{1,2}\.\d{2,4})/iu';
         foreach ($lines as $line) {
             if ($supplier && str_contains($line, $supplier)) continue;
-            if ($skipped++ < 1) continue;
+            if (preg_match($metaPattern, $line)) continue;
             return mb_substr($line, 0, 120);
         }
         return null;

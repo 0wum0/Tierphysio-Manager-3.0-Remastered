@@ -137,3 +137,21 @@ Beim ersten Cron-Aufruf: `isValidCronToken('__PENDING__') = false` → sofort ec
 ## Verlinkungen
 - [[00-start/CRITICAL-RULES]]
 - [[10-bugs/known-bugs]]
+
+### Portal-Erinnerungen nur mit echten Aufgaben + beide Typen wöchentlich (Fix Dez 2026, Nachtrag)
+**Meldung (Eileen):** Besitzer bekamen täglich "Wir vermissen Sie", obwohl keine Aufgaben existierten
+(nur eine Testaufgabe verschickt).
+**Fix in `SmartReminderService`:** Wochentag-Gate (`portal_exercise_reminder_weekday`, Standard Sonntag)
+gilt jetzt für Übungs- UND Inaktivitäts-Erinnerung (`isReminderWeekday()`). Beide senden nur an Besitzer
+mit aktivem Plan (`portal_homework_plans.status='active'`) mit mindestens einer Aufgabe in
+`portal_homework_plan_tasks`. Fehlen Plan-/Task-Tabellen → nichts senden (konservativ).
+
+### Beleg-Parser: Beschreibung war Absenderadresse (Fix Dez 2026)
+`ReceiptParserService::extractDescription()` nahm im Fallback die 2. Zeile (meist Straße/PLZ).
+Jetzt werden Adress-, Kontakt-, IBAN-/Steuer- und Belegkopf-Zeilen übersprungen.
+
+### 3D-Anatomie: Einzelmuskel-Modus deaktiviert (Dez 2026)
+`public/assets/js/anatomy-3d-viewer.js`: `MUSCLE_MODE_ENABLED = false` — Muskelmodell/Schalter
+ausgeblendet, Regionen-Flächenfärbung bleibt. Gespeicherte Befunde bleiben unberührt.
+Wiederaktivierung nach fachlicher Abstimmung (geplant 2027).
+

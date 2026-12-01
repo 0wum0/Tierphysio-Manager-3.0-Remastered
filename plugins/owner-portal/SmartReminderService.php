@@ -16,7 +16,9 @@ use App\Repositories\SettingsRepository;
  *     Versand nur an einem festen Wochentag (`portal_exercise_reminder_weekday`,
  *     ISO 1=Mo...7=So, Standard: 7 = Sonntag), max. 1x pro Woche.
  *  2. Inaktivitäts-Erinnerung: wenn Besitzer seit `portal_inactivity_days`
- *     (Standard: 14) Tagen nicht mehr eingeloggt war.
+ *     (Standard: 14) Tagen nicht mehr eingeloggt war — gleicher Wochentag-Gate.
+ *  Beide Typen werden nur gesendet, wenn der Besitzer einen aktiven Plan mit
+ *  mindestens einer Aufgabe hat.
  *
  * Logik: "wurde Mail gesendet? → wenn nein → senden (auch wenn Zeit überschritten)"
  * → Verhindert endlose Wiederholung durch Eintrag in portal_smart_reminders.
@@ -57,10 +59,7 @@ class SmartReminderService
     {
         $sent = $failed = $skipped = 0;
 
-        /* Wochentags-Gate: Erinnerungen laufen nur noch an einem festen Wochentag
-           (Standard: Sonntag, ISO-8601 1=Mo ... 7=So), statt taeglich. */
-        $reminderWeekday = (int)$this->settings->get('portal_exercise_reminder_weekday', '7');
-        if ($reminderWeekday >= 1 && $reminderWeekday <= 7 && (int)date('N') !== $reminderWeekday) {
+        if (!$this->isReminderWeekday()) {
             return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
         }
 
@@ -78,9 +77,10 @@ class SmartReminderService
         $t_plans  = $this->prefix . 'portal_homework_plans';
         $t_chtask = $this->prefix . 'portal_homework_task_checks'; // korrekte Tabelle aus Migration 005
         $t_remind = $this->prefix . 'portal_smart_reminders';
+        $t_tasks  = $this->prefix . 'portal_homework_plan_tasks';
 
         /* Self-Healing: prüfen ob benötigte Tabellen existieren */
-        if (!$this->tableExists($t_remind)) {
+        if (!$this->tableExists($t_remind) || !$this->tableExists($t_tasks)) {
             error_log('[SmartReminderService] Tabelle fehlt: ' . $t_remind . ' — Migration 008 ausstehend');
             return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
         }
@@ -107,6 +107,7 @@ class SmartReminderService
                  JOIN `{$t_plans}` php ON php.owner_id = u.owner_id AND php.status = 'active'
                  WHERE u.is_active = 1
                    AND u.email != ''
+                   AND EXISTS (SELECT 1 FROM `{$t_tasks}` pt WHERE pt.plan_id = php.id)
                    AND ({$checksSubquery})
                    AND NOT EXISTS (
                        SELECT 1 FROM `{$t_remind}` r
@@ -156,6 +157,9 @@ class SmartReminderService
     private function sendInactivityReminders(): array
     {
         $sent = $failed = $skipped = 0;
+        if (!$this->isReminderWeekday()) {
+            return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
+        }
         $inactivityDays = (int)$this->settings->get('portal_inactivity_days', '14');
         if ($inactivityDays <= 0) {
             return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
@@ -166,8 +170,10 @@ class SmartReminderService
 
         $t_users  = $this->prefix . 'owner_portal_users';
         $t_remind = $this->prefix . 'portal_smart_reminders';
+        $t_plans  = $this->prefix . 'portal_homework_plans';
+        $t_tasks  = $this->prefix . 'portal_homework_plan_tasks';
 
-        if (!$this->tableExists($t_remind)) {
+        if (!$this->tableExists($t_remind) || !$this->tableExists($t_plans) || !$this->tableExists($t_tasks)) {
             return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
         }
 
@@ -180,6 +186,11 @@ class SmartReminderService
                  WHERE u.is_active = 1
                    AND u.email != ''
                    AND (u.last_login IS NULL OR u.last_login < CAST(? AS DATETIME))
+                   AND EXISTS (
+                       SELECT 1 FROM `{$t_plans}` php
+                       JOIN `{$t_tasks}` pt ON pt.plan_id = php.id
+                       WHERE php.owner_id = u.owner_id AND php.status = 'active'
+                   )
                    AND NOT EXISTS (
                        SELECT 1 FROM `{$t_remind}` r
                        WHERE r.owner_id = u.owner_id
@@ -249,6 +260,14 @@ class SmartReminderService
         } catch (\Throwable $e) {
             error_log('[SmartReminderService] log failed: ' . $e->getMessage());
         }
+    }
+
+    /* Wochentags-Gate: nur am konfigurierten Wochentag senden
+       (portal_exercise_reminder_weekday, ISO 1=Mo ... 7=So, Standard: 7 = Sonntag). */
+    private function isReminderWeekday(): bool
+    {
+        $weekday = (int)$this->settings->get('portal_exercise_reminder_weekday', '7');
+        return !($weekday >= 1 && $weekday <= 7) || (int)date('N') === $weekday;
     }
 
     /* Self-Healing: prüft ob eine Tabelle in der aktuellen DB existiert */
