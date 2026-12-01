@@ -13,6 +13,8 @@ use App\Repositories\SettingsRepository;
  * Versendet zwei Typen von E-Mail-Erinnerungen:
  *  1. Übungs-/Hausaufgaben-Erinnerung: wenn Besitzer aktive Pläne hat und seit
  *     `portal_exercise_reminder_days` (Standard: 3) Tagen keine Aufgabe abgehakt hat.
+ *     Versand nur an einem festen Wochentag (`portal_exercise_reminder_weekday`,
+ *     ISO 1=Mo...7=So, Standard: 7 = Sonntag), max. 1x pro Woche.
  *  2. Inaktivitäts-Erinnerung: wenn Besitzer seit `portal_inactivity_days`
  *     (Standard: 14) Tagen nicht mehr eingeloggt war.
  *
@@ -54,6 +56,14 @@ class SmartReminderService
     private function sendExerciseReminders(): array
     {
         $sent = $failed = $skipped = 0;
+
+        /* Wochentags-Gate: Erinnerungen laufen nur noch an einem festen Wochentag
+           (Standard: Sonntag, ISO-8601 1=Mo ... 7=So), statt taeglich. */
+        $reminderWeekday = (int)$this->settings->get('portal_exercise_reminder_weekday', '7');
+        if ($reminderWeekday >= 1 && $reminderWeekday <= 7 && (int)date('N') !== $reminderWeekday) {
+            return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
+        }
+
         $reminderDays = (int)$this->settings->get('portal_exercise_reminder_days', '3');
         if ($reminderDays <= 0) {
             return ['sent' => 0, 'skipped' => 0, 'failed' => 0];
@@ -62,7 +72,7 @@ class SmartReminderService
         /* Besitzer mit aktiven Hausaufgabenplänen, aber ohne Erinnerung in den letzten
            $reminderDays Tagen und ohne Überprüfung seit dieser Zeit */
         $cutoff = date('Y-m-d H:i:s', strtotime("-{$reminderDays} days"));
-        $sentCutoff = date('Y-m-d H:i:s', strtotime('-1 day')); // max 1x pro Tag
+        $sentCutoff = date('Y-m-d H:i:s', strtotime('-7 days')); // max 1x pro Woche
 
         $t_users  = $this->prefix . 'owner_portal_users';
         $t_plans  = $this->prefix . 'portal_homework_plans';
