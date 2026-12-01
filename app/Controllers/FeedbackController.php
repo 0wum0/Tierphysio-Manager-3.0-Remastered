@@ -124,6 +124,8 @@ class FeedbackController
                 $attachmentPath,
             ]);
 
+            $newFeedbackId = (int)$pdo->lastInsertId();
+
             // Push an alle SaaS-Admins: neues Feedback eingegangen
             try {
                 $this->push->notifyAdmins(
@@ -142,6 +144,19 @@ class FeedbackController
             }
 
             echo json_encode(['success' => true, 'message' => 'Dein Feedback wurde gesendet. Danke!']);
+
+            $this->sendSupportAlert($pdo, [
+                'event'          => 'new',
+                'feedback_id'    => $newFeedbackId,
+                'tenant_name'    => $tenantInfo['tenant_name'] ?? null,
+                'from_name'      => $user['name'] ?? null,
+                'from_email'     => $user['email'] ?? ($tenantInfo['email'] ?? null),
+                'subject'        => $subject,
+                'message'        => $message,
+                'type'           => $type,
+                'priority'       => $priority,
+                'has_attachment' => $attachmentPath !== null,
+            ]);
         } catch (\Throwable $e) {
             error_log('[FeedbackController] ' . $e->getMessage());
             http_response_code(500);
@@ -310,6 +325,18 @@ class FeedbackController
             $reply = $row->fetch();
 
             echo json_encode(['success' => true, 'reply' => $reply]);
+
+            $subjRow = $pdo->prepare("SELECT subject FROM feedback WHERE id = ?");
+            $subjRow->execute([$feedbackId]);
+            $this->sendSupportAlert($pdo, [
+                'event'       => 'reply',
+                'feedback_id' => $feedbackId,
+                'tenant_name' => $tenantInfo['tenant_name'] ?? null,
+                'from_name'   => $user['name'] ?? null,
+                'from_email'  => $user['email'] ?? ($tenantInfo['email'] ?? null),
+                'subject'     => (string)($subjRow->fetchColumn() ?: ''),
+                'message'     => $message,
+            ]);
         } catch (\Throwable $e) {
             error_log('[FeedbackController::replyFromPractice] ' . $e->getMessage());
             http_response_code(500);
@@ -450,6 +477,25 @@ class FeedbackController
     private function sanitize(mixed $value): string
     {
         return htmlspecialchars(strip_tags(trim((string)$value)), ENT_QUOTES, 'UTF-8');
+    }
+
+    /**
+     * Dringende E-Mail an den Betreiber. Antwort ist bereits ausgeliefert: Verbindung zuerst schließen,
+     * damit ein langsamer Mailserver den Chat nicht blockiert. Fehler werden nur geloggt.
+     */
+    private function sendSupportAlert(\PDO $pdo, array $payload): void
+    {
+        try {
+            $payload['message']     = htmlspecialchars_decode((string)$payload['message'], ENT_QUOTES);
+            $payload['subject']     = htmlspecialchars_decode((string)($payload['subject'] ?? ''), ENT_QUOTES);
+            $payload['tenant_name'] = htmlspecialchars_decode((string)($payload['tenant_name'] ?? ''), ENT_QUOTES);
+            if (function_exists('fastcgi_finish_request')) {
+                @fastcgi_finish_request();
+            }
+            (new \App\Services\SupportAlertMailer($this->config, $pdo))->send($payload);
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController] support alert failed: ' . $e->getMessage());
+        }
     }
 
     private function getSaasDb(): ?\PDO

@@ -17,7 +17,8 @@ class FeedbackController extends Controller
         Session                    $session,
         private Database           $db,
         private NotificationRepository $notifRepo,
-        private \Saas\Services\PushAdminNotificationService $pushAdmin
+        private \Saas\Services\PushAdminNotificationService $pushAdmin,
+        private \Saas\Services\MailService $mail
     ) {
         parent::__construct($view, $session);
     }
@@ -441,6 +442,7 @@ class FeedbackController extends Controller
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 [$tenantId, $tenantName, $email, $category, $message, $rating, $version, $platform]
             );
+            $apiFeedbackId = (int)$this->db->lastInsertId();
 
             // Create SaaS notification for new feedback
             try {
@@ -453,6 +455,10 @@ class FeedbackController extends Controller
             } catch (\Throwable) {}
 
             echo json_encode(['success' => true, 'message' => 'Danke für dein Feedback!']);
+
+            // Dringende E-Mail an den Betreiber (nach dem Ausliefern der Antwort, Fehler werden nur geloggt)
+            if (function_exists('fastcgi_finish_request')) { @fastcgi_finish_request(); }
+            $this->mail->sendSupportAlert((string)($tenantName ?? ''), (string)($email ?? ''), $message, '', $apiFeedbackId ?: null);
         } catch (\Throwable $e) {
             http_response_code(500);
             echo json_encode(['error' => 'Server error']);

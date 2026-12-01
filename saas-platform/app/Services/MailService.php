@@ -16,7 +16,7 @@ class MailService
     public function __construct(private Config $config, private Database $db)
     {
         try {
-            $rows = $this->db->fetchAll("SELECT `key`, `value` FROM saas_settings WHERE `key` IN ('smtp_host','smtp_port','smtp_username','smtp_password','smtp_encryption','mail_from_address','mail_from_name')");
+            $rows = $this->db->fetchAll("SELECT `key`, `value` FROM saas_settings WHERE `key` IN ('smtp_host','smtp_port','smtp_username','smtp_password','smtp_encryption','mail_from_address','mail_from_name','notify_email','notify_support_message','platform_url')");
             foreach ($rows as $r) {
                 $this->dbSettings[$r['key']] = $r['value'];
             }
@@ -55,6 +55,63 @@ class MailService
         $mail->Body    = $htmlBody;
         $mail->AltBody = $textBody ?: strip_tags($htmlBody);
         $mail->send();
+    }
+
+    /**
+     * Dringende Support-Mail (hohe Priorität) an notify_email, sonst an alle aktiven Admins.
+     * Wirft nie — Fehler werden geloggt.
+     */
+    public function sendSupportAlert(string $tenantName, string $fromEmail, string $message, string $subject = '', ?int $feedbackId = null): bool
+    {
+        try {
+            if (($this->dbSettings['notify_support_message'] ?? '1') === '0') {
+                return false;
+            }
+            $to = [];
+            foreach (preg_split('/[\s,;]+/', (string)($this->dbSettings['notify_email'] ?? '')) ?: [] as $a) {
+                if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL)) { $to[strtolower($a)] = $a; }
+            }
+            if (!$to) {
+                foreach ($this->db->fetchAll("SELECT email FROM saas_admins WHERE is_active = 1") as $r) {
+                    $a = trim((string)$r['email']);
+                    if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL)) { $to[strtolower($a)] = $a; }
+                }
+            }
+            if (!$to) { return false; }
+
+            $tenantName = $tenantName !== '' ? $tenantName : 'Unbekannte Praxis';
+            $mail = $this->mailer();
+            $mail->Timeout = 8;
+            foreach ($to as $a) { $mail->addAddress($a); }
+            if ($fromEmail !== '' && filter_var($fromEmail, FILTER_VALIDATE_EMAIL)) { $mail->addReplyTo($fromEmail); }
+            $mail->Priority = 1;
+            $mail->addCustomHeader('X-Priority', '1 (Highest)');
+            $mail->addCustomHeader('Importance', 'High');
+            $mail->addCustomHeader('X-MSMail-Priority', 'High');
+            $mail->addCustomHeader('Priority', 'urgent');
+            $mail->Subject = '[DRINGEND] Neue Support-Nachricht von ' . $tenantName . ': '
+                . mb_substr($subject !== '' ? $subject : trim(preg_replace('/\s+/', ' ', $message) ?? ''), 0, 70);
+
+            $base = rtrim((string)($this->dbSettings['platform_url'] ?? ''), '/');
+            if ($base !== '' && !preg_match('#^https?://#', $base)) { $base = 'https://' . $base; }
+            $link = ($base !== '' && $feedbackId) ? $base . '/admin/feedback/' . $feedbackId : '';
+            $e = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+
+            $mail->isHTML(true);
+            $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#0f172a">'
+                . '<div style="background:#dc2626;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700">Neue Support-Nachricht &ndash; bitte zeitnah antworten</div>'
+                . '<div style="border:1px solid #e2e8f0;border-top:0;padding:18px;border-radius:0 0 10px 10px">'
+                . '<p style="margin:0 0 10px"><strong>' . $e($tenantName) . '</strong>' . ($fromEmail !== '' ? ' &lt;' . $e($fromEmail) . '&gt;' : '') . '</p>'
+                . '<div style="padding:14px;background:#f8fafc;border-left:4px solid #dc2626;white-space:pre-wrap">' . $e($message) . '</div>'
+                . ($link !== '' ? '<p><a href="' . $e($link) . '" style="background:#dc2626;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">Im Admin öffnen</a></p>' : '')
+                . '</div></div>';
+            $mail->AltBody = "NEUE SUPPORT-NACHRICHT (dringend)\n\nPraxis: $tenantName\nVon: $fromEmail\n\n$message\n" . ($link !== '' ? "\nIm Admin: $link\n" : '');
+            $mail->send();
+            return true;
+        } catch (\Throwable $e) {
+            error_log('[MailService::sendSupportAlert] ' . $e->getMessage());
+            return false;
+        }
     }
 
     public function sendWelcome(

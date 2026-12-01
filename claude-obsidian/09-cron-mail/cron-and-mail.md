@@ -155,3 +155,11 @@ Jetzt werden Adress-, Kontakt-, IBAN-/Steuer- und Belegkopf-Zeilen übersprungen
 ausgeblendet, Regionen-Flächenfärbung bleibt. Gespeicherte Befunde bleiben unberührt.
 Wiederaktivierung nach fachlicher Abstimmung (geplant 2027).
 
+
+### Support-Chat: dringende E-Mail an den Betreiber (Dez 2026)
+- Auslöser: neue Anfrage (`FeedbackController::submit`), Antwort einer Praxis (`replyFromPractice`) und App-Feedback (SaaS `FeedbackController::apiSubmit`).
+- Praxis-App: `app/Services/SupportAlertMailer.php` liest SMTP/Empfänger aus der SaaS-DB (`saas_settings`), Fallback MAIL_* der Praxis-App. SaaS: `MailService::sendSupportAlert()`.
+- Mail: Betreff `[DRINGEND] …`, Header X-Priority 1 / Importance High / Priority urgent, Reply-To = Absender, Link `{platform_url}/admin/feedback/{id}` (Setting `platform_url`, optional).
+- Empfänger: `notify_email` (mehrere mit Komma), leer → alle aktiven `saas_admins`. Schalter `notify_support_message` (Standard an) unter SaaS-Admin → Einstellungen → Benachrichtigungen.
+- Versand nach `fastcgi_finish_request()`, Timeout 8 s, Fehler nur im Error-Log – Chat wird nie blockiert.
+- Voraussetzung: SMTP unter SaaS-Admin → Einstellungen → E-Mail gepflegt. Echter Versand lokal nicht getestet.

@@ -221,8 +221,8 @@
                 <div class="row g-3">
                     <div class="col-md-8">
                         <label class="form-label">Benachrichtigungen senden an</label>
-                        <input type="email" name="notify_email" class="form-control" value="{{ flat.notify_email ?? '' }}" placeholder="admin@example.com">
-                        <div class="form-text text-secondary">Leer = kein E-Mail-Versand für Benachrichtigungen</div>
+                        <input type="text" name="notify_email" class="form-control" value="{{ flat.notify_email ?? '' }}" placeholder="admin@example.com, zweite@example.com">
+                        <div class="form-text text-secondary">Mehrere Adressen mit Komma trennen. Leer = Support-Mails gehen an alle aktiven Admin-Konten.</div>
                     </div>
                 </div>
                 </div>
@@ -232,6 +232,7 @@
                 <div class="card-body px-4 py-3">
                 <div class="d-flex flex-column gap-3">
                     {% set notifOptions = [
+                        {'key': 'notify_support_message', 'label': 'Support-Nachricht (dringend)', 'desc': 'Sofort-E-Mail mit hoher Priorität, sobald eine Praxis im Support-Chat schreibt (neue Anfrage oder Antwort)', 'icon': 'bi-chat-dots', 'default_on': true},
                         {'key': 'notify_new_tenant',   'label': 'Neue Praxis registriert', 'desc': 'Wenn sich eine neue Praxis anmeldet', 'icon': 'bi-building-add'},
                         {'key': 'notify_payment',      'label': 'Zahlung eingegangen',     'desc': 'Bei neuer Rechnungszahlung',           'icon': 'bi-credit-card-2-front'},
                         {'key': 'notify_overdue',      'label': 'Rechnung überfällig',     'desc': 'Wenn eine Rechnung das Fälligkeitsdatum überschreitet', 'icon': 'bi-exclamation-triangle'},
@@ -249,7 +250,7 @@
                             </div>
                         </div>
                         <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" name="{{ opt.key }}" value="1" {% if flat[opt.key] == '1' %}checked{% endif %}>
+                            <input class="form-check-input" type="checkbox" name="{{ opt.key }}" value="1" {% if flat[opt.key] == '1' or (opt.default_on is defined and flat[opt.key] is not defined) or (opt.default_on is defined and flat[opt.key] is null) %}checked{% endif %}>
                         </div>
                     </div>
                     {% endfor %}
