@@ -287,7 +287,15 @@ class FeedbackController
         $feedbackId = (int)($params['id'] ?? 0);
         $message    = $this->sanitize($this->post('message', ''));
 
-        if ($message === '' || $feedbackId === 0) {
+        try {
+            $att = $this->storeChatUpload();
+        } catch (\RuntimeException $e) {
+            http_response_code(422);
+            echo json_encode(['error' => $e->getMessage()]);
+            return;
+        }
+
+        if (($message === '' && $att === null) || $feedbackId === 0) {
             http_response_code(422);
             echo json_encode(['error' => 'Nachricht darf nicht leer sein.']);
             return;
@@ -313,29 +321,42 @@ class FeedbackController
                 return;
             }
 
-            $stmt = $pdo->prepare(
-                "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'tenant', ?, ?)"
-            );
-            $stmt->execute([$feedbackId, $user['name'] ?? 'Praxis', $message]);
+            if ($att !== null && !$this->ensureReplyAttachmentColumns($pdo)) {
+                http_response_code(503);
+                echo json_encode(['error' => 'Anhänge sind noch nicht freigeschaltet. Bitte später erneut versuchen.']);
+                return;
+            }
+
+            if ($att !== null) {
+                $stmt = $pdo->prepare(
+                    "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message, attachment_path, attachment_name, attachment_mime, attachment_size)
+                     VALUES (?, 'tenant', ?, ?, ?, ?, ?, ?)"
+                );
+                $stmt->execute([$feedbackId, $user['name'] ?? 'Praxis', $message, $att['path'], $att['name'], $att['mime'], $att['size']]);
+            } else {
+                $stmt = $pdo->prepare(
+                    "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'tenant', ?, ?)"
+                );
+                $stmt->execute([$feedbackId, $user['name'] ?? 'Praxis', $message]);
+            }
 
             $replyId = (int)$pdo->lastInsertId();
 
-            $row = $pdo->prepare("SELECT id, sender_type, sender_name, message, created_at FROM feedback_replies WHERE id = ?");
-            $row->execute([$replyId]);
-            $reply = $row->fetch();
+            $reply = $this->fetchReply($pdo, $replyId);
 
             echo json_encode(['success' => true, 'reply' => $reply]);
 
             $subjRow = $pdo->prepare("SELECT subject FROM feedback WHERE id = ?");
             $subjRow->execute([$feedbackId]);
             $this->sendSupportAlert($pdo, [
-                'event'       => 'reply',
-                'feedback_id' => $feedbackId,
-                'tenant_name' => $tenantInfo['tenant_name'] ?? null,
-                'from_name'   => $user['name'] ?? null,
-                'from_email'  => $user['email'] ?? ($tenantInfo['email'] ?? null),
-                'subject'     => (string)($subjRow->fetchColumn() ?: ''),
-                'message'     => $message,
+                'event'          => 'reply',
+                'feedback_id'    => $feedbackId,
+                'tenant_name'    => $tenantInfo['tenant_name'] ?? null,
+                'from_name'      => $user['name'] ?? null,
+                'from_email'     => $user['email'] ?? ($tenantInfo['email'] ?? null),
+                'subject'        => (string)($subjRow->fetchColumn() ?: ''),
+                'message'        => $message !== '' ? $message : '(Anhang: ' . ($att['name'] ?? 'Datei') . ')',
+                'has_attachment' => $att !== null,
             ]);
         } catch (\Throwable $e) {
             error_log('[FeedbackController::replyFromPractice] ' . $e->getMessage());
@@ -447,11 +468,20 @@ class FeedbackController
                 return;
             }
 
+            $hasAtt = $this->ensureReplyAttachmentColumns($pdo);
             $stmt2 = $pdo->prepare(
-                "SELECT id, sender_type, sender_name, message, created_at FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC"
+                "SELECT id, sender_type, sender_name, message, created_at, is_read"
+                . ($hasAtt ? ", attachment_path, attachment_name, attachment_mime, attachment_size" : "")
+                . " FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC, id ASC"
             );
             $stmt2->execute([$feedbackId]);
-            $replies = $stmt2->fetchAll();
+            $replies = array_map([$this, 'withAttachment'], $stmt2->fetchAll());
+
+            // Anhang der ursprünglichen Anfrage
+            $own = $pdo->prepare("SELECT attachment_path FROM feedback WHERE id = ?");
+            $own->execute([$feedbackId]);
+            $ap = (string)($own->fetchColumn() ?: '');
+            $original['attachment'] = $ap !== '' ? $this->attachmentInfo($ap, basename($ap), null, null, '/storage/feedback/' . basename($ap)) : null;
 
             // Mark all admin replies as read
             $pdo->prepare("
@@ -468,6 +498,116 @@ class FeedbackController
     }
 
     // ── Private Helpers ──────────────────────────────────────────────────────
+
+    private const UPLOAD_MAX   = 10485760; // 10 MB
+    private const UPLOAD_TYPES = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+        'application/pdf' => 'pdf',
+        'application/msword' => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'text/plain' => 'txt', 'text/csv' => 'csv', 'application/zip' => 'zip',
+    ];
+
+    /** Legt die Anhang-Spalten in der SaaS-DB an, falls Migration 074 noch nicht lief. */
+    private function ensureReplyAttachmentColumns(\PDO $pdo): bool
+    {
+        static $ok = null;
+        if ($ok !== null) { return $ok; }
+        try {
+            $q = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'feedback_replies' AND COLUMN_NAME = 'attachment_path'");
+            if (!(int)$q->fetchColumn()) {
+                foreach (['attachment_path VARCHAR(255) DEFAULT NULL', 'attachment_name VARCHAR(255) DEFAULT NULL',
+                          'attachment_mime VARCHAR(100) DEFAULT NULL', 'attachment_size INT UNSIGNED DEFAULT NULL'] as $col) {
+                    $pdo->exec("ALTER TABLE feedback_replies ADD COLUMN {$col}");
+                }
+            }
+            return $ok = true;
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController] attachment columns: ' . $e->getMessage());
+            return $ok = false;
+        }
+    }
+
+    /** Speichert den Chat-Upload (Feld `file`): Bilder und Dokumente bis 10 MB. */
+    private function storeChatUpload(): ?array
+    {
+        $f = $_FILES['file'] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) { return null; }
+        if ($f['error'] !== UPLOAD_ERR_OK) { throw new \RuntimeException('Upload fehlgeschlagen. Bitte erneut versuchen.'); }
+        if ($f['size'] > self::UPLOAD_MAX) { throw new \RuntimeException('Datei zu groß (max. 10 MB).'); }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        if (!isset(self::UPLOAD_TYPES[$mime])) { throw new \RuntimeException('Dateityp nicht erlaubt. Erlaubt: Bilder, PDF, Word, Excel, PowerPoint, Text, CSV, ZIP.'); }
+        $dir = rtrim((string)$this->config->get('storage.path', ''), '/') . '/feedback';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) { throw new \RuntimeException('Speicherort nicht beschreibbar.'); }
+        $name = 'feedback_' . bin2hex(random_bytes(12)) . '.' . self::UPLOAD_TYPES[$mime];
+        if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) { throw new \RuntimeException('Datei konnte nicht gespeichert werden.'); }
+        $orig = preg_replace('/[^\p{L}\p{N}\s._()\-]/u', '_', basename((string)$f['name'])) ?: $name;
+        return ['path' => 'storage/feedback/' . $name, 'name' => mb_substr($orig, 0, 200), 'mime' => $mime, 'size' => (int)$f['size']];
+    }
+
+    private function attachmentInfo(string $path, ?string $name, ?string $mime, $size, string $url): array
+    {
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        return [
+            'url'   => $url,
+            'name'  => $name ?: basename($path),
+            'mime'  => (string)$mime,
+            'size'  => $size !== null ? (int)$size : null,
+            'image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+            'ext'   => $ext,
+        ];
+    }
+
+    /** Ergänzt eine Antwortzeile um das `attachment`-Objekt und entfernt interne Pfade. */
+    private function withAttachment(array $r): array
+    {
+        $p = (string)($r['attachment_path'] ?? '');
+        $r['attachment'] = $p !== '' ? $this->attachmentInfo($p, $r['attachment_name'] ?? null, $r['attachment_mime'] ?? null, $r['attachment_size'] ?? null, '/feedback/reply-file/' . (int)$r['id']) : null;
+        unset($r['attachment_path'], $r['attachment_name'], $r['attachment_mime'], $r['attachment_size']);
+        return $r;
+    }
+
+    private function fetchReply(\PDO $pdo, int $replyId): array
+    {
+        $cols = 'id, sender_type, sender_name, message, created_at, is_read'
+            . ($this->ensureReplyAttachmentColumns($pdo) ? ', attachment_path, attachment_name, attachment_mime, attachment_size' : '');
+        $q = $pdo->prepare("SELECT {$cols} FROM feedback_replies WHERE id = ?");
+        $q->execute([$replyId]);
+        return $this->withAttachment($q->fetch() ?: []);
+    }
+
+    /**
+     * GET /feedback/reply-file/{id} — Anhang einer Chat-Antwort (nur eigener Mandant).
+     */
+    public function replyFile(array $params = []): void
+    {
+        $user = Auth::user();
+        if (!$user) { http_response_code(401); echo 'Nicht authentifiziert.'; return; }
+        $id = (int)($params['id'] ?? 0);
+        $tenantId = $this->resolveTenantInfo()['tenant_id'];
+        $pdo = $this->getSaasDb();
+        if ($pdo === null || !$tenantId || !$this->ensureReplyAttachmentColumns($pdo)) { http_response_code(404); echo 'Nicht gefunden.'; return; }
+        $q = $pdo->prepare("SELECT r.attachment_path, r.attachment_name, r.attachment_mime FROM feedback_replies r JOIN feedback f ON f.id = r.feedback_id WHERE r.id = ? AND f.tenant_id = ?");
+        $q->execute([$id, $tenantId]);
+        $row = $q->fetch();
+        if (!$row || empty($row['attachment_path'])) { http_response_code(404); echo 'Kein Anhang vorhanden.'; return; }
+        $dir  = rtrim((string)$this->config->get('storage.path', ''), '/') . '/feedback';
+        $path = realpath($dir . '/' . basename((string)$row['attachment_path']));
+        if ($path === false || !str_starts_with($path, (string)realpath($dir) . DIRECTORY_SEPARATOR)) { http_response_code(404); echo 'Datei nicht gefunden.'; return; }
+        $mime  = (string)($row['attachment_mime'] ?: (mime_content_type($path) ?: 'application/octet-stream'));
+        $inline = str_starts_with($mime, 'image/') || $mime === 'application/pdf';
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . str_replace('"', '', (string)($row['attachment_name'] ?: basename($path))) . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=3600');
+        readfile($path);
+        exit;
+    }
 
     private function post(string $key, mixed $default = null): mixed
     {

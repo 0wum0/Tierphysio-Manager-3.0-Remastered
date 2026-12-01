@@ -850,4 +850,5 @@ $router->get('/feedback/history',                                    [FeedbackCo
 $router->get('/feedback/replies',                                    [FeedbackController::class, 'replies'],            ['auth']);
 $router->post('/feedback/replies/read',                              [FeedbackController::class, 'markRepliesRead'],    ['auth']);
 $router->post('/feedback/{id}/reply',                                [FeedbackController::class, 'replyFromPractice'],  ['auth']);
+$router->get('/feedback/reply-file/{id}',                            [FeedbackController::class, 'replyFile'],          ['auth']);
 $router->get('/feedback/{id}/thread',                                [FeedbackController::class, 'thread'],             ['auth']);

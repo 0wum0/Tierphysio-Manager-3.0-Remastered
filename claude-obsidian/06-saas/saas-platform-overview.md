@@ -84,3 +84,10 @@ In `saas-platform/app/Routes/web.php` registriert:
 - Robustheit: Inhalte sind ohne JS sichtbar (`html.no-js`); Reveal per IntersectionObserver mit Sicherheitsnetz; `prefers-reduced-motion` schaltet Animationen ab. Vorher blieb die Landing leer, wenn das GSAP-CDN blockiert war.
 - Animationen: Hero-Produktfenster (3D-Neigung per Maus, Linie zeichnet sich, schwebende Chips), wechselndes Hero-Wort, Marquee, Zähler, Spotlight-Karten, FAQ mit Höhenanimation, Scroll-Fortschritt, Sticky-Nav.
 - Preiskarten sind klassenbasiert (`.pp-plan`), Plan-Daten/Variablen unverändert. Fehlerseiten (403/404) und Demo (`demo/index.twig`) nutzen noch das alte Design.
+
+### Support-Chat: WhatsApp-Stil, Anhänge, Status (Dez 2026)
+- Bubble (`support-bubble.js/css`) und Chat-Fenster der Praxis (`storage/themes/smart-tierphysio/layout.twig`, Tab „Meine Anfragen“) zeigen Verläufe wie WhatsApp: Blasen links/rechts, Tageswechsel, Uhrzeit, Haken (✓✓ blau = von der Praxis gelesen).
+- **Anhänge in beide Richtungen** (Bilder, PDF, Word/Excel/PowerPoint, TXT/CSV/ZIP, max. 10 MB; Bild per Einfügen oder Drag & Drop). Speicher: `storage/feedback/`, Metadaten in `feedback_replies.attachment_*` (Migration `074`, zusätzlich Self-Heal per `ensureReplyAttachmentColumns()` in beiden FeedbackControllern). Auslieferung: Admin `GET /admin/feedback-file/{id}`, Praxis `GET /feedback/reply-file/{id}` (nur eigener Mandant).
+- Bubble-Kopf: Praxisname ist Link auf `/admin/tenants/{tenant_id}`; Auswahlfeld ändert den Bearbeitungsstand (`POST /api/admin/support/threads/{id}/status`); „Erledigt/Geschlossen“ entfernt die Anfrage aus der Bubble-Liste.
+- Handy: Panel folgt `visualViewport` (Tastatur verdeckt nichts mehr).
+- 403/404 und Demo (`errors/*.twig`, `demo/index.twig`) im neuen Markendesign, lokales Bootstrap statt CDN.

@@ -5,16 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TheraPano - Live-Demo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" rel="stylesheet">
-<link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="/css/bootstrap.min.css" rel="stylesheet">
+<link href="/css/bootstrap-icons.min.css" rel="stylesheet">
 <style>
-:root{--sa-bg:#0f172a;--sa-surface:#1a2537;--sa-surface2:#1e2d42;--sa-border:#2a3a50;--sa-text:#c9d8e8;--sa-muted:#6b82a0;--sa-primary:#4f7cff;--sa-accent:#a855f7;--sa-success:#22c55e;--sa-warning:#f59e0b;--sa-danger:#ef4444;--sa-cyan:#06b6d4;--sa-sidebar-w:230px;--sa-header-h:52px;}
+:root{--sa-bg:#060A13;--sa-surface:#1a2537;--sa-surface2:#1e2d42;--sa-border:#2a3a50;--sa-text:#c9d8e8;--sa-muted:#6b82a0;--sa-primary:#4F8CFF;--sa-accent:#2DD4BF;--sa-success:#22c55e;--sa-warning:#f59e0b;--sa-danger:#ef4444;--sa-cyan:#06b6d4;--sa-sidebar-w:230px;--sa-header-h:52px;}
 *,*::before,*::after{box-sizing:border-box;}
 html,body{height:100%;margin:0;padding:0;}
 body{font-family:'Inter',system-ui,sans-serif;background:var(--sa-bg);color:var(--sa-text);overflow-x:hidden;}
-.demo-banner{background:linear-gradient(90deg,#7c3aed,#2563eb);color:#fff;font-size:.78rem;font-weight:600;padding:.4rem 1rem;position:sticky;top:0;z-index:3000;display:flex;align-items:center;justify-content:center;gap:1.25rem;}
-.demo-banner a{color:#fff;text-decoration:underline;}
+.demo-banner{background:linear-gradient(90deg,rgba(79,140,255,.18),rgba(45,212,191,.18));border-bottom:1px solid rgba(79,140,255,.35);backdrop-filter:blur(10px);color:#dbe7ff;font-size:.8rem;font-weight:600;padding:.45rem 1rem;position:sticky;top:0;z-index:3000;display:flex;align-items:center;justify-content:center;gap:1.1rem;flex-wrap:wrap;}
+.demo-banner i{color:#2DD4BF;}
+.demo-banner a{color:#04101f;background:linear-gradient(120deg,#4F8CFF,#2DD4BF);text-decoration:none;padding:.22rem .8rem;border-radius:999px;font-weight:700;transition:transform .2s,box-shadow .2s;}
+.demo-banner a:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(79,140,255,.45);}
+.demo-banner a.ghost{background:none;color:#cfe0ff;border:1px solid rgba(148,170,215,.35);}
+.page.active{animation:demo-in .35s cubic-bezier(.2,.7,.2,1) both;}
+@keyframes demo-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.panel,.kpi{transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s,box-shadow .25s;}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 14px 34px rgba(0,0,0,.4);}
+.snl{transition:color .15s,background .15s,padding-left .2s;}
+.snl:hover{padding-left:1.5rem;}
+@media (prefers-reduced-motion:reduce){.page.active,.panel,.kpi,.snl{animation:none!important;transition:none!important;}}
 .app-wrap{display:flex;flex-direction:column;height:calc(100vh - 32px);}
 .app-inner{display:flex;flex:1;overflow:hidden;}
 .app-header{height:var(--sa-header-h);background:var(--sa-surface);border-bottom:1px solid var(--sa-border);display:flex;align-items:center;gap:.75rem;padding:0 1.25rem;flex-shrink:0;}
@@ -147,8 +157,9 @@ select.sa-inp{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xm
 <body>
 <div class="demo-banner">
   <i class="bi bi-play-circle-fill"></i>
-  <span>Demo-Modus - alle Anderungen werden nur lokal gespeichert.</span>
+  <span>Demo-Modus &ndash; alle Änderungen werden nur lokal gespeichert.</span>
   <a href="/register">Jetzt kostenlos registrieren &rarr;</a>
+  <a href="/" class="ghost">Zur Startseite</a>
 </div>
 <div class="app-wrap">
 <header class="app-header">

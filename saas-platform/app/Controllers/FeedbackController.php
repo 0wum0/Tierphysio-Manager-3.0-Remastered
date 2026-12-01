@@ -201,14 +201,22 @@ class FeedbackController extends Controller
      * (SaaS-Notification, Push an den Praxis-Nutzer, E-Mail an die Praxis).
      * Gemeinsam genutzt von der Detailseite und der Support-Bubble.
      */
-    private function storeAdminReply(int $id, string $message): string
+    private function storeAdminReply(int $id, string $message, ?array $att = null): string
     {
         $adminName = (string)$this->session->get('saas_user', 'TheraPano Support');
 
-        $this->db->execute(
-            "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'admin', ?, ?)",
-            [$id, $adminName, $message]
-        );
+        if ($att !== null && $this->ensureReplyAttachmentColumns()) {
+            $this->db->execute(
+                "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message, attachment_path, attachment_name, attachment_mime, attachment_size)
+                 VALUES (?, 'admin', ?, ?, ?, ?, ?, ?)",
+                [$id, $adminName, $message, $att['path'], $att['name'], $att['mime'], $att['size']]
+            );
+        } else {
+            $this->db->execute(
+                "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'admin', ?, ?)",
+                [$id, $adminName, $message]
+            );
+        }
 
         $this->db->execute(
             "UPDATE feedback SET unread_replies = 1, is_read = 1, status = IF(status = 'open', 'in_progress', status) WHERE id = ?",
@@ -266,15 +274,86 @@ class FeedbackController extends Controller
     }
 
     // ── Support-Bubble (JSON) ──────────────────────────────────────────────
+
+    private const UPLOAD_MAX = 10485760; // 10 MB
+    private const UPLOAD_TYPES = [
+        'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif',
+        'application/pdf' => 'pdf',
+        'application/msword' => 'doc',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+        'application/vnd.ms-excel' => 'xls',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+        'application/vnd.ms-powerpoint' => 'ppt',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+        'text/plain' => 'txt', 'text/csv' => 'csv', 'application/zip' => 'zip',
+    ];
+
+    /** Legt die Anhang-Spalten an, falls Migration 074 noch nicht lief. */
+    private function ensureReplyAttachmentColumns(): bool
+    {
+        static $ok = null;
+        if ($ok !== null) { return $ok; }
+        try {
+            $has = (int)$this->db->fetchColumn(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'feedback_replies' AND COLUMN_NAME = 'attachment_path'"
+            );
+            if (!$has) {
+                foreach (['attachment_path VARCHAR(255) DEFAULT NULL', 'attachment_name VARCHAR(255) DEFAULT NULL',
+                          'attachment_mime VARCHAR(100) DEFAULT NULL', 'attachment_size INT UNSIGNED DEFAULT NULL'] as $col) {
+                    $this->db->execute("ALTER TABLE feedback_replies ADD COLUMN {$col}");
+                }
+            }
+            return $ok = true;
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController] attachment columns: ' . $e->getMessage());
+            return $ok = false;
+        }
+    }
+
+    /** Speichert den Upload `file` (Bild/Dokument). null = kein Upload; wirft bei ungültiger Datei. */
+    private function saveUpload(string $field = 'file'): ?array
+    {
+        $f = $_FILES[$field] ?? null;
+        if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) { return null; }
+        if ($f['error'] !== UPLOAD_ERR_OK) { throw new \RuntimeException('Upload fehlgeschlagen. Bitte erneut versuchen.'); }
+        if ($f['size'] > self::UPLOAD_MAX) { throw new \RuntimeException('Datei zu groß (max. 10 MB).'); }
+        $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($f['tmp_name']) ?: '';
+        if (!isset(self::UPLOAD_TYPES[$mime])) { throw new \RuntimeException('Dateityp nicht erlaubt. Erlaubt: Bilder, PDF, Word, Excel, PowerPoint, Text, CSV, ZIP.'); }
+        $dir = (defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 3) . '/storage') . '/feedback';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) { throw new \RuntimeException('Speicherort nicht beschreibbar.'); }
+        $name = 'feedback_' . bin2hex(random_bytes(12)) . '.' . self::UPLOAD_TYPES[$mime];
+        if (!move_uploaded_file($f['tmp_name'], $dir . '/' . $name)) { throw new \RuntimeException('Datei konnte nicht gespeichert werden.'); }
+        $orig = preg_replace('/[^\p{L}\p{N}\s._()\-]/u', '_', basename((string)$f['name'])) ?: $name;
+        return ['path' => 'storage/feedback/' . $name, 'name' => mb_substr($orig, 0, 200), 'mime' => $mime, 'size' => (int)$f['size']];
+    }
+
+    private function attachmentOut(?string $path, ?string $name, ?string $mime, $size, string $url): ?array
+    {
+        if (!$path) { return null; }
+        $mime = $mime ?: (mime_content_type((string)$path) ?: '');
+        $ext  = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        return [
+            'url'   => $url,
+            'name'  => $name ?: basename($path),
+            'mime'  => $mime,
+            'size'  => $size !== null ? (int)$size : null,
+            'image' => in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'], true),
+            'ext'   => $ext,
+        ];
+    }
+
     /** GET /api/admin/support/threads — Liste der letzten Konversationen */
     public function apiThreads(array $params = []): void
     {
         $this->requireAuth();
+        $hasAtt = $this->ensureReplyAttachmentColumns();
+        $attSel = $hasAtt ? ",(SELECT r.attachment_name FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_att" : ",NULL AS last_att";
         $rows = $this->db->fetchAll(
-            "SELECT f.id, f.tenant_name, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at,
-                    COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC LIMIT 1), f.created_at) AS last_at,
+            "SELECT f.id, f.tenant_id, f.tenant_name, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at, f.attachment_path,
+                    COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1), f.created_at) AS last_at,
                     (SELECT r.sender_type FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_sender,
                     (SELECT r.message FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_message
+                    {$attSel}
              FROM feedback f
              WHERE f.status IN ('open','in_progress')
              ORDER BY last_at DESC
@@ -282,18 +361,21 @@ class FeedbackController extends Controller
         );
         $items = [];
         foreach ($rows as $r) {
-            $lastIsTenant = ($r['last_sender'] ?? 'tenant') !== 'admin';   // wartet auf Antwort
-            $text = html_entity_decode((string)($r['last_message'] ?? $r['message']), ENT_QUOTES, 'UTF-8');
+            $lastIsTenant = ($r['last_sender'] ?? 'tenant') !== 'admin';
+            $text = trim(html_entity_decode((string)($r['last_message'] ?? $r['message']), ENT_QUOTES, 'UTF-8'));
+            if ($text === '' && !empty($r['last_att'])) { $text = '📎 ' . $r['last_att']; }
+            if ($text === '' && $r['last_sender'] === null && !empty($r['attachment_path'])) { $text = '📎 Anhang'; }
             $items[] = [
-                'id'           => (int)$r['id'],
-                'tenant'       => (string)($r['tenant_name'] ?: 'Unbekannte Praxis'),
-                'subject'      => (string)($r['subject'] ?? ''),
-                'preview'      => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? ''), 0, 110),
-                'status'       => (string)$r['status'],
-                'priority'     => (string)($r['priority'] ?? 'normal'),
-                'needs_reply'  => $lastIsTenant,
-                'unread'       => !(int)$r['is_read'],
-                'last_at'      => (string)$r['last_at'],
+                'id'          => (int)$r['id'],
+                'tenant_id'   => $r['tenant_id'] ? (int)$r['tenant_id'] : null,
+                'tenant'      => (string)($r['tenant_name'] ?: 'Unbekannte Praxis'),
+                'subject'     => (string)($r['subject'] ?? ''),
+                'preview'     => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? ''), 0, 110),
+                'status'      => (string)$r['status'],
+                'priority'    => (string)($r['priority'] ?? 'normal'),
+                'needs_reply' => $lastIsTenant,
+                'unread'      => !(int)$r['is_read'],
+                'last_at'     => (string)$r['last_at'],
             ];
         }
         $waiting = count(array_filter($items, static fn(array $i): bool => $i['needs_reply']));
@@ -312,49 +394,110 @@ class FeedbackController extends Controller
         if (!(int)$f['is_read']) {
             $this->db->execute("UPDATE feedback SET is_read = 1, read_at = NOW() WHERE id = ?", [$id]);
         }
+        $dec = static fn(string $t): string => html_entity_decode($t, ENT_QUOTES, 'UTF-8');
         $messages = [[
-            'from'    => 'tenant',
-            'name'    => (string)($f['user_name'] ?: $f['tenant_name'] ?: 'Praxis'),
-            'message' => html_entity_decode((string)$f['message'], ENT_QUOTES, 'UTF-8'),
-            'at'      => (string)$f['created_at'],
+            'id'         => 0,
+            'from'       => 'tenant',
+            'name'       => (string)($f['user_name'] ?: $f['tenant_name'] ?: 'Praxis'),
+            'message'    => $dec((string)$f['message']),
+            'at'         => (string)$f['created_at'],
+            'attachment' => $this->attachmentOut($f['attachment_path'] ?? null, null, null, null, '/admin/feedback/' . $id . '/anhang'),
         ]];
-        foreach ($this->db->fetchAll("SELECT sender_type, sender_name, message, created_at FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC, id ASC", [$id]) as $r) {
+        $hasAtt = $this->ensureReplyAttachmentColumns();
+        $cols   = 'id, sender_type, sender_name, message, created_at, is_read' . ($hasAtt ? ', attachment_path, attachment_name, attachment_mime, attachment_size' : '');
+        foreach ($this->db->fetchAll("SELECT {$cols} FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC, id ASC", [$id]) as $r) {
+            $isAdmin = $r['sender_type'] === 'admin';
             $messages[] = [
-                'from'    => $r['sender_type'] === 'admin' ? 'admin' : 'tenant',
-                'name'    => (string)$r['sender_name'],
-                'message' => $r['sender_type'] === 'admin' ? (string)$r['message'] : html_entity_decode((string)$r['message'], ENT_QUOTES, 'UTF-8'),
-                'at'      => (string)$r['created_at'],
+                'id'         => (int)$r['id'],
+                'from'       => $isAdmin ? 'admin' : 'tenant',
+                'name'       => (string)$r['sender_name'],
+                'message'    => $isAdmin ? (string)$r['message'] : $dec((string)$r['message']),
+                'at'         => (string)$r['created_at'],
+                'read'       => $isAdmin ? (bool)(int)$r['is_read'] : null,
+                'attachment' => $hasAtt ? $this->attachmentOut($r['attachment_path'] ?? null, $r['attachment_name'] ?? null, $r['attachment_mime'] ?? null, $r['attachment_size'] ?? null, '/admin/feedback-file/' . (int)$r['id']) : null,
             ];
         }
         $this->json([
             'success'  => true,
             'thread'   => [
-                'id'      => $id,
-                'tenant'  => (string)($f['tenant_name'] ?: 'Unbekannte Praxis'),
-                'subject' => (string)($f['subject'] ?? ''),
-                'status'  => (string)$f['status'],
+                'id'        => $id,
+                'tenant_id' => $f['tenant_id'] ? (int)$f['tenant_id'] : null,
+                'tenant'    => (string)($f['tenant_name'] ?: 'Unbekannte Praxis'),
+                'subject'   => (string)($f['subject'] ?? ''),
+                'status'    => (string)$f['status'],
             ],
             'messages' => $messages,
         ]);
     }
 
-    /** POST /api/admin/support/threads/{id}/reply — Antwort aus der Bubble */
+    /** POST /api/admin/support/threads/{id}/reply — Antwort (Text und/oder Datei) aus der Bubble */
     public function apiReply(array $params = []): void
     {
         $this->requireAuth();
         $this->verifyCsrf();
         $id      = (int)($params['id'] ?? 0);
         $message = trim((string)($_POST['message'] ?? ''));
-        if ($id === 0 || $message === '') {
-            $this->json(['success' => false, 'message' => 'Nachricht darf nicht leer sein.'], 422);
+        if ($id === 0) {
+            $this->json(['success' => false, 'message' => 'Anfrage nicht gefunden.'], 404);
+        }
+        try {
+            $att = $this->saveUpload('file');
+        } catch (\RuntimeException $e) {
+            $this->json(['success' => false, 'message' => $e->getMessage()], 422);
+        }
+        if ($message === '' && $att === null) {
+            $this->json(['success' => false, 'message' => 'Nachricht oder Datei erforderlich.'], 422);
         }
         if (!$this->db->fetch("SELECT id FROM feedback WHERE id = ?", [$id])) {
             $this->json(['success' => false, 'message' => 'Anfrage nicht gefunden.'], 404);
         }
-        $name = $this->storeAdminReply($id, $message);
-        $this->json(['success' => true, 'reply' => [
-            'from' => 'admin', 'name' => $name, 'message' => $message, 'at' => date('Y-m-d H:i:s'),
-        ]]);
+        if ($att !== null && !$this->ensureReplyAttachmentColumns()) {
+            $this->json(['success' => false, 'message' => 'Anhänge sind noch nicht freigeschaltet (Datenbank-Update 074 fehlt).'], 500);
+        }
+        $this->storeAdminReply($id, $message, $att);
+        $this->json(['success' => true]);
+    }
+
+    /** POST /api/admin/support/threads/{id}/status — Bearbeitungsstand ändern */
+    public function apiStatus(array $params = []): void
+    {
+        $this->requireAuth();
+        $this->verifyCsrf();
+        $id     = (int)($params['id'] ?? 0);
+        $status = (string)($_POST['status'] ?? '');
+        if (!in_array($status, ['open', 'in_progress', 'resolved', 'closed'], true)) {
+            $this->json(['success' => false, 'message' => 'Ungültiger Status.'], 422);
+        }
+        $resolvedAt = in_array($status, ['resolved', 'closed'], true) ? 'NOW()' : 'NULL';
+        $this->db->execute(
+            "UPDATE feedback SET status = ?, resolved_at = {$resolvedAt}, is_read = 1, read_at = COALESCE(read_at, NOW()) WHERE id = ?",
+            [$status, $id]
+        );
+        $this->json(['success' => true, 'status' => $status]);
+    }
+
+    /** GET /admin/feedback-file/{id} — Anhang einer Chat-Antwort (Admin-Session) */
+    public function replyFile(array $params = []): void
+    {
+        $this->requireAuth();
+        $id  = (int)($params['id'] ?? 0);
+        if (!$this->ensureReplyAttachmentColumns()) { http_response_code(404); echo 'Nicht gefunden.'; return; }
+        $row = $this->db->fetch("SELECT attachment_path, attachment_name, attachment_mime FROM feedback_replies WHERE id = ?", [$id]);
+        if (!$row || empty($row['attachment_path'])) { http_response_code(404); echo 'Kein Anhang vorhanden.'; return; }
+        $file = basename((string)$row['attachment_path']);
+        $dir  = (defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 3) . '/storage') . '/feedback';
+        $path = realpath($dir . '/' . $file);
+        if ($path === false || !str_starts_with($path, (string)realpath($dir) . DIRECTORY_SEPARATOR)) { http_response_code(404); echo 'Datei nicht gefunden.'; return; }
+        $mime  = (string)($row['attachment_mime'] ?: (mime_content_type($path) ?: 'application/octet-stream'));
+        $isImg = str_starts_with($mime, 'image/') || $mime === 'application/pdf';
+        $name  = str_replace('"', '', (string)($row['attachment_name'] ?: $file));
+        header('Content-Type: ' . $mime);
+        header('Content-Disposition: ' . ($isImg ? 'inline' : 'attachment') . '; filename="' . $name . '"');
+        header('Content-Length: ' . filesize($path));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=3600');
+        readfile($path);
+        exit;
     }
 
     public function apiUnreadCount(array $params = []): void
