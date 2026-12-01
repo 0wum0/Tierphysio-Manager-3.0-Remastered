@@ -1,0 +1,142 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TheraPano — BESITZERPORTAL PRO
+   Kundenseitige Oberfläche: Aurora-Hintergrund, Glas-Kopfzeile, Pillen-Navigation,
+   mobile Tab-Leiste, edle Karten. Lädt nach pro-design.css (Tokens --pd-*).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+body.portal, body {
+    --pp-aurora-1: rgba(139, 108, 193, .32);
+    --pp-aurora-2: rgba(43, 184, 168, .20);
+    --pp-aurora-3: rgba(232, 169, 58, .10);
+}
+html[data-bs-theme="light"] body { --pp-aurora-1: rgba(139, 108, 193, .22); --pp-aurora-2: rgba(43, 184, 168, .14); --pp-aurora-3: rgba(232, 169, 58, .10); }
+body {
+    background-color: var(--pd-canvas) !important;
+    background-image:
+        radial-gradient(60rem 38rem at 8% -10%, var(--pp-aurora-1), transparent 62%),
+        radial-gradient(52rem 34rem at 100% 6%, var(--pp-aurora-2), transparent 60%),
+        radial-gradient(44rem 30rem at 50% 108%, var(--pp-aurora-3), transparent 60%);
+    background-attachment: fixed;
+    font-family: 'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* ── Kopfzeile ──────────────────────────────────────────────────────────── */
+.portal-topbar {
+    height: 64px !important; padding: 0 clamp(1rem, 3vw, 2rem) !important;
+    background: color-mix(in srgb, var(--pd-canvas) 78%, transparent) !important;
+    backdrop-filter: saturate(1.5) blur(16px); -webkit-backdrop-filter: saturate(1.5) blur(16px);
+    border-bottom: 1px solid var(--pd-line) !important; box-shadow: none !important;
+}
+.portal-topbar-brand { font-size: 1.05rem !important; font-weight: 800 !important; color: var(--pd-tx) !important; }
+.portal-topbar-brand-text { background: var(--pd-grad); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.portal-topbar-nav {
+    gap: .2rem !important; padding: .28rem; border-radius: 999px; background: var(--pd-surface); border: 1px solid var(--pd-line);
+    box-shadow: var(--pd-shadow);
+}
+.portal-topbar-nav .nav-link {
+    border-radius: 999px !important; padding: .42rem .85rem !important; font-weight: 600; font-size: .82rem; color: var(--pd-tx-2) !important;
+    display: inline-flex; align-items: center; gap: .4rem; transition: background-color .2s var(--pd-ease), color .2s, transform .15s;
+}
+.portal-topbar-nav .nav-link:hover { background: color-mix(in srgb, var(--pd-accent) 12%, transparent) !important; color: var(--pd-tx) !important; }
+.portal-topbar-nav .nav-link.active { background: var(--pd-grad) !important; color: #fff !important; box-shadow: 0 6px 16px color-mix(in srgb, var(--pd-accent) 40%, transparent); }
+.portal-topbar-nav .nav-link-logout { color: var(--pd-rose) !important; }
+.portal-topbar-nav .nav-link-logout:hover { background: color-mix(in srgb, var(--pd-rose) 14%, transparent) !important; }
+
+/* ── Inhalt ─────────────────────────────────────────────────────────────── */
+.portal-body { max-width: 1120px !important; padding: clamp(1.25rem, 3vw, 2.25rem) clamp(1rem, 3vw, 2rem) 4rem !important; }
+.portal-page-title, h1.portal-page-title { font-size: clamp(1.6rem, 3vw, 2.2rem) !important; font-weight: 800 !important; letter-spacing: -.03em; margin-bottom: 1.4rem !important; }
+.portal-page-title-gradient { background: linear-gradient(120deg, var(--pd-tx) 20%, var(--pd-accent)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+
+/* Kennzahlen-Zeile auf der Übersicht: große Zahlen mit Verlauf */
+.portal-body .row > .col > .card.text-center { background: var(--pd-surface) !important; position: relative; overflow: hidden; }
+.portal-body .row > .col > .card.text-center::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: var(--pd-grad); opacity: .85; }
+.portal-body .card.text-center .fs-2 { font-size: 2.1rem !important; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+
+/* Tierkarten */
+.pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 1rem; }
+.pet-card {
+    display: block; overflow: hidden; text-decoration: none; color: var(--pd-tx); border-radius: var(--pd-r);
+    background: var(--pd-surface); border: 1px solid var(--pd-line); box-shadow: var(--pd-shadow);
+    transition: transform .3s var(--pd-ease), box-shadow .3s var(--pd-ease), border-color .3s;
+}
+.pet-card:hover { transform: translateY(-5px); box-shadow: var(--pd-shadow-lg); border-color: color-mix(in srgb, var(--pd-accent) 50%, var(--pd-line)); color: var(--pd-tx); }
+.pet-card-img { background: linear-gradient(135deg, color-mix(in srgb, var(--pd-accent) 26%, var(--pd-surface-2)), var(--pd-surface-2)); overflow: hidden; display: grid; place-items: center; min-height: 140px; }
+.pet-card-img img { transition: transform .6s var(--pd-ease); }
+.pet-card:hover .pet-card-img img { transform: scale(1.07); }
+.pet-card-name { font-weight: 800; letter-spacing: -.01em; }
+.pet-card-meta { color: var(--pd-tx-2); font-size: .78rem; }
+
+/* Buttons des Portals */
+.portal-btn {
+    border-radius: 12px !important; font-weight: 700; display: inline-flex; align-items: center; gap: .45rem;
+    transition: transform .2s var(--pd-ease), box-shadow .25s, background-color .2s, filter .2s;
+}
+.portal-btn-primary, .btn-login {
+    background: var(--pd-grad) !important; color: #fff !important; border: 0 !important;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--pd-accent) 38%, transparent), inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+.portal-btn-primary:hover, .btn-login:hover { transform: translateY(-2px); filter: brightness(1.07); }
+.portal-btn-secondary { background: var(--pd-surface) !important; border: 1px solid var(--pd-line-2) !important; color: var(--pd-tx) !important; }
+.portal-btn-secondary:hover { border-color: var(--pd-accent) !important; transform: translateY(-1px); }
+
+/* Tabellen, Hinweise */
+table.portal-table th { color: var(--pd-tx-2); font-weight: 800; font-size: .68rem; letter-spacing: .09em; }
+table.portal-table td { border-color: var(--pd-line); }
+table.portal-table tbody tr { transition: background-color .15s; }
+table.portal-table tbody tr:hover { background: color-mix(in srgb, var(--pd-accent) 7%, transparent); }
+.portal-alert { border-radius: 14px; backdrop-filter: blur(6px); }
+
+/* ── Einstieg: Login, Passwort, Einladung ───────────────────────────────── */
+.login-wrap, .wrap { animation: pd-rise .6s var(--pd-ease) backwards; }
+.login-card, .err-card {
+    background: color-mix(in srgb, var(--pd-surface) 88%, transparent) !important; backdrop-filter: blur(14px);
+    border: 1px solid var(--pd-line-2) !important; border-radius: 22px !important; box-shadow: var(--pd-shadow-lg) !important;
+    padding: clamp(1.4rem, 4vw, 2.2rem) !important;
+}
+.login-brand-name { font-size: 1.7rem !important; font-weight: 800 !important; letter-spacing: -.03em; }
+.login-brand-sub { color: var(--pd-tx-2); }
+.login-brand-icon { filter: drop-shadow(0 8px 20px color-mix(in srgb, var(--pd-accent) 55%, transparent)); }
+.btn-login { width: 100%; padding: .85rem 1rem; border-radius: 12px; font-weight: 700; cursor: pointer; display: inline-flex; justify-content: center; align-items: center; gap: .5rem; }
+.form-floating > .form-control { border-radius: 12px !important; }
+.login-footer { color: var(--pd-tx-3, var(--pd-tx-2)); }
+
+/* ── Mobil: Navigation wird zur Tab-Leiste am unteren Rand ──────────────── */
+@media (max-width: 767.98px) {
+    /* backdrop-filter würde die Tab-Leiste (position:fixed) an die Kopfzeile binden */
+    .portal-topbar { height: 56px !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--pd-canvas) !important; }
+    .portal-topbar-nav {
+        position: fixed; left: .6rem; right: .6rem; bottom: calc(.6rem + env(safe-area-inset-bottom)); z-index: 1040;
+        display: flex !important; overflow-x: auto; scrollbar-width: none; gap: .15rem !important; padding: .35rem; border-radius: 22px;
+        background: color-mix(in srgb, var(--pd-surface) 90%, transparent); backdrop-filter: blur(16px); box-shadow: var(--pd-shadow-lg);
+    }
+    .portal-topbar-nav::-webkit-scrollbar { display: none; }
+    .portal-topbar-nav .nav-link { flex: 1 0 auto; flex-direction: column; gap: .15rem; padding: .45rem .7rem !important; border-radius: 16px !important; min-width: 3.6rem; font-size: .62rem; }
+    .portal-topbar-nav .nav-link span { display: block !important; line-height: 1.1; }
+    .portal-topbar-nav .nav-link svg { width: 18px; height: 18px; }
+    .portal-body { padding-bottom: 7rem !important; }
+    .pet-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .login-wrap, .wrap, .pet-card, .pet-card-img img { animation: none !important; transition: none !important; } }
+
+/* ═══ Öffentliche Formulare (Buchung, Anmeldung): gemeinsames Gerüst ═════ */
+.pf-shell { max-width: 760px; margin: 0 auto; padding: clamp(1.5rem, 5vw, 3.5rem) 1rem 4rem; animation: pd-rise .6s var(--pd-ease) backwards; }
+.pf-head { text-align: center; margin-bottom: 1.75rem; }
+.pf-logo { width: 4rem; height: 4rem; margin: 0 auto 1rem; display: grid; place-items: center; border-radius: 20px; background: var(--pd-grad);
+    box-shadow: 0 14px 34px color-mix(in srgb, var(--pd-accent) 50%, transparent), inset 0 1px 0 rgba(255,255,255,.3); }
+.pf-logo svg { width: 2.1rem; height: 2.1rem; fill: #fff; }
+.pf-head h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); font-weight: 800; letter-spacing: -.03em; margin: 0 0 .4rem; color: var(--pd-tx); }
+.pf-head p { color: var(--pd-tx-2); margin: 0; }
+.pf-card { background: color-mix(in srgb, var(--pd-surface) 90%, transparent) !important; backdrop-filter: blur(14px); border: 1px solid var(--pd-line-2) !important; border-radius: 24px !important; box-shadow: var(--pd-shadow-lg) !important; }
+.pf-card h5 { font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--pd-accent); display: flex; align-items: center; gap: .6rem; }
+.pf-card h5::after { content: ""; flex: 1; height: 1px; background: var(--pd-line); }
+.pf-card hr { border-color: var(--pd-line); opacity: 1; }
+.pf-submit { width: 100%; padding: .95rem 1rem !important; font-size: 1rem !important; border-radius: 14px !important; }
+.pf-note { text-align: center; color: var(--pd-tx-2); font-size: .8rem; margin-top: 1.25rem; }
+.pf-check { width: 5.2rem; height: 5.2rem; margin: 0 auto 1.4rem; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--pd-teal) 16%, transparent);
+    border: 2px solid var(--pd-teal); box-shadow: 0 0 0 10px color-mix(in srgb, var(--pd-teal) 8%, transparent); animation: pf-pop .6s var(--pd-ease) backwards; }
+.pf-check svg { width: 2.3rem; height: 2.3rem; }
+.pf-check polyline { stroke-dasharray: 30; stroke-dashoffset: 30; animation: pf-draw .6s .35s var(--pd-ease) forwards; }
+@keyframes pf-pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pf-draw { to { stroke-dashoffset: 0; } }
+.honeypot { position: absolute !important; left: -9999px !important; opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .pf-shell, .pf-check, .pf-check polyline { animation: none !important; stroke-dashoffset: 0; } }

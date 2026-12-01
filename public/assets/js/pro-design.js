@@ -10,7 +10,7 @@
 
     ready(function () {
         /* ── 1. Einblenden beim Erscheinen ── */
-        var sel = '.content-wrapper .panel, .content-wrapper .card, .content-wrapper .stat-card, .content-wrapper .patient-card, .content-wrapper .glass-card, .content-wrapper .list-group, .content-wrapper .table-responsive';
+        var sel = '.portal-body .card, .portal-body .pet-card, .portal-body .portal-card, .content-wrapper .panel, .content-wrapper .card, .content-wrapper .stat-card, .content-wrapper .patient-card, .content-wrapper .glass-card, .content-wrapper .list-group, .content-wrapper .table-responsive';
         var targets = $$(sel).filter(function (el) { return !el.closest('.modal, .dropdown-menu, .offcanvas, .tab-pane:not(.active)'); });
         if (reduce || !('IntersectionObserver' in window)) { return; }
         var seen = 0;

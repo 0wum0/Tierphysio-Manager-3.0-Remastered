@@ -66,3 +66,10 @@ Browser → Web-Routen → Controller → Repositories → Twig-Template.
 - Karten/Panels/Kennzahlen mit Tiefe und Hover; Buttons mit Verlauf; Formulare, Tabellen, Tabs, Seitenzahlen, Dropdowns, Modals (Einblend-Animation + Blur-Backdrop), Scrollleisten vereinheitlicht.
 - Bewegung: Seitenkopf und Karten blenden gestaffelt ein (IntersectionObserver, Sicherheitsnetz nach 2,2 s, ohne JS sichtbar), Kennzahlen zählen hoch (`.stat-card-value`), Tabs blenden ein. `prefers-reduced-motion` schaltet alles ab.
 - Regeln: KEIN `backdrop-filter`/`transform`/`view-transition-name` auf der Kopfzeile oder Elementen mit Dropdowns (Stacking-Context, Dropdowns verschwänden hinter dem Inhalt); Animationen mit Fill-Mode `backwards`; `.kpi-filter-card` ist ein Link-Wrapper und darf keine Kartenoptik bekommen.
+
+### Pro Design – Bereichs-Schichten (Dez 2026, Teil 2)
+- `public/assets/css/pro-areas.css` (nach `pro-design.css`): Kalender (Statistik-Kacheln, FullCalendar-Variablen/Buttons/Events/Heute-Marker), Akte-Zeitverlauf, Tabs mobil scrollbar, Hinweise (`alert-*`), Support-Knopf, Fortschrittsbalken.
+- `public/assets/css/portal-pro.css`: **Besitzerportal** (Aurora-Hintergrund, Glas-Kopfzeile, Pillen-Navigation, **mobile Tab-Leiste unten** – dafür darf `.portal-topbar` mobil KEIN `backdrop-filter` haben, sonst bindet es `position:fixed`), Tierkarten, Login/Passwort/Einladung; dieselben Klassen (`login-wrap`, `login-card`, `btn-login`) gelten auch für die Praxis-Login-Seiten (`templates/auth/*`).
+- Öffentliche Formulare: Klassen `pf-*` (`pf-shell`, `pf-head`, `pf-card`, `pf-check`) – umgesetzt in `templates/dogschool/booking/public_form.twig` / `public_thanks.twig` (vorher unstyled, Bootstrap per CDN → jetzt lokal).
+- Geladen in: Theme-Layout, `templates/layouts/base.twig`, `plugins/owner-portal/templates/portal_layout.twig` und den Portal-Einstiegsseiten.
+- Geprüft: alle 127 Seiten ohne horizontalen Überlauf am Handy (390 px).

@@ -1,0 +1,83 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TheraPano — PRO AREAS: Bereichsspezifische Veredelung (Kalender, Akte, Einstellungen …)
+   Lädt nach pro-design.css (Tokens --pd-*).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Kalender ───────────────────────────────────────────────────────────── */
+.cal-ph { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding: .35rem 0 1.25rem; }
+.cal-ph .page-title { display: flex; align-items: center; gap: .6rem; font-size: clamp(1.45rem, 2.2vw, 1.9rem) !important; }
+.cal-ph-actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+.cal-stats-bar { gap: .9rem !important; margin-bottom: 1.1rem !important; }
+.cal-stat {
+    background: var(--pd-surface) !important; border: 1px solid var(--pd-line) !important; border-radius: var(--pd-r) !important; box-shadow: var(--pd-shadow) !important; overflow: hidden;
+    transition: transform .25s var(--pd-ease), box-shadow .25s var(--pd-ease);
+}
+.cal-stat:hover { transform: translateY(-3px); box-shadow: var(--pd-shadow-lg) !important; }
+.cal-stat-value { font-weight: 800 !important; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.cal-stat-label { font-size: .68rem !important; font-weight: 800 !important; letter-spacing: .09em !important; text-transform: uppercase; color: var(--pd-tx-2) !important; }
+
+.fc {
+    --fc-border-color: var(--pd-line); --fc-page-bg-color: transparent; --fc-neutral-bg-color: var(--pd-surface-2);
+    --fc-today-bg-color: color-mix(in srgb, var(--pd-accent) 10%, transparent); --fc-now-indicator-color: var(--pd-rose);
+    --fc-button-bg-color: var(--pd-surface); --fc-button-border-color: var(--pd-line-2); --fc-button-text-color: var(--pd-tx);
+    --fc-button-hover-bg-color: var(--pd-surface-2); --fc-button-hover-border-color: var(--pd-accent);
+    --fc-button-active-bg-color: var(--pd-accent); --fc-button-active-border-color: var(--pd-accent);
+    --fc-event-border-color: transparent; --fc-list-event-hover-bg-color: color-mix(in srgb, var(--pd-accent) 8%, transparent);
+    font-family: inherit; color: var(--pd-tx);
+}
+.fc .fc-toolbar-title { font-size: 1.25rem; font-weight: 800; letter-spacing: -.02em; }
+.fc .fc-button { border-radius: 10px !important; font-weight: 600; text-transform: none; box-shadow: none !important; transition: background-color .18s, border-color .18s, transform .15s; }
+.fc .fc-button:hover { transform: translateY(-1px); }
+.fc .fc-button-primary:not(:disabled).fc-button-active, .fc .fc-button-primary:not(:disabled):active { background: var(--pd-grad) !important; border-color: transparent !important; color: #fff !important; }
+.fc .fc-button-group > .fc-button { border-radius: 0 !important; }
+.fc .fc-button-group > .fc-button:first-child { border-radius: 10px 0 0 10px !important; }
+.fc .fc-button-group > .fc-button:last-child { border-radius: 0 10px 10px 0 !important; }
+.fc .fc-col-header-cell-cushion { font-size: .7rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pd-tx-2); padding: .65rem .4rem; text-decoration: none; }
+.fc .fc-daygrid-day-number, .fc .fc-timegrid-slot-label-cushion { color: var(--pd-tx-2); font-weight: 600; font-size: .78rem; text-decoration: none; }
+.fc .fc-day-today .fc-daygrid-day-number { background: var(--pd-grad); color: #fff; border-radius: 999px; min-width: 1.7rem; text-align: center; margin: 4px; padding: 1px 4px; }
+.fc .fc-scrollgrid, .fc .fc-scrollgrid td, .fc .fc-scrollgrid th { border-color: var(--pd-line); }
+.fc .fc-event {
+    border-radius: 8px; padding: 1px 3px; font-weight: 600; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); border: 0;
+    transition: transform .15s var(--pd-ease), box-shadow .2s;
+}
+.fc .fc-event:hover { transform: translateY(-1px) scale(1.01); box-shadow: 0 8px 18px rgba(0, 0, 0, .28); z-index: 5; }
+.fc .fc-popover { background: var(--pd-surface); border: 1px solid var(--pd-line-2); border-radius: 14px; box-shadow: var(--pd-shadow-lg); overflow: hidden; }
+.fc .fc-popover-header { background: var(--pd-surface-2); }
+.fc .fc-list { border-color: var(--pd-line); border-radius: var(--pd-r); overflow: hidden; }
+.fc-theme-standard td, .fc-theme-standard th { border-color: var(--pd-line); }
+
+/* ── Akte: Zeitverlauf ──────────────────────────────────────────────────── */
+.timeline { padding-left: .25rem; }
+.timeline::before { background: linear-gradient(180deg, var(--pd-accent), transparent) !important; width: 2px !important; opacity: .55; }
+.timeline-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--pd-accent) 20%, transparent); transition: transform .2s var(--pd-ease); }
+.timeline-item:hover .timeline-dot { transform: scale(1.25); }
+.timeline-card {
+    background: var(--pd-surface-2) !important; border: 1px solid var(--pd-line) !important; border-radius: var(--pd-r-sm) !important;
+    transition: transform .2s var(--pd-ease), border-color .2s, box-shadow .2s;
+}
+.timeline-card:hover { transform: translateX(3px); border-color: color-mix(in srgb, var(--pd-accent) 45%, var(--pd-line)) !important; box-shadow: var(--pd-shadow); }
+
+/* ── Einstellungen: Tabs als scrollbare Pillen-Leiste ───────────────────── */
+.settings-tabs, #settingsTabs, .nav-tabs.settings-nav { gap: .25rem; }
+@media (max-width: 767.98px) {
+    .nav-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .nav-tabs::-webkit-scrollbar { display: none; }
+    .nav-tabs .nav-link { white-space: nowrap; }
+}
+
+/* ── Leerzustände, Hinweise, Badges ─────────────────────────────────────── */
+.empty-state, .text-center.py-5 { color: var(--pd-tx-2); }
+.empty-state .sa-icon, .text-center.py-5 > svg { opacity: .45; }
+.alert-info { background: color-mix(in srgb, #4f8cff 12%, transparent) !important; border-color: color-mix(in srgb, #4f8cff 35%, transparent) !important; }
+.alert-warning { background: color-mix(in srgb, var(--pd-amber) 14%, transparent) !important; border-color: color-mix(in srgb, var(--pd-amber) 40%, transparent) !important; }
+.alert-danger { background: color-mix(in srgb, var(--pd-rose) 13%, transparent) !important; border-color: color-mix(in srgb, var(--pd-rose) 38%, transparent) !important; }
+.alert-success { background: color-mix(in srgb, var(--pd-teal) 13%, transparent) !important; border-color: color-mix(in srgb, var(--pd-teal) 38%, transparent) !important; }
+
+/* Floating Support-Knopf */
+#feedback-fab { box-shadow: 0 10px 26px color-mix(in srgb, var(--pd-accent) 50%, transparent) !important; transition: transform .25s var(--pd-ease), box-shadow .25s !important; }
+#feedback-fab:hover { transform: translateY(-3px) scale(1.06); }
+
+/* Formular-Abschnitte (mehrspaltige Karten) */
+.card-body > h5:first-child, .card-body > h6:first-child { letter-spacing: -.01em; }
+.progress { background: var(--pd-surface-2); border-radius: 999px; height: .55rem; overflow: hidden; }
+.progress-bar { background: var(--pd-grad); border-radius: 999px; }
