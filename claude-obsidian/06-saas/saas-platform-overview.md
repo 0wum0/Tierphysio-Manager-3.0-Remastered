@@ -56,3 +56,18 @@ In `saas-platform/app/Routes/web.php` registriert:
 - [[06-saas/tenant-provisioning]]
 - [[08-billing/billing-and-stripe]]
 - [[01-architecture/multi-tenant-and-domains]]
+
+## SaaS-Admin UI-Überarbeitung (Dez 2026)
+- Neue Schicht `saas-platform/public/css/admin-pro.css` + `public/js/admin-pro.js`, geladen **nach** `admin-premium.css` in `templates/layouts/base.twig`.
+- **Ursachen der groben Ansichtsfehler:** SmartAdmin-Grid (`--menu-width: 18rem`, Header 88px) und Premium-Sidebar (15rem, Header 56px) waren uneins →
+  48px-Lücke zwischen Sidebar und Inhalt, überstehendes Header-Logo, doppeltes Logo (Header + Sidebar), abgeschnittenes Sidebar-Suchfeld.
+  Jetzt: `html, body { --menu-width: 15rem; --app-header-height: 3.5rem }`, Logo nur im Header (Desktop), Sidebar-Logo nur mobil.
+- `#topbar-update-btn` war immer sichtbar (`.btn-system { display:flex !important }` überschrieb das inline `display:none`) → eigene Regel.
+- Kontrast: `--tp-tx-2/--tp-tx-3` angehoben (waren ~2:1), Hellmodus-Varianten für `.badge-*`, `.s-*`, `.cat-*`, `.badge-inv-*`, Bootstrap-Badges
+  (`bg-secondary/warning/success/...`), `.text-warning`, `.settings-nav`. Regel: **neue Badges immer mit Hell- UND Dunkelvariante definieren.**
+- Mobil: Tabellen werden unter 640px zu Karten (`admin-pro.js` setzt `data-label`, bündelt Zellen in `.ap-cell`; Opt-out: `no-stack`; Tabellen mit
+  Eingabefeldern werden nicht umgebaut), Werkzeugleisten umbrechen, Menü-Knopf dezent, kompaktes Logo.
+- Seiten mit eigener Überschrift im Inhalt: Seitenkopf wird per JS zur kleinen Orientierungszeile (`.subheader--crumb`), keine doppelte Überschrift.
+- Markup-Fehler: `admin/migration/import.twig` hatte ein überzähliges `</div>` (schloss `.page-inner` zu früh → Inhalt ohne Rand, 12px Überlauf).
+- Prüfung ohne DB: Twig-Harness (Platzhalter-Daten) + Playwright-Audit über alle 37 Admin-Seiten (Dunkel/Hell × Desktop/Handy):
+  Überlauf, abgeschnittener Text, Kontrast. Offen: Landing-/Register-/Login-Seiten der Plattform, Seiten mit echten Daten (Diagramme, Stripe-Einstellungen).

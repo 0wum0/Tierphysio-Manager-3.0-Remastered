@@ -1,0 +1,221 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   TheraPano SaaS-Admin — PRO SHELL & KOMPONENTEN
+   Lädt NACH admin-premium.css. Behebt Layout-Konflikte (Sidebar/Header/Grid),
+   vereinheitlicht Komponenten und macht den Admin mobil nutzbar.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Grundmaße: SmartAdmin-Grid und Premium-Sidebar waren uneins (18rem vs 15rem,
+      Kopfzeile 88px vs 56px) → Lücken, abgeschnittene Felder, überstehendes Logo ─── */
+html, body { --menu-width: 15rem; --app-header-height: 3.5rem; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* ── 2. Kopfzeile ────────────────────────────────────────────────────────── */
+.app-header { height: 3.5rem !important; min-height: 3.5rem !important; padding: 0 1rem !important; gap: .25rem !important; }
+.app-header .btn-system { height: 2.25rem; min-width: 2.25rem; align-self: center; }
+
+/* Logo: genau Sidebar-Breite, Kopfzeilen-Höhe, ruhiger Hintergrund statt animierter Blobs */
+@media (min-width: 992px) {
+    .app-header .app-logo {
+        display: flex !important; align-items: center; height: 3.5rem; width: var(--menu-width);
+        margin: 0 .5rem 0 -1rem !important; padding: 0 1.25rem; border: 0 !important;
+        background: var(--tp-sidebar-bg-0, #07090F); color: #fff; text-decoration: none; transform: none;
+    }
+    .app-header .app-logo .logo-backdrop { display: none !important; }
+    .app-header .app-logo .custom-logo { width: 9rem; height: 1.75rem; position: relative; z-index: 1; }
+    /* Logo sitzt in der Kopfzeile → das zweite Logo in der Sidebar entfällt */
+    .app-sidebar .app-logo { display: none !important; }
+}
+@media (max-width: 991.98px) {
+    .app-header .app-logo { display: none !important; }
+    .app-sidebar .app-logo { display: flex !important; height: 3.5rem; padding: 0 1.25rem; }
+    .app-sidebar .app-logo .logo-backdrop { display: none !important; }
+}
+
+/* Update-Hinweis nur zeigen, wenn JS ihn freigibt (!important aus .btn-system überschrieb display:none) */
+#topbar-update-btn[style*="display:none"], #topbar-update-btn[style*="display: none"] { display: none !important; }
+#topbar-update-btn { height: 1.75rem !important; min-width: 0 !important; width: auto !important; align-self: center; }
+
+/* Menü-Knopf (mobil): dezent statt knallpink */
+.mobile-menu-icon {
+    width: 2.5rem !important; height: 2.5rem !important; border-radius: .75rem !important; border: 0 !important;
+    background: var(--tp-bg-3, rgba(127,127,127,.15)) !important; box-shadow: none !important; color: var(--tp-tx-1, inherit) !important;
+}
+.mobile-menu-icon .sa-icon { width: 1.35rem; height: 1.35rem; fill: currentColor; stroke: none; }
+
+/* ── 3. Seitenleiste ─────────────────────────────────────────────────────── */
+.app-sidebar { width: var(--menu-width) !important; max-width: 100%; overflow-x: hidden; }
+.app-menu-filter-container { width: 100% !important; box-sizing: border-box; padding: .75rem 1rem !important; }
+.app-menu-filter-container .form-control { width: 100%; max-width: 100%; }
+.nav-menu li > a { min-height: 2.25rem; }
+
+/* ── 4. Inhaltsbereich: Hintergrund ruhig, ohne Punktraster ──────────────── */
+.app-main { background-image: none !important; background-color: var(--tp-bg-0, var(--bs-body-bg)) !important; }
+/* ── 5. Mobil: nichts darf seitlich überstehen ───────────────────────────── */
+@media (max-width: 991.98px) {
+    html, body { overflow-x: clip; }
+    .app-main { min-width: 0; }
+}
+
+/* ── 6. Lesbarkeit: Text-Tokens waren zu blass (Kontrast 2:1) ────────────── */
+html, html[data-bs-theme="dark"] { --tp-tx-2: #9DB0CE; --tp-tx-3: #7A8CAB; }
+html[data-bs-theme="light"] { --tp-tx-2: #475569; --tp-tx-3: #64748B; }
+
+/* ── 7. Status-/Kategorie-Badges: im Hellmodus waren helle Pastelltexte auf hellem Grund unlesbar ── */
+html[data-bs-theme="light"] .badge-active    { background: #D1FAE5; color: #047857; }
+html[data-bs-theme="light"] .badge-trial     { background: #EDE9FE; color: #6D28D9; }
+html[data-bs-theme="light"] .badge-pending   { background: #FFEDD5; color: #B45309; }
+html[data-bs-theme="light"] .badge-suspended { background: #FEE2E2; color: #B91C1C; }
+html[data-bs-theme="light"] .badge-cancelled { background: #F1F5F9; color: #475569; }
+html[data-bs-theme="light"] .badge-paused    { background: #E0F2FE; color: #0369A1; }
+html[data-bs-theme="light"] .s-aktiv      { background: rgba(5,150,105,.12);  color: #047857; }
+html[data-bs-theme="light"] .s-testphase  { background: rgba(109,40,217,.10); color: #6D28D9; }
+html[data-bs-theme="light"] .s-ausstehend { background: rgba(180,83,9,.12);   color: #B45309; }
+html[data-bs-theme="light"] .s-gesperrt   { background: rgba(185,28,28,.10);  color: #B91C1C; }
+html[data-bs-theme="light"] .s-gekuendigt { background: rgba(71,85,105,.12);  color: #475569; }
+html[data-bs-theme="light"] .s-pausiert   { background: rgba(3,105,161,.10);  color: #0369A1; }
+html[data-bs-theme="light"] .cat-bug      { background: #FEE2E2; color: #B91C1C; }
+html[data-bs-theme="light"] .cat-feature  { background: #DBEAFE; color: #1D4ED8; }
+html[data-bs-theme="light"] .cat-praise   { background: #D1FAE5; color: #047857; }
+html[data-bs-theme="light"] .cat-other    { background: #F1F5F9; color: #475569; }
+html[data-bs-theme="light"] .badge-inv-draft     { background: #F1F5F9; color: #475569; border: 1px solid #CBD5E1; }
+html[data-bs-theme="light"] .badge-inv-open      { background: #E0F2FE; color: #0369A1; }
+html[data-bs-theme="light"] .badge-inv-paid      { background: #D1FAE5; color: #047857; }
+html[data-bs-theme="light"] .badge-inv-overdue   { background: #FFEDD5; color: #C2410C; }
+html[data-bs-theme="light"] .badge-inv-cancelled { background: #F1F5F9; color: #64748B; }
+/* Einheitliche Pillen-Maße */
+.s-badge, .cat-badge, .badge-inv, .ps-badge { line-height: 1.35; white-space: nowrap; letter-spacing: .01em; }
+
+/* ── 8. Seitenkopf + Inhalt ──────────────────────────────────────────────── */
+.page-wrapper { display: flex; flex-direction: column; min-width: 0; }
+.subheader {
+    display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+    padding: 1.25rem 1.5rem 1rem; border-bottom: 1px solid var(--tp-bdr-2); background: var(--tp-bg-1, transparent);
+}
+.subheader h4 { font-size: 1.25rem !important; font-weight: 700 !important; letter-spacing: -.01em; color: var(--tp-tx-1); margin: 0; }
+.page-inner { padding: 1.5rem; min-width: 0; }
+@media (max-width: 767.98px) {
+    .subheader { padding: 1rem; }
+    .page-inner { padding: 1rem; }
+}
+
+/* ── 9. Kopfzeile: Logo-Feld und Einklapp-Knopf ──────────────────────────── */
+@media (min-width: 992px) {
+    .app-header .app-logo { background: var(--tp-sidebar-bg-0, #07090F) !important; border-right: 1px solid var(--tp-sidebar-bdr, rgba(90,130,220,.13)) !important; }
+}
+.collapse-icon {
+    width: 2.25rem; height: 2.25rem; padding: 0 !important; border: 0 !important; border-radius: .5rem !important;
+    background: transparent !important; display: inline-flex; align-items: center; justify-content: center; color: var(--tp-tx-2);
+}
+.collapse-icon:hover { background: var(--tp-bg-3) !important; }
+.collapse-icon svg { width: .7rem; height: 1.1rem; }
+.collapse-icon svg polygon { fill: currentColor !important; }
+
+/* ── 10. Mobile Kopfzeile: Menü-Knopf links, kompaktes Logo, Icon sichtbar ── */
+.mobile-menu-icon .sa-icon { fill: none !important; stroke: currentColor !important; }
+@media (max-width: 991.98px) {
+    .app-header .mobile-menu-icon { order: -1; margin-right: .5rem !important; }
+    .app-header .app-logo {
+        display: inline-flex !important; align-items: center; order: 0; height: 2rem; width: auto !important;
+        margin: 0 !important; padding: 0 .75rem; border-radius: .6rem;
+        background: var(--tp-sidebar-bg-0, #07090F) !important; border: 0 !important;
+    }
+    .app-header .app-logo .logo-backdrop { display: none !important; }
+    .app-header .app-logo .custom-logo { width: 6.5rem; height: 1.25rem; }
+    .app-header .app-logo { flex: 0 0 auto !important; max-width: 9rem; }
+    .app-header .hidden-mobile { display: none !important; }
+}
+
+/* ── 11. Semantische Buttons: ruhige Farben statt Neon-Pink ──────────────── */
+.btn-danger { background: #DC2626 !important; border-color: #DC2626 !important; color: #fff !important; box-shadow: none !important; }
+.btn-danger:hover { background: #B91C1C !important; border-color: #B91C1C !important; }
+.btn-outline-danger { color: #DC2626 !important; border-color: rgba(220,38,38,.45) !important; }
+.btn-outline-danger:hover { background: #DC2626 !important; color: #fff !important; }
+.btn { transition: background-color .15s, border-color .15s, color .15s, box-shadow .15s, transform .1s; }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+
+/* ── 12. Handy: Werkzeugleisten umbrechen, Tabellen als Karten ───────────── */
+@media (max-width: 767.98px) {
+    .page-inner .d-flex:not(.flex-nowrap):not(.flex-column):not(.align-items-start.flex-column) { flex-wrap: wrap; }
+    .page-inner .d-flex > form { min-width: 0; }
+    .page-inner .d-flex > .input-group, .page-inner .d-flex > form:has(input[type="text"], input[type="search"]) { flex: 1 1 100%; }
+    .page-inner .btn { white-space: normal; }
+}
+@media (max-width: 640px) {
+    .table.ap-stack, .table.ap-stack > tbody, .table.ap-stack > tbody > tr, .table.ap-stack > tbody > tr > td { display: block; width: 100%; }
+    .table.ap-stack > thead { display: none; }
+    .table.ap-stack > tbody > tr {
+        border: 1px solid var(--tp-bdr-2); border-radius: 12px; margin: 0 0 .75rem; padding: .5rem 1rem;
+        background: var(--tp-bg-2);
+    }
+    .table.ap-stack > tbody > tr > td {
+        display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+        border: 0 !important; padding: .4rem 0 !important; text-align: right; background: transparent !important; word-break: break-word;
+    }
+    .table.ap-stack > tbody > tr > td::before {
+        content: attr(data-label); flex: 0 0 36%; text-align: left; color: var(--tp-tx-3); font-size: .74rem; font-weight: 600;
+    }
+    .table.ap-stack > tbody > tr > td[data-label=""]::before { display: none; }
+    .table.ap-stack > tbody > tr > td:first-child { padding-top: .1rem !important; }
+    .table.ap-stack > tbody > tr > td[colspan] { display: block; text-align: center; }
+    .table.ap-stack .ap-cell { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; }
+    .table.ap-stack > tbody > tr > td:first-child .ap-cell { align-items: flex-start; }
+    .card .table.ap-stack { margin-bottom: 0; }
+    .card > .table-responsive, .card-body > .table-responsive { overflow: visible; }
+    .card:has(> .table.ap-stack), .card:has(.table.ap-stack) { background: transparent; border: 0; box-shadow: none; }
+}
+
+/* ── 13. Einklapp-Knopf: Zierleiste (::after) wirkte wie ein dunkler Fremdkörper ── */
+.collapse-icon::after, .collapse-icon::before { display: none !important; }
+.collapse-icon svg { margin: 0; }
+
+/* ── 14. Kennzahlen-Kacheln: gleiche Höhe, Zahlen brechen nie um ─────────── */
+.tp-kpi__label { min-height: 2.1em; line-height: 1.25; display: flex; align-items: flex-start; margin-bottom: .5rem; }
+.tp-kpi__value {
+    font-family: var(--tp-font); white-space: nowrap;
+    font-size: clamp(1.15rem, 1.45vw, 1.6rem); letter-spacing: -.015em;
+}
+.tp-kpi__sub { min-height: 2.3em; }
+
+/* ── 15. Bootstrap-Badges und Textfarben: Kontrast in beiden Themes ──────── */
+.badge.bg-secondary { background-color: #64748B !important; color: #fff !important; }
+.badge.bg-warning { background-color: #F59E0B !important; color: #111827 !important; }
+.badge.bg-primary { color: #fff !important; }
+html[data-bs-theme="light"] .text-warning { color: #B45309 !important; }
+html[data-bs-theme="light"] .alert-success { color: #065F46; }
+html[data-bs-theme="light"] .alert-warning { color: #92400E; }
+html[data-bs-theme="light"] .alert-info { color: #1E40AF; }
+html[data-bs-theme="light"] .alert-danger { color: #991B1B; }
+html[data-bs-theme="light"] .ps-step-content, html[data-bs-theme="light"] .ps-step-content strong { color: var(--tp-tx-1); }
+html[data-bs-theme="dark"] .text-secondary, html[data-bs-theme="dark"] .text-muted { color: var(--tp-tx-2) !important; }
+/* text-white setzt dunklen Untergrund voraus; auf hellen Karten ist es unsichtbar */
+html[data-bs-theme="light"] .card .text-white:not(.badge):not(.btn):not([class*="bg-"]) { color: var(--tp-tx-1) !important; }
+.badge.bg-success { background-color: #059669 !important; color: #fff !important; }
+.badge.bg-danger  { background-color: #DC2626 !important; color: #fff !important; }
+.badge.bg-info    { background-color: #0284C7 !important; color: #fff !important; }
+.badge.bg-primary { background-color: #4F46E5 !important; }
+/* Semantik-Farben im Hellmodus etwas dunkler → Text auf Tönungen bleibt lesbar (≥ 4.5:1) */
+html[data-bs-theme="light"] {
+    --tp-green: #047857; --tp-yellow: #B45309; --tp-red: #B91C1C;
+    --tp-blue: #1D4ED8;  --tp-orange: #C2410C; --tp-purple: #6D28D9;
+}
+
+/* ── 16. Einstellungs-Navigation: Kontrast in beiden Themes, kein Umbruch ── */
+.settings-nav .nav-link { color: var(--tp-tx-2) !important; display: flex; align-items: center; gap: .5rem; white-space: nowrap; }
+.settings-nav .nav-link:hover { color: var(--tp-tx-1) !important; background: var(--tp-bg-3); }
+.settings-nav .nav-link.active { color: var(--tp-accent) !important; background: var(--tp-accent-s) !important; }
+@media (max-width: 767.98px) {
+    .settings-nav { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: .25rem; scrollbar-width: none; }
+    .settings-nav::-webkit-scrollbar { display: none; }
+    .settings-nav .nav-link { flex: 0 0 auto; }
+}
+
+/* ── 17. Seitenkopf als Orientierungszeile, wenn die Seite eine eigene Überschrift hat ── */
+.subheader--crumb { padding: .55rem 1.5rem; }
+.subheader--crumb h4 { font-size: .78rem !important; font-weight: 600 !important; letter-spacing: .02em; color: var(--tp-tx-3) !important; }
+@media (max-width: 767.98px) { .subheader--crumb { padding: .5rem 1rem; } }
+
+/* ── 18. Touch: Mindestgröße für kleine Buttons am Handy ─────────────────── */
+@media (max-width: 767.98px) {
+    .page-inner .btn.btn-sm, .page-inner .btn-icon { min-height: 2.25rem; min-width: 2.25rem; }
+}
