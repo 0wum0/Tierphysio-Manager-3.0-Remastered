@@ -37,4 +37,4 @@ Menü **Mahnwesen** → Liste **Erinnerungen** bzw. **Mahnungen**.
 - Damit E-Mails rausgehen, muss der E-Mail-Versand (Absender/SMTP) in den Einstellungen eingerichtet sein. Ob das bei dir funktioniert, sieht man am besten mit einer ersten Test-Erinnerung an dich selbst.
 
 ## 7. Neu: „Wurde meine Nachricht an TheraPano gesendet?"
-Der Chat-Knopf unten rechts zeigt nach dem Absenden jetzt eine **grüne Bestätigung „Nachricht gesendet"** mit Datum und Uhrzeit. Unter **„Meine Nachrichten"** siehst du alles, was du geschickt hast, jeweils mit **✓ Gesendet** oder **✓✓ Gelesen**, dazu die Antworten. Dort kannst du auch direkt antworten und Bilder/Dateien anhängen.
+Der Chat-Knopf unten rechts zeigt nach dem Absenden jetzt eine **grüne Bestätigung „Nachricht gesendet"** mit Datum und Uhrzeit und eine kurze Meldung „Gesendet". Unter **„Meine Anfragen"** siehst du alles, was du geschickt hast. Neben jeder eigenen Nachricht steht **✓ = gesendet** und **✓✓ = gelesen** (sobald TheraPano sie geöffnet hat), dazu die Antworten. Dort kannst du auch direkt antworten und Bilder/Dateien anhängen.

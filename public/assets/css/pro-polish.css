@@ -223,3 +223,11 @@ body {
     #modal-tcp-fullview .modal-dialog { margin: 0; max-width: 100vw !important; min-height: 100%; }
     #modal-tcp-fullview .modal-content { min-height: 100dvh; border-radius: 0; }
 }
+
+/* ── Kopfzeile immer über dem Seiteninhalt ────────────────────────────────
+   Das Theme setzt ab 992px bei eingeklapptem Menü `.app-header { z-index: 1 }` (Spezifität 0,4,0).
+   Karten/Badges mit gleicher oder höherer Ebene lagen dadurch ÜBER den Dropdowns (Nachrichten,
+   Benachrichtigungen, Profil). Bootstrap-Modale (1055) und Backdrop (1050) bleiben darüber. */
+.app-header { position: relative; z-index: 1040 !important; }
+.set-header-fixed .app-header { position: fixed; }
+.app-header .dropdown-menu { z-index: 1045; }

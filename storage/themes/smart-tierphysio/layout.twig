@@ -25,7 +25,7 @@
     <link rel="stylesheet" media="screen, print" href="/themes/smart-tierphysio/bridge.css?v=20260318a">
 
     {# Pro Polish — einheitliche Optik, flüssige Übergänge, mobile Tabellen #}
-    <link rel="stylesheet" media="screen, print" href="/assets/css/pro-polish.css?v=20261201a">
+    <link rel="stylesheet" media="screen, print" href="/assets/css/pro-polish.css?v=20261202a">
     <script>document.documentElement.classList.add("pd-js");</script>
     <link rel="stylesheet" media="screen, print" href="/assets/css/pro-design.css?v=20261201a">
     <link rel="stylesheet" media="screen, print" href="/assets/css/pro-areas.css?v=20261201a">
@@ -523,6 +523,15 @@
                         <span class="nav-link-text">Rechnungen</span>
                     </a>
                 </li>
+
+                {% if (features.reminders ?? false) or (features.dunning ?? false) %}
+                <li class="{{ is_active('/mahnwesen') == 'active' ? 'active' : '' }}">
+                    <a href="{{ (features.reminders ?? false) ? '/mahnwesen/erinnerungen' : '/mahnwesen/mahnungen' }}" data-filter-tags="mahnwesen mahnung erinnerung zahlungserinnerung">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#bell"></use></svg>
+                        <span class="nav-link-text">Mahnwesen</span>
+                    </a>
+                </li>
+                {% endif %}
 
                 <li class="{{ is_active('/ausgaben') == 'active' ? 'active' : '' }}">
                     <a href="/ausgaben" data-filter-tags="ausgaben expenses">
@@ -2445,9 +2454,10 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
                         <input type="hidden" name="current_url" id="feedback-current-url">
                         <div class="modal-body px-4 py-3">
                             <div id="feedback-success" class="text-center py-4">
-                                <div style="font-size:2.5rem;margin-bottom:.5rem;">✅</div>
-                                <div class="fw-semibold mb-1">Danke für dein Feedback!</div>
-                                <div class="text-muted" style="font-size:.82rem;">Wir werden es schnellstmöglich bearbeiten.</div>
+                                <div style="width:56px;height:56px;margin:0 auto .6rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.8rem;font-weight:700;color:#fff;background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 8px 22px rgba(16,185,129,.35);">✓</div>
+                                <div class="fw-semibold mb-1" style="font-size:1.05rem;">Nachricht gesendet</div>
+                                <div class="text-muted mb-1" style="font-size:.78rem;" id="fb-sent-time"></div>
+                                <div class="text-muted" style="font-size:.82rem;">Du siehst die Antwort unter „Meine Anfragen" – dort erscheint auch ✓✓, sobald die Nachricht gelesen wurde.</div>
                                 <button type="button" class="btn btn-sm btn-outline-secondary mt-3" id="fb-goto-inbox">Zu meinen Anfragen →</button>
                             </div>
                             <div id="feedback-fields">
@@ -2860,8 +2870,11 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
         .then(function(res) {
             if (res.ok && res.data.success) {
                 fields.style.display  = 'none';
-                success.style.display = '';
+                success.style.display = 'block';
                 footer.style.display  = 'none';
+                var sentAt = new Date(), sentEl = document.getElementById('fb-sent-time');
+                if (sentEl) sentEl.textContent = 'Gesendet am ' + sentAt.toLocaleDateString('de-DE') + ' um ' + sentAt.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}) + ' Uhr';
+                if (typeof window.showAppToast === 'function') window.showAppToast({type:'success', title:'Gesendet', message:'Deine Nachricht wurde übermittelt.'}, 3500);
             } else {
                 errBox.textContent   = res.data?.error ?? 'Unbekannter Fehler.';
                 errBox.style.display = '';
@@ -3128,7 +3141,7 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
             message:     original.message,
             created_at:  original.created_at,
             attachment:  original.attachment || null,
-            is_read:     1,
+            is_read:     (original.seen === undefined || original.seen === null) ? 1 : (parseInt(original.seen, 10) ? 1 : 0),
         };
         lastDay = '';
         html += renderBubble(firstMsg);
@@ -3174,7 +3187,7 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
         var day  = dayLabel(r.created_at), out = '';
         if (day && day !== lastDay) { out += '<div class="fb-day">' + escHtml(day) + '</div>'; lastDay = day; }
         var time = r.created_at ? String(r.created_at).replace('T', ' ').substr(11, 5) : '';
-        var tick = mine ? '<span class="fb-tick ' + (r.is_read ? 'read' : '') + '">✓✓</span>' : '';
+        var tick = mine ? '<span class="fb-tick ' + (r.is_read ? 'read' : '') + '" title="' + (r.is_read ? 'Gelesen' : 'Gesendet') + '">' + (r.is_read ? '✓✓' : '✓') + '</span>' : '';
         var who  = mine ? '' : '<span class="fb-who">' + escHtml(r.sender_name || 'TheraPano Support') + '</span>';
         var txt  = r.message ? '<span class="fb-txt">' + escHtml(r.message) + '</span>' : '';
         return out + '<div class="fb-row ' + (mine ? 'me' : 'them') + '"><div class="fb-bub">' + who + attHtml(r.attachment) + txt +
