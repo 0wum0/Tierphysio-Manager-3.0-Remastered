@@ -4,7 +4,7 @@
 <div class="page-header">
     <div>
         <h1 class="page-title">Google Kalender Sync</h1>
-        <p class="page-subtitle">Zwei-Wege-Synchronisation: Praxissoftware ⇄ Google Kalender</p>
+        <p class="page-subtitle">Einweg-Synchronisation: Termine aus TheraPano → Google Kalender (Google-Einträge werden nicht übernommen)</p>
     </div>
 </div>
 
@@ -93,13 +93,14 @@
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
-                    <form method="POST" action="/google-kalender/pull">
+                    {% if imported_count is defined and imported_count > 0 %}
+                    <form method="POST" action="/google-kalender/importierte-entfernen" onsubmit="return confirm('{{ imported_count }} früher aus Google importierte Einträge (z. B. Geburtstage, private Termine) aus dem Praxiskalender entfernen? Eigene TheraPano-Termine bleiben unverändert.');">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                        <button type="submit" class="btn btn-primary btn-sm" title="Google Kalender → Tierphysio: neue/geänderte Events importieren">
-                            <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="8 17 12 21 16 17"/><line x1="12" y1="12" x2="12" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.88 18.09A5 5 0 0 0 18 9h-1.26A8 8 0 1 0 3 16.29"/></svg>
-                            Google → Tierphysio
+                        <button type="submit" class="btn btn-warning btn-sm" title="Entfernt nur Einträge, die aus Google importiert wurden – keine Termine aus TheraPano">
+                            Importierte Google-Einträge entfernen ({{ imported_count }})
                         </button>
                     </form>
+                    {% endif %}
                     <form method="POST" action="/google-kalender/test-sync">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                         <button type="submit" class="btn btn-secondary btn-sm">

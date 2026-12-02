@@ -56,6 +56,7 @@ class GoogleCalendarController extends Controller
             'last_error'         => $lastError,
             'synced_count'       => $syncedCount,
             'recent_imports'      => $recentImports,
+            'imported_count'     => $this->sync->countImportedInCalendar(),
             'is_configured'      => $this->api->isConfigured(),
             'google_account_email'=> $connection['google_email'] ?? null,
             'csrf_token'         => $this->session->generateCsrfToken(),
@@ -73,6 +74,22 @@ class GoogleCalendarController extends Controller
             $this->session->flash('success', $result['message']);
         } else {
             $this->session->flash('error', $result['message']);
+        }
+        $this->redirect('/google-kalender');
+    }
+
+    /* ── POST /google-kalender/importierte-entfernen ── */
+    public function removeImported(array $params = []): void
+    {
+        $this->validateCsrf();
+        try {
+            $n = $this->sync->removeImportedFromCalendar();
+            $this->session->flash('success', $n > 0
+                ? "{$n} aus Google importierte Einträge (z. B. Geburtstage, private Termine) wurden aus dem Praxiskalender entfernt."
+                : 'Es waren keine importierten Google-Einträge im Praxiskalender.');
+        } catch (\Throwable $e) {
+            error_log('[GoogleCalendar] removeImported: ' . $e->getMessage());
+            $this->session->flash('error', 'Entfernen fehlgeschlagen: ' . $e->getMessage());
         }
         $this->redirect('/google-kalender');
     }

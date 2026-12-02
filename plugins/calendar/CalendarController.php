@@ -101,9 +101,9 @@ class CalendarController extends Controller
 
         $events = array_map(fn($a) => $this->toCalendarEvent($a), $appointments);
 
-        /* Include Google-imported events (not yet linked to local appointments) */
+        /* Google-Einträge werden NICHT mehr im Praxiskalender angezeigt (Einweg-Sync: nur TheraPano → Google). */
         try {
-            $importedRows = $this->getGoogleImportedEvents($start, $end);
+            $importedRows = [];
             foreach ($importedRows as $ge) {
                 $events[] = [
                     'id'          => 'google_' . $ge['id'],

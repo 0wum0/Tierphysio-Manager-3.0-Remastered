@@ -258,6 +258,16 @@ class GoogleSyncService
 
     public function pullFromGoogle(?string $timeMin = null): array
     {
+        /* EINWEG-SYNCHRONISATION (Entscheidung des Betreibers, Dez 2026):
+           Es werden ausschließlich Termine aus TheraPano an Google übertragen. Einträge aus dem
+           Google-Kalender (z. B. private Termine, Geburtstage) werden NICHT in die Praxis übernommen.
+           Alle Aufrufer (Button, Cron, Mobile-API) laufen hier durch und bekommen ein "übersprungen". */
+        return [
+            'success'  => true,
+            'message'  => 'Einweg-Synchronisation: Es werden nur Termine aus TheraPano an Google übertragen. Google-Einträge werden nicht übernommen.',
+            'imported' => 0, 'updated' => 0, 'deleted' => 0, 'skipped' => true,
+        ];
+
         $connection = $this->repo->getConnection();
         if (!$connection) {
             return ['success' => false, 'message' => 'Kein Google Konto verbunden.', 'imported' => 0, 'updated' => 0, 'deleted' => 0];
@@ -398,6 +408,38 @@ class GoogleSyncService
     }
 
     /* ─── Helpers ─── */
+
+    /** Anzahl der früher aus Google importierten Einträge, die noch im Praxiskalender stehen. */
+    public function countImportedInCalendar(): int
+    {
+        $ia = $this->t('appointments'); $im = $this->t('google_calendar_imported_events'); $map = $this->t('google_calendar_sync_map');
+        $row = $this->db->fetch(
+            "SELECT COUNT(*) AS c FROM `{$ia}` a
+              WHERE a.id IN (SELECT appointment_id FROM `{$im}` WHERE appointment_id IS NOT NULL)
+                AND a.id NOT IN (SELECT appointment_id FROM `{$map}`)"
+        );
+        return (int)($row['c'] ?? 0);
+    }
+
+    /**
+     * Entfernt früher importierte Google-Einträge (Geburtstage, private Termine …) aus dem Praxiskalender.
+     * Betrifft NUR Termine, die per Import entstanden sind (Verknüpfung in google_calendar_imported_events)
+     * und NICHT aus TheraPano nach Google übertragen wurden (kein Eintrag in google_calendar_sync_map).
+     * Die Rohdaten bleiben in google_calendar_imported_events erhalten (Archiv), werden aber nicht mehr angezeigt.
+     */
+    public function removeImportedFromCalendar(): int
+    {
+        $ia = $this->t('appointments'); $im = $this->t('google_calendar_imported_events'); $map = $this->t('google_calendar_sync_map');
+        $ids = array_column($this->db->fetchAll(
+            "SELECT a.id FROM `{$ia}` a
+              WHERE a.id IN (SELECT appointment_id FROM `{$im}` WHERE appointment_id IS NOT NULL)
+                AND a.id NOT IN (SELECT appointment_id FROM `{$map}`)"
+        ), 'id');
+        foreach ($ids as $id) {
+            $this->db->execute("DELETE FROM `{$ia}` WHERE id = ?", [(int)$id]);
+        }
+        return count($ids);
+    }
 
     private function shouldSync(?array $connection): bool
     {
