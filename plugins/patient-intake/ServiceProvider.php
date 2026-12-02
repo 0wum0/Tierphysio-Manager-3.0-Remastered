@@ -15,7 +15,10 @@ class ServiceProvider
     {
         require_once __DIR__ . '/IntakeRepository.php';
         require_once __DIR__ . '/IntakeMailService.php';
+        require_once __DIR__ . '/IntakeFormTemplates.php';
+        require_once __DIR__ . '/IntakeFormRepository.php';
         require_once __DIR__ . '/IntakeController.php';
+        require_once __DIR__ . '/IntakeFormController.php';
 
         $this->runMigrations();
 
@@ -61,6 +64,14 @@ class ServiceProvider
         $router->post('/eingangsmeldungen/{id}/ablehnen',    [IntakeController::class, 'reject'],  ['auth']);
         $router->post('/eingangsmeldungen/{id}/status',      [IntakeController::class, 'updateStatus'], ['auth']);
         $router->post('/eingangsmeldungen/{id}/ausblenden',  [IntakeController::class, 'hide'],         ['auth']);
+
+        /* Anamnesebögen verwalten (nur Praxis-Admin). `neu` und `speichern` VOR `{id}` registrieren. */
+        $router->get('/anamnesebogen',                  [IntakeFormController::class, 'index'],    ['admin']);
+        $router->get('/anamnesebogen/neu',              [IntakeFormController::class, 'edit'],     ['admin']);
+        $router->post('/anamnesebogen/speichern',       [IntakeFormController::class, 'save'],     ['admin']);
+        $router->post('/anamnesebogen/aktivieren',      [IntakeFormController::class, 'activate'], ['admin']);
+        $router->get('/anamnesebogen/{id}',             [IntakeFormController::class, 'edit'],     ['admin']);
+        $router->post('/anamnesebogen/{id}/loeschen',   [IntakeFormController::class, 'delete'],   ['admin']);
 
         /* API — requires auth */
         $router->get('/api/intake/notifications', [IntakeController::class, 'apiNotifications'], ['auth']);

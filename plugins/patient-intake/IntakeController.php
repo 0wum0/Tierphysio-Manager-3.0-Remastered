@@ -17,6 +17,10 @@ class IntakeController extends Controller
     private IntakeRepository $repo;
     private IntakeMailService $mailer;
     private SettingsRepository $settingsRepository;
+    private IntakeFormRepository $forms;
+    private Database $dbConn;
+    /** Anliegen-Pflichtfeld nur beim Standard-Bogen (andere Bögen definieren Pflichtfragen selbst). */
+    private bool $reasonRequired = true;
 
     public function __construct(
         View $view,
@@ -30,6 +34,8 @@ class IntakeController extends Controller
         $this->repo   = new IntakeRepository($db);
         $this->mailer = new IntakeMailService($settingsRepository);
         $this->settingsRepository = $settingsRepository;
+        $this->dbConn = $db;
+        $this->forms  = new IntakeFormRepository($db);
     }
 
     /* ─────────────────────────────────────────────────────────
@@ -91,11 +97,17 @@ class IntakeController extends Controller
             $invite = $row;
         }
 
+        $this->ensureMigrations();
+        $formDef = $this->resolveForm(trim((string)($_GET['bogen'] ?? '')));
+
         $this->renderPublic('@patient-intake/form.twig', array_merge([
-            'page_title'   => 'Patientenanmeldung',
-            'intake_slug'  => $slug,
-            'invite'       => $invite,
-            'invite_token' => $invite ? $inviteToken : '',
+            'page_title'     => 'Patientenanmeldung',
+            'intake_slug'    => $slug,
+            'invite'         => $invite,
+            'invite_token'   => $invite ? $inviteToken : '',
+            'form_key'       => $formDef['key'],
+            'anamnese_title' => $formDef['title'],
+            'anamnese_schema'=> $formDef['schema'],
         ], $this->contractVars()));
     }
 
@@ -162,9 +174,17 @@ class IntakeController extends Controller
             exit;
         }
 
+        $this->ensureMigrations();
+        $formDef = $this->resolveForm(trim((string)($_POST['form_key'] ?? '')));
+        $answers = []; $answerErrors = []; $schemaReason = '';
+        if ($formDef['schema'] !== null) {
+            [$answers, $answerErrors, $schemaReason] = $this->collectAnswers($formDef['schema']);
+        }
+        $this->reasonRequired = ($formDef['schema'] === null);
+
         $ownerData = $this->buildOwnerData();
         $dogs      = $this->collectDogs();
-        $errors    = $this->validateOwnerAndDogs($ownerData, $dogs);
+        $errors    = array_merge($this->validateOwnerAndDogs($ownerData, $dogs), $answerErrors);
 
         if (!empty($errors)) {
             header('Content-Type: application/json');
@@ -176,7 +196,9 @@ class IntakeController extends Controller
          * auf jeder Zeile dupliziert, damit Admin-Inbox & Accept/Reject
          * pro Hund unverändert funktionieren. Reason & appointment_wish
          * gehören zur Anmeldung insgesamt und werden ebenfalls gespiegelt. */
-        $reason          = $this->sanitize($this->post('reason', ''));
+        $reason          = $formDef['schema'] !== null
+            ? ($schemaReason !== '' ? $schemaReason : $formDef['title'])
+            : $this->sanitize($this->post('reason', ''));
         $appointmentWish = $this->sanitize($this->post('appointment_wish', ''));
         $notes           = $this->sanitize($this->post('notes', ''));
         $ip              = $_SERVER['REMOTE_ADDR'] ?? '';
@@ -212,6 +234,11 @@ class IntakeController extends Controller
                 'created_at'         => $now,
                 'updated_at'         => $now,
             ]);
+            if ($formDef['schema'] !== null) {
+                $row['form_key']     = $formDef['key'];
+                $row['form_title']   = mb_substr($formDef['title'], 0, 150);
+                $row['answers_json'] = json_encode($answers, JSON_UNESCAPED_UNICODE);
+            }
 
             $ids[] = $this->repo->create($row);
         }
@@ -322,9 +349,11 @@ class IntakeController extends Controller
             $submission['status'] = 'in_bearbeitung';
         }
 
+        $answers = json_decode((string)($submission['answers_json'] ?? ''), true);
         $this->render('@patient-intake/show.twig', [
             'page_title'  => 'Anmeldung: ' . $submission['patient_name'],
             'submission'  => $submission,
+            'answers'     => is_array($answers) ? $answers : [],
         ]);
     }
 
@@ -410,6 +439,16 @@ class IntakeController extends Controller
                 if ($v !== '') { $anamneseParts[] = $label . ': ' . $v; }
             }
             $patientNotes = $anamneseParts ? "Anamnese (Anmeldeformular):\n" . implode("\n", $anamneseParts) : null;
+            $answersList  = json_decode((string)($submission['answers_json'] ?? ''), true);
+            if (is_array($answersList) && $answersList) {
+                $txt = 'Anamnesebogen „' . ($submission['form_title'] ?: 'Anmeldeformular') . "“ (Anmeldeformular):";
+                $lastSec = null;
+                foreach ($answersList as $a) {
+                    if (($a['section'] ?? '') !== $lastSec && ($a['section'] ?? '') !== '') { $txt .= "\n\n[" . $a['section'] . ']'; $lastSec = $a['section']; }
+                    $txt .= "\n" . ($a['label'] ?? '') . ': ' . ($a['value'] ?? '');
+                }
+                $patientNotes = ($patientNotes ? $patientNotes . "\n\n" : '') . $txt;
+            }
             $allowedGenders = ['männlich', 'weiblich', 'kastriert', 'sterilisiert', 'unbekannt'];
             $gender = in_array($submission['patient_gender'] ?? '', $allowedGenders, true)
                 ? $submission['patient_gender']
@@ -736,6 +775,95 @@ class IntakeController extends Controller
         return $p;
     }
 
+    /** Führt ausstehende Plugin-Migrationen aus (öffentliche Seiten laufen ohne Login-Bootstrap). */
+    private function ensureMigrations(): void
+    {
+        try {
+            $container = \App\Core\Application::getInstance()->getContainer();
+            $session   = $container->has(\App\Core\Session::class) ? $container->get(\App\Core\Session::class) : null;
+            (new \App\Services\PluginMigrationService($this->dbConn, $session))->runPending('patient_intake', __DIR__ . '/migrations');
+        } catch (\Throwable $e) {
+            error_log('[PatientIntake] ensureMigrations: ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * Welcher Anamnesebogen gilt? `$requested` = explizit gewählter Schlüssel (?bogen=… / form_key),
+     * sonst die in der Praxis aktive Vorlage (Einstellung intake_active_form). Unbekannt → Standard.
+     * @return array{key:string,title:string,description?:string,schema:?array}
+     */
+    private function resolveForm(string $requested = ''): array
+    {
+        $builtins = IntakeFormTemplates::builtins();
+        $key = $requested !== '' ? $requested : (string)$this->settingsRepository->get('intake_active_form', 'standard');
+        if (isset($builtins[$key])) { return ['key' => $key] + $builtins[$key]; }
+        if (preg_match('/^c(\d+)$/', $key, $m)) {
+            $row = $this->forms->find((int)$m[1]);
+            $schema = $row ? json_decode((string)$row['schema_json'], true) : null;
+            if ($row && is_array($schema) && !empty($schema['sections'])) {
+                return ['key' => $key, 'title' => (string)$row['title'], 'description' => (string)$row['description'], 'schema' => $schema];
+            }
+        }
+        return $requested !== '' ? $this->resolveForm('') : ['key' => 'standard'] + $builtins['standard'];
+    }
+
+    /**
+     * Liest die Antworten eines Schema-Bogens aus $_POST['f'] (+ $_POST['f_other']) — nur erlaubte Werte.
+     * @return array{0:array<int,array{section:string,label:string,value:string}>,1:string[],2:string}
+     */
+    private function collectAnswers(array $schema): array
+    {
+        $in    = is_array($_POST['f'] ?? null) ? $_POST['f'] : [];
+        $other = is_array($_POST['f_other'] ?? null) ? $_POST['f_other'] : [];
+        $clean = static fn(mixed $v, int $max): string => trim(mb_substr(strip_tags((string)$v), 0, $max));
+        $answers = []; $errors = []; $reason = '';
+
+        foreach ($schema['sections'] as $sec) {
+            foreach (($sec['fields'] ?? []) as $f) {
+                $key = (string)$f['key']; $type = (string)$f['type']; $raw = $in[$key] ?? null;
+                $opts = (array)($f['options'] ?? []);
+                $otherTxt = $clean($other[$key] ?? '', 300);
+                $val = '';
+                switch ($type) {
+                    case 'checkbox':
+                        $val = ((string)$raw === '1') ? 'Ja' : '';
+                        break;
+                    case 'checkboxes':
+                        $picked = [];
+                        foreach ((array)$raw as $o) { if (in_array((string)$o, $opts, true)) { $picked[] = (string)$o; } }
+                        if (!empty($f['other']) && $otherTxt !== '') { $picked[] = 'Sonstiges: ' . $otherTxt; }
+                        $val = implode(', ', $picked);
+                        break;
+                    case 'radio':
+                    case 'select':
+                        $o = is_array($raw) ? '' : (string)$raw;
+                        if ($o !== '' && in_array($o, $opts, true)) { $val = $o; }
+                        elseif ($o === '__other__' && !empty($f['other']) && $otherTxt !== '') { $val = 'Sonstiges: ' . $otherTxt; }
+                        break;
+                    case 'number':
+                        $v = str_replace(',', '.', trim((string)(is_array($raw) ? '' : $raw)));
+                        $val = ($v !== '' && is_numeric($v)) ? $v : '';
+                        break;
+                    case 'date':
+                        $v = trim((string)(is_array($raw) ? '' : $raw));
+                        $val = preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) ? date('d.m.Y', (int)strtotime($v)) : '';
+                        break;
+                    case 'textarea':
+                        $val = $clean(is_array($raw) ? '' : $raw, 5000);
+                        break;
+                    default:
+                        $val = $clean(is_array($raw) ? '' : $raw, 500);
+                }
+                if (!empty($f['required']) && $val === '') { $errors[] = 'Bitte ausfüllen: ' . $f['label']; }
+                if ($val !== '') {
+                    $answers[] = ['section' => (string)($sec['title'] ?? ''), 'label' => (string)$f['label'], 'value' => $val];
+                    if (($f['maps_to'] ?? '') === 'reason') { $reason = $val; }
+                }
+            }
+        }
+        return [$answers, $errors, $reason];
+    }
+
     /**
      * Praxis-Logo als data:-URI. Öffentliche Seiten (ohne Login) laden Bilder in einer eigenen Anfrage
      * ohne Praxis-Kontext (`/uploads/…` würde dort ins Leere laufen), daher wird das Logo direkt eingebettet.
@@ -872,7 +1000,7 @@ class IntakeController extends Controller
             $errors[] = 'Bitte geben Sie mindestens einen Hund an.';
         }
 
-        if (empty(trim((string)$this->post('reason', '')))) {
+        if ($this->reasonRequired && empty(trim((string)$this->post('reason', '')))) {
             $errors[] = 'Bitte beschreiben Sie Ihr Anliegen.';
         }
 

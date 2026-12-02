@@ -170,6 +170,25 @@
         </div>
     </div>
 
+    {# ── Anamnesebogen (Schema-Bögen) ── #}
+    {% if answers is defined and answers %}
+    <div class="lg-card" style="grid-column:span 2;">
+        <div class="card-body" style="font-size:0.88rem;line-height:1.65;">
+            <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.8rem;">
+                Anamnesebogen{% if submission.form_title %}: {{ submission.form_title }}{% endif %}
+            </div>
+            {% set last = null %}
+            {% for a in answers %}
+                {% if a.section and a.section != last %}
+                    <div style="font-weight:700;margin:1rem 0 .3rem;{% if last is not null %}border-top:1px solid var(--glass-border);padding-top:.8rem;{% endif %}">{{ a.section }}</div>
+                    {% set last = a.section %}
+                {% endif %}
+                <div style="margin-bottom:.35rem;"><span style="color:var(--text-muted);">{{ a.label }}</span><br><strong style="font-weight:600;">{{ a.value|nl2br }}</strong></div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     {# ── Anamnese + Zustimmungsnachweis ── #}
     {% set has_anamnese = submission.health_conditions or submission.medication or submission.allergies or submission.surgeries or submission.vet_name %}
     <div class="lg-card" style="grid-column:span 2;">

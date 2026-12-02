@@ -1,0 +1,82 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block title %}Anamnesebögen{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Anamnesebögen</h1>
+        <p class="page-subtitle">Wähle, welchen Bogen neue Kunden bei der Online-Anmeldung und über Einladungen ausfüllen – oder erstelle deinen eigenen.</p>
+    </div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <a href="/eingangsmeldungen" class="btn btn-secondary btn-sm">← Eingangsmeldungen</a>
+        <a href="/anamnesebogen/neu" class="btn btn-primary btn-sm">+ Eigenen Bogen erstellen</a>
+    </div>
+</div>
+
+{% if success %}<div class="alert alert-success alert-dismissible fade show" role="alert">{{ success }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
+{% if error %}<div class="alert alert-danger alert-dismissible fade show" role="alert">{{ error }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
+
+<div class="glass-card mb-3" style="font-size:.88rem;line-height:1.6;">
+    <strong>So funktioniert es:</strong> Der <strong>aktive Bogen</strong> gilt für deinen Anmeldelink und für alle Einladungen.
+    Halter- und Tierdaten, Datenschutz und Behandlungsvertrag sind in jedem Bogen enthalten. Die Antworten findest du unter
+    <em>Eingangsmeldungen</em> und – nach dem Übernehmen – in der Patientenakte.
+</div>
+
+{% macro card(item, active_key, tenant_slug, app_url, csrf_token, custom) %}
+<div class="glass-card mb-3" {% if item.key == active_key %}style="border:2px solid var(--bs-primary, #6366f1);"{% endif %}>
+    <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start;">
+        <div style="flex:1;min-width:240px;">
+            <div style="font-weight:700;font-size:1.02rem;">
+                {{ item.title }}
+                {% if item.key == active_key %}<span class="badge bg-success" style="font-size:.68rem;margin-left:.4rem;">Aktiv</span>{% endif %}
+                {% if not custom %}<span class="badge bg-secondary" style="font-size:.68rem;margin-left:.2rem;">Vorlage</span>{% endif %}
+            </div>
+            <div class="text-muted" style="font-size:.84rem;margin:.2rem 0 .4rem;">{{ item.description }}</div>
+            <div class="text-muted" style="font-size:.78rem;">{% if item.questions is not null %}{{ item.questions }} Fragen{% else %}Feste Kurzfragen{% endif %}</div>
+        </div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;">
+            {% if item.key != active_key %}
+            <form method="POST" action="/anamnesebogen/aktivieren" style="margin:0;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="key" value="{{ item.key }}">
+                <button type="submit" class="btn btn-primary btn-sm">Als aktiven Bogen verwenden</button>
+            </form>
+            {% endif %}
+            {% if tenant_slug %}
+            <a href="/anmeldung/{{ tenant_slug }}?bogen={{ item.key }}" target="_blank" class="btn btn-secondary btn-sm">Vorschau</a>
+            <button type="button" class="btn btn-secondary btn-sm js-copy" data-url="{{ app_url }}/anmeldung/{{ tenant_slug }}?bogen={{ item.key }}" title="Direktlink zu genau diesem Bogen kopieren">Link kopieren</button>
+            {% endif %}
+            {% if custom %}
+                <a href="/anamnesebogen/{{ item.id }}" class="btn btn-secondary btn-sm">Bearbeiten</a>
+                <a href="/anamnesebogen/neu?kopie={{ item.key }}" class="btn btn-secondary btn-sm">Kopieren</a>
+                <form method="POST" action="/anamnesebogen/{{ item.id }}/loeschen" style="margin:0;" onsubmit="return confirm('Bogen „{{ item.title|e('js') }}“ wirklich löschen? Bereits eingegangene Anmeldungen behalten ihre Antworten.');">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
+                </form>
+            {% elseif item.questions is not null %}
+                <a href="/anamnesebogen/neu?kopie={{ item.key }}" class="btn btn-secondary btn-sm" title="Als Grundlage für einen eigenen Bogen kopieren">Als Vorlage kopieren</a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endmacro %}
+
+<h2 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin:1.2rem 0 .6rem;">Vorlagen</h2>
+{% for b in builtins %}{{ _self.card(b, active_key, tenant_slug, app_url, csrf_token, false) }}{% endfor %}
+
+<h2 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin:1.6rem 0 .6rem;">Eigene Bögen</h2>
+{% for c in customs %}{{ _self.card(c, active_key, tenant_slug, app_url, csrf_token, true) }}
+{% else %}
+<div class="glass-card text-muted" style="font-size:.9rem;">Noch kein eigener Bogen. Mit „Eigenen Bogen erstellen" baust du deinen Fragebogen selbst – oder kopierst eine Vorlage und passt sie an.</div>
+{% endfor %}
+
+<script>
+document.querySelectorAll('.js-copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var u = b.getAttribute('data-url');
+        (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { b.textContent = 'Kopiert ✓'; setTimeout(function () { b.textContent = 'Link kopieren'; }, 1800); }, function () { window.prompt('Link kopieren:', u); });
+    });
+});
+</script>
+{% endblock %}

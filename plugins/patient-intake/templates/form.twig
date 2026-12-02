@@ -133,6 +133,15 @@
         }
         .form-group textarea { resize: vertical; min-height: 100px; }
 
+        /* ── Dynamischer Anamnesebogen (Schema-Bögen) ── */
+        .anm-sec { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid color-mix(in srgb, var(--bs-primary) 18%, transparent); }
+        .anm-sec:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+        .anm-title { font-weight: 700; margin-bottom: .5rem; }
+        .anm-help { font-size: .76rem; color: var(--bs-secondary-color); }
+        .anm-check { display: flex !important; gap: .55rem; align-items: flex-start; font-weight: 500 !important; font-size: .88rem !important; color: var(--bs-body-color) !important; cursor: pointer; line-height: 1.45; }
+        .form-group input[type=checkbox], .form-group input[type=radio] { width: auto; padding: 0; margin-top: .2rem; flex-shrink: 0; accent-color: var(--bs-primary); box-shadow: none; }
+        .anm-other { flex: 1; min-width: 0; padding: .35rem .6rem !important; }
+
         /* ── Photo Upload ── */
         .photo-upload-area {
             border: 2px dashed var(--bs-border-color);
@@ -534,8 +543,57 @@
             <div class="form-step" id="step-3">
                 <div class="step-heading">
                     <div class="step-heading-icon">📋</div>
-                    Ihr Anliegen
+                    {% if anamnese_schema is defined and anamnese_schema %}{{ anamnese_title }}{% else %}Ihr Anliegen{% endif %}
                 </div>
+                {% if anamnese_schema is defined and anamnese_schema %}
+                <input type="hidden" name="form_key" value="{{ form_key }}">
+                {% for sec in anamnese_schema.sections %}
+                <div class="anm-sec">
+                    {% if sec.title %}<div class="anm-title">{{ sec.title }}</div>{% endif %}
+                    {% if sec.intro %}<div class="info-note" style="white-space:pre-line;margin-bottom:.9rem;">{{ sec.intro }}</div>{% endif %}
+                    {% for f in sec.fields %}
+                    {% set nm = 'f[' ~ f.key ~ ']' %}
+                    {% set fid = 'f_' ~ f.key %}
+                    <div class="form-group" style="margin-top:.9rem;">
+                        {% if f.type == 'checkbox' %}
+                            <label class="anm-check"><input type="checkbox" id="{{ fid }}" name="{{ nm }}" value="1" {{ f.required ? 'required' : '' }}><span>{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</span></label>
+                        {% else %}
+                            <label for="{{ fid }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+                            {% if f.type == 'textarea' %}
+                                <textarea id="{{ fid }}" name="{{ nm }}" rows="3" maxlength="5000" {{ f.required ? 'required' : '' }}></textarea>
+                            {% elseif f.type == 'number' %}
+                                <input type="number" id="{{ fid }}" name="{{ nm }}" step="any" min="0" {{ f.required ? 'required' : '' }}>
+                            {% elseif f.type == 'date' %}
+                                <input type="date" id="{{ fid }}" name="{{ nm }}" {{ f.required ? 'required' : '' }}>
+                            {% elseif f.type == 'select' %}
+                                <select id="{{ fid }}" name="{{ nm }}" {{ f.required ? 'required' : '' }}>
+                                    <option value="">Bitte wählen …</option>
+                                    {% for o in f.options %}<option value="{{ o }}">{{ o }}</option>{% endfor %}
+                                </select>
+                            {% elseif f.type == 'radio' %}
+                                {% for o in f.options %}
+                                <label class="anm-check"><input type="radio" name="{{ nm }}" value="{{ o }}" {{ (loop.first and f.required) ? 'required' : '' }}><span>{{ o }}</span></label>
+                                {% endfor %}
+                                {% if f.other %}
+                                <label class="anm-check"><input type="radio" name="{{ nm }}" value="__other__"><span>Sonstiges:</span><input type="text" class="anm-other" name="f_other[{{ f.key }}]" maxlength="300" onfocus="this.parentNode.querySelector('input[type=radio]').checked=true"></label>
+                                {% endif %}
+                            {% elseif f.type == 'checkboxes' %}
+                                {% for o in f.options %}
+                                <label class="anm-check"><input type="checkbox" name="f[{{ f.key }}][]" value="{{ o }}"><span>{{ o }}</span></label>
+                                {% endfor %}
+                                {% if f.other %}
+                                <label class="anm-check"><span>Sonstiges:</span><input type="text" class="anm-other" name="f_other[{{ f.key }}]" maxlength="300"></label>
+                                {% endif %}
+                            {% else %}
+                                <input type="text" id="{{ fid }}" name="{{ nm }}" maxlength="500" {{ f.required ? 'required' : '' }}>
+                            {% endif %}
+                        {% endif %}
+                        {% if f.help %}<div class="anm-help">{{ f.help }}</div>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% endfor %}
+                {% else %}
                 <div class="info-note">
                     <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2"/><line x1="12" y1="16" x2="12" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="8" x2="12.01" y2="8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     Je genauer Sie Ihr Anliegen beschreiben, desto besser können wir uns auf den Termin vorbereiten.
@@ -578,6 +636,7 @@
                         <input type="text" id="vet_name" name="vet_name" maxlength="200">
                     </div>
                 </div>
+                {% endif %}
                 {% endif %}
                 <div class="form-nav">
                     <button type="button" class="btn-prev" data-prev="2">← Zurück</button>
@@ -768,6 +827,10 @@
             if (field.type === 'checkbox') {
                 if (!field.checked) { highlight(field, true); ok = false; }
                 else highlight(field, false);
+            } else if (field.type === 'radio') {
+                const picked = panel.querySelector('input[type="radio"][name="' + field.name.replace(/"/g, '\\"') + '"]:checked');
+                if (!picked) { ok = false; field.closest('.form-group').style.outline = '1px solid rgba(239,68,68,0.7)'; }
+                else { field.closest('.form-group').style.outline = ''; }
             } else if (!field.value.trim()) {
                 highlight(field, true); ok = false;
             } else if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(field.value)) {
