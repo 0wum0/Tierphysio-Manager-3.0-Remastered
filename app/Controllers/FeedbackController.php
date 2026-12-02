@@ -143,7 +143,7 @@ class FeedbackController
                 error_log('[FeedbackController] push notify failed: ' . $e->getMessage());
             }
 
-            echo json_encode(['success' => true, 'message' => 'Dein Feedback wurde gesendet. Danke!']);
+            echo json_encode(['success' => true, 'message' => 'Dein Feedback wurde gesendet. Danke!', 'feedback_id' => $newFeedbackId, 'sent_at' => date('Y-m-d H:i:s')]);
 
             $this->sendSupportAlert($pdo, [
                 'event'          => 'new',
@@ -452,7 +452,7 @@ class FeedbackController
             }
 
             $stmt = $pdo->prepare("
-                SELECT f.id, f.subject, f.type, f.message, f.created_at, f.status,
+                SELECT f.id, f.subject, f.type, f.message, f.created_at, f.status, f.is_read AS seen,
                        CASE WHEN f.type = 'broadcast' THEN 'TheraPano.de' ELSE f.user_name END AS sender_name,
                        CASE WHEN f.type = 'broadcast' THEN 'admin' ELSE 'tenant' END AS sender_type
                 FROM feedback f

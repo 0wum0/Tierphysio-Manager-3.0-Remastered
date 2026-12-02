@@ -9,3 +9,9 @@ Rückmeldung einer Praxis (Handy): Halter-Seite „komplett anders/komisch", Kar
 
 ## Merke
 Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass die Spalte umbrechen darf (`flex-basis` + `flex-wrap`).
+
+## Nachtrag: Support-Chat in der Praxis-App (Gesendet/Gelesen)
+- **Fehler:** `#feedback-success { display:none }` überstimmte `style.display=''` → nach dem Absenden war das Modal leer und schloss sich nach 2,8 s; keine Bestätigung sichtbar. Jetzt `display:block`, Bestätigung bleibt stehen (Datum/Uhrzeit, „Gesendete Nachricht ansehen").
+- **Neu in `layouts/base.twig`:** Tabs „Neue Nachricht / Meine Nachrichten" (Badge für ungelesene Antworten), Verlauf (`/feedback/history`), Konversation (`/feedback/{id}/thread`) mit „✓ Gesendet / ✓✓ Gelesen", Antworten mit Anhang (`/feedback/{id}/reply`, Feld `file`), Toast.
+- **Backend:** `FeedbackController::submit` liefert zusätzlich `feedback_id`, `sent_at`; `thread` liefert `original.seen`. SaaS-Admin (`show`, `apiThread`) markiert Praxis-Nachrichten (`feedback_replies.sender_type='tenant'`) beim Öffnen als gelesen.
+- **Menü:** neuer Eintrag „Mahnwesen" (`/mahnwesen/erinnerungen`). Anleitung: `docs/anleitung-mahnwesen.md`. Hinweis: Mahnungs-Mailtext/-Gebühr/-Frist sind in den Einstellungen nicht editierbar (nur Erinnerungs-Mailtext).

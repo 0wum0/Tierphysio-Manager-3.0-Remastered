@@ -121,6 +121,13 @@
                 </svg>
                 {{ t('nav.invoices') }}
             </a>
+            <a href="/mahnwesen/erinnerungen" class="nav-item {{ is_active('/mahnwesen') }}">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24">
+                    <path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                Mahnwesen
+            </a>
 
             {# Ausgaben-Teilmenü gehört logisch zu invoices — gleicher Feature-Key #}
             {% if features.expenses ?? false %}
@@ -862,6 +869,29 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
 #feedback-modal .form-label { font-size: .82rem; color: var(--text-secondary, #94a3b8); }
 #feedback-modal textarea { resize: vertical; min-height: 100px; }
 #feedback-success { display: none; }
+.fb-tabs { display:flex; gap:.25rem; padding:.5rem 1rem 0; border-bottom:1px solid var(--glass-border, rgba(255,255,255,.1)); }
+.fb-tab { background:none; border:0; border-bottom:2px solid transparent; padding:.55rem .8rem; font-size:.85rem; font-weight:600; color:var(--text-secondary,#94a3b8); cursor:pointer; }
+.fb-tab.active { color:var(--accent,#6366f1); border-bottom-color:var(--accent,#6366f1); }
+.fb-badge { display:inline-block; min-width:18px; padding:0 .35rem; border-radius:999px; background:#ef4444; color:#fff; font-size:.68rem; line-height:18px; text-align:center; margin-left:.25rem; }
+.fb-sent-icon { width:56px; height:56px; margin:0 auto .6rem; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:1.8rem; font-weight:700; color:#fff; background:linear-gradient(135deg,#10b981,#059669); box-shadow:0 8px 22px rgba(16,185,129,.35); animation:fbPop .35s cubic-bezier(.2,1.4,.4,1); }
+@keyframes fbPop { from { transform:scale(.4); opacity:0; } to { transform:scale(1); opacity:1; } }
+.fb-item { display:block; width:100%; text-align:left; background:var(--bg-secondary,rgba(255,255,255,.04)); border:1px solid var(--glass-border,rgba(255,255,255,.1)); border-radius:12px; padding:.7rem .85rem; margin-bottom:.55rem; color:inherit; cursor:pointer; }
+.fb-item:hover { border-color:var(--accent,#6366f1); }
+.fb-item-top { display:flex; justify-content:space-between; gap:.5rem; align-items:center; font-weight:600; font-size:.88rem; }
+.fb-item-sub { font-size:.78rem; color:var(--text-secondary,#94a3b8); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:.15rem; }
+.fb-pill { font-size:.66rem; font-weight:700; padding:.1rem .5rem; border-radius:999px; background:rgba(99,102,241,.15); color:var(--accent,#6366f1); white-space:nowrap; }
+.fb-pill.new { background:#ef4444; color:#fff; }
+.fb-msgs { display:flex; flex-direction:column; gap:.45rem; max-height:46vh; overflow-y:auto; padding:.2rem .1rem; }
+.fb-msg { max-width:86%; padding:.5rem .7rem; border-radius:14px; font-size:.86rem; line-height:1.4; white-space:pre-wrap; word-break:break-word; }
+.fb-msg.me { align-self:flex-end; background:rgba(99,102,241,.22); border-bottom-right-radius:4px; }
+.fb-msg.them { align-self:flex-start; background:var(--bg-secondary,rgba(255,255,255,.07)); border-bottom-left-radius:4px; }
+.fb-msg-meta { display:flex; justify-content:flex-end; gap:.4rem; font-size:.68rem; opacity:.7; margin-top:.2rem; }
+.fb-msg-meta .read { color:#10b981; opacity:1; font-weight:700; }
+.fb-msg img { max-width:100%; border-radius:10px; margin-top:.3rem; display:block; }
+.fb-reply { display:flex; gap:.4rem; align-items:flex-end; margin-top:.7rem; }
+.fb-reply textarea { min-height:44px !important; flex:1; }
+.fb-toast { position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%) translateY(20px); z-index:2000; background:#065f46; color:#fff; padding:.65rem 1.1rem; border-radius:12px; font-size:.88rem; font-weight:600; box-shadow:0 10px 30px rgba(0,0,0,.35); opacity:0; transition:all .3s; pointer-events:none; }
+.fb-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
 </style>
 
 {# ── FAB Button ─── #}
@@ -888,6 +918,10 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
                 </h6>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Schließen"></button>
             </div>
+            <div class="fb-tabs" role="tablist">
+                <button type="button" class="fb-tab active" id="fb-tab-new" role="tab">Neue Nachricht</button>
+                <button type="button" class="fb-tab" id="fb-tab-hist" role="tab">Meine Nachrichten <span id="fb-tab-badge" class="fb-badge" style="display:none;"></span></button>
+            </div>
             <form id="feedback-form" enctype="multipart/form-data" novalidate>
                 <input type="hidden" name="_csrf_token" id="feedback-csrf" value="{{ csrf_token }}">
                 <input type="hidden" name="current_url" id="feedback-current-url">
@@ -896,10 +930,21 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
 
                     {# Success state #}
                     <div id="feedback-success" class="text-center py-4">
-                        <div style="font-size:2.5rem;margin-bottom:.5rem;">✅</div>
-                        <div class="fw-semibold fs-sm mb-1">Danke für dein Feedback!</div>
-                        <div class="text-muted fs-xs">Wir werden es schnellstmöglich bearbeiten.</div>
+                        <div class="fb-sent-icon">✓</div>
+                        <div class="fw-semibold mb-1" style="font-size:1.05rem;">Nachricht gesendet</div>
+                        <div class="text-muted fs-xs mb-1" id="fb-sent-time"></div>
+                        <div class="text-muted fs-xs">Du bekommst hier und per Benachrichtigung Bescheid, sobald geantwortet wurde.</div>
+                        <div class="d-flex gap-2 justify-content-center mt-3">
+                            <button type="button" class="btn btn-sm btn-primary" id="fb-open-sent">Gesendete Nachricht ansehen</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Schließen</button>
+                        </div>
                     </div>
+
+                    {# Verlauf #}
+                    <div id="fb-history" style="display:none;"></div>
+
+                    {# Konversation #}
+                    <div id="fb-thread" style="display:none;"></div>
 
                     {# Form fields #}
                     <div id="feedback-fields">
@@ -995,6 +1040,124 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
 
     var bsModal = bootstrap.Modal.getOrCreateInstance(modal);
 
+
+    /* ── Verlauf & Konversation ── */
+    var tabNew = document.getElementById('fb-tab-new');
+    var tabHist = document.getElementById('fb-tab-hist');
+    var tabBadge = document.getElementById('fb-tab-badge');
+    var histBox = document.getElementById('fb-history');
+    var threadBox = document.getElementById('fb-thread');
+    var lastSentId = null;
+    var csrfVal = function () { var c = document.getElementById('feedback-csrf'); return c ? c.value : ''; };
+    var STATUS = { open: 'Gesendet', in_progress: 'In Bearbeitung', resolved: 'Erledigt', closed: 'Geschlossen' };
+    function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML; }
+    function fmt(ts) {
+        if (!ts) return '';
+        var d = new Date(String(ts).replace(' ', 'T'));
+        if (isNaN(d)) return String(ts);
+        return d.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit'}) + ' ' + d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+    }
+    function showView(v) {
+        if (tabNew) tabNew.classList.toggle('active', v === 'new');
+        if (tabHist) tabHist.classList.toggle('active', v !== 'new');
+        if (v !== 'new') { if (fields) fields.style.display = 'none'; if (success) success.style.display = 'none'; if (footer) footer.style.display = 'none'; }
+        if (histBox) histBox.style.display = v === 'hist' ? '' : 'none';
+        if (threadBox) threadBox.style.display = v === 'thread' ? '' : 'none';
+        if (v === 'new') { if (fields) fields.style.display = ''; if (footer) footer.style.display = ''; }
+    }
+    function setBadge(n) { if (!tabBadge) return; tabBadge.textContent = n; tabBadge.style.display = n > 0 ? '' : 'none'; }
+
+    function loadHistory(silent) {
+        if (!silent && histBox) histBox.innerHTML = '<div class="text-muted fs-xs py-3 text-center">Lade …</div>';
+        return fetch('/feedback/history', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                setBadge(d.unread || 0);
+                if (!histBox) return;
+                var items = d.items || [];
+                if (!items.length) { histBox.innerHTML = '<div class="text-muted fs-sm py-4 text-center">Noch keine Nachrichten gesendet.</div>'; return; }
+                histBox.innerHTML = items.map(function (it) {
+                    var isNew = String(it.unread_replies) === '1';
+                    return '<button type="button" class="fb-item" data-id="' + it.id + '">'
+                        + '<div class="fb-item-top"><span>' + esc(it.subject || 'Nachricht #' + it.id) + '</span>'
+                        + (isNew ? '<span class="fb-pill new">Neue Antwort</span>' : '<span class="fb-pill">' + esc(STATUS[it.status] || it.status) + '</span>') + '</div>'
+                        + '<div class="fb-item-sub">' + esc(it.last_message) + '</div>'
+                        + '<div class="fb-item-sub">' + esc(fmt(it.created_at)) + ' · ' + (it.reply_count || 0) + ' Antwort(en)</div></button>';
+                }).join('');
+            })
+            .catch(function () { if (histBox && !silent) histBox.innerHTML = '<div class="text-danger fs-xs py-3 text-center">Verlauf konnte nicht geladen werden.</div>'; });
+    }
+
+    function bubble(m) {
+        var me = m.sender_type !== 'admin';
+        var att = '';
+        if (m.attachment) {
+            att = m.attachment.image
+                ? '<a href="' + esc(m.attachment.url) + '" target="_blank" rel="noopener"><img src="' + esc(m.attachment.url) + '" alt=""></a>'
+                : '<div style="margin-top:.3rem;"><a href="' + esc(m.attachment.url) + '" target="_blank" rel="noopener">📎 ' + esc(m.attachment.name) + '</a></div>';
+        }
+        var meta = '<span>' + esc(fmt(m.created_at)) + '</span>'
+            + (me ? (m.read ? '<span class="read">✓✓ Gelesen</span>' : '<span>✓ Gesendet</span>') : '');
+        return '<div class="fb-msg ' + (me ? 'me' : 'them') + '">' + (me ? '' : '<strong style="font-size:.75rem;">' + esc(m.sender_name || 'TheraPano') + '</strong><br>')
+            + esc(m.message) + att + '<div class="fb-msg-meta">' + meta + '</div></div>';
+    }
+
+    function openThread(id) {
+        showView('thread');
+        threadBox.innerHTML = '<div class="text-muted fs-xs py-3 text-center">Lade …</div>';
+        fetch('/feedback/' + id + '/thread', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(function (d) {
+                if (!d.original) { threadBox.innerHTML = '<div class="text-danger fs-xs py-3">Nicht gefunden.</div>'; return; }
+                var o = d.original;
+                var first = { sender_type: o.sender_type, sender_name: o.sender_name, message: o.message, created_at: o.created_at, attachment: o.attachment, read: String(o.seen) === '1' };
+                var msgs = [first].concat(d.replies || []).map(function (m) { if (m.sender_type !== 'admin' && m.read === undefined) m.read = String(m.is_read) === '1'; return m; });
+                threadBox.innerHTML =
+                    '<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.6rem;"><button type="button" class="btn btn-sm btn-outline-secondary" id="fb-back">← Zurück</button>'
+                    + '<div class="fw-semibold fs-sm" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(o.subject || 'Nachricht #' + o.id) + '</div>'
+                    + '<span class="fb-pill">' + esc(STATUS[o.status] || o.status) + '</span></div>'
+                    + '<div class="fb-msgs" id="fb-msgs">' + msgs.map(bubble).join('') + '</div>'
+                    + '<div class="fb-reply"><label class="btn btn-sm btn-outline-secondary mb-0" title="Datei anhängen">📎<input type="file" id="fb-reply-file" hidden></label>'
+                    + '<textarea class="form-control form-control-sm" id="fb-reply-text" rows="1" placeholder="Antwort schreiben …"></textarea>'
+                    + '<button type="button" class="btn btn-sm btn-primary" id="fb-reply-send">Senden</button></div>'
+                    + '<div id="fb-reply-info" class="fs-xs mt-1" style="min-height:1em;"></div>';
+                var box = document.getElementById('fb-msgs'); if (box) box.scrollTop = box.scrollHeight;
+                document.getElementById('fb-back').onclick = function () { showView('hist'); loadHistory(); };
+                var send = document.getElementById('fb-reply-send');
+                send.onclick = function () {
+                    var t = document.getElementById('fb-reply-text').value.trim();
+                    var fi = document.getElementById('fb-reply-file');
+                    var info = document.getElementById('fb-reply-info');
+                    if (!t && !(fi.files && fi.files[0])) return;
+                    var fd = new FormData(); fd.append('message', t); fd.append('_csrf_token', csrfVal());
+                    if (fi.files && fi.files[0]) fd.append('file', fi.files[0]);
+                    send.disabled = true; info.className = 'fs-xs mt-1 text-muted'; info.textContent = 'Sende …';
+                    fetch('/feedback/' + id + '/reply', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': csrfVal() }, body: fd })
+                        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                        .then(function (res) {
+                            send.disabled = false;
+                            if (res.ok && res.j.success) { toast('Nachricht gesendet ✓'); openThread(id); }
+                            else { info.className = 'fs-xs mt-1 text-danger'; info.textContent = (res.j && res.j.error) || 'Senden fehlgeschlagen.'; }
+                        })
+                        .catch(function () { send.disabled = false; info.className = 'fs-xs mt-1 text-danger'; info.textContent = 'Netzwerkfehler. Bitte erneut versuchen.'; });
+                };
+            })
+            .catch(function () { threadBox.innerHTML = '<div class="text-danger fs-xs py-3">Konversation konnte nicht geladen werden.</div>'; });
+    }
+
+    function toast(text) {
+        var t = document.createElement('div'); t.className = 'fb-toast'; t.textContent = text; document.body.appendChild(t);
+        requestAnimationFrame(function () { t.classList.add('show'); });
+        setTimeout(function () { t.classList.remove('show'); setTimeout(function () { t.remove(); }, 350); }, 2600);
+    }
+
+    if (tabNew) tabNew.addEventListener('click', function () { showView('new'); });
+    if (tabHist) tabHist.addEventListener('click', function () { showView('hist'); loadHistory(); });
+    if (histBox) histBox.addEventListener('click', function (e) { var b = e.target.closest('.fb-item'); if (b) openThread(b.getAttribute('data-id')); });
+    var openSent = document.getElementById('fb-open-sent');
+    if (openSent) openSent.addEventListener('click', function () { if (lastSentId) openThread(lastSentId); });
+    loadHistory(true); /* Badge für neue Antworten */
+
     /* ── Open modal ── */
     fab.addEventListener('click', function () {
         if (urlInput) urlInput.value = window.location.pathname;
@@ -1008,6 +1171,7 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
     });
 
     function resetForm() {
+        showView('new');
         form.reset();
         if (fields)  fields.style.display  = '';
         if (success) success.style.display = 'none';
@@ -1049,12 +1213,17 @@ body[data-chat-bar="1"] #feedback-fab { bottom: 5rem; }
         .then(function (r) { return r.json().then(function(d){ return { ok: r.ok, data: d }; }); })
         .then(function (res) {
             if (res.ok && res.data.success) {
-                /* Show success state */
+                /* Bestätigung: bleibt stehen, bis der Nutzer sie schließt */
+                lastSentId = res.data.feedback_id || null;
+                var tm = new Date();
+                var tEl = document.getElementById('fb-sent-time');
+                if (tEl) tEl.textContent = 'Gesendet am ' + tm.toLocaleDateString('de-DE') + ' um ' + tm.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'}) + ' Uhr';
                 if (fields)  fields.style.display  = 'none';
-                if (success) success.style.display = '';
+                if (success) success.style.display = 'block';
                 if (footer)  footer.style.display  = 'none';
-                /* Auto-close after 2.8s */
-                setTimeout(function () { bsModal.hide(); }, 2800);
+                var ob = document.getElementById('fb-open-sent');
+                if (ob) ob.style.display = lastSentId ? '' : 'none';
+                loadHistory(true);
             } else {
                 var msg2 = (res.data && res.data.error) ? res.data.error : 'Unbekannter Fehler.';
                 if (errBox) { errBox.textContent = msg2; errBox.style.display = ''; }

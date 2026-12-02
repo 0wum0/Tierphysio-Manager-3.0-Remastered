@@ -108,6 +108,8 @@ class FeedbackController extends Controller
             );
             $item['is_read'] = 1;
         }
+        // Praxis-Nachrichten im Verlauf gelten damit als gelesen (Anzeige „Gelesen“ in der Praxis-App)
+        $this->db->execute("UPDATE feedback_replies SET is_read = 1, read_at = NOW() WHERE feedback_id = ? AND sender_type = 'tenant' AND is_read = 0", [$id]);
 
         $replies = $this->db->fetchAll(
             "SELECT * FROM feedback_replies WHERE feedback_id = ? ORDER BY created_at ASC",
@@ -396,6 +398,7 @@ class FeedbackController extends Controller
         if (!(int)$f['is_read']) {
             $this->db->execute("UPDATE feedback SET is_read = 1, read_at = NOW() WHERE id = ?", [$id]);
         }
+        $this->db->execute("UPDATE feedback_replies SET is_read = 1, read_at = NOW() WHERE feedback_id = ? AND sender_type = 'tenant' AND is_read = 0", [$id]);
         $dec = static fn(string $t): string => html_entity_decode($t, ENT_QUOTES, 'UTF-8');
         $messages = [[
             'id'         => 0,
