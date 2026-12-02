@@ -27,3 +27,7 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
 - Menü „Mahnwesen" jetzt auch im Theme-Layout (nur bei Features `reminders`/`dunning`).
 - **Header-Dropdowns hinter dem Inhalt:** Theme-Regel `@media (min-width:992px) .set-nav-collapsed.set-nav-full.set-header-fixed .app-header { z-index:1 }` (Spezifität 0,4,0) → Karten mit `z-index:1` überdeckten die Dropdowns. Fix in `pro-polish.css`: `.app-header { position:relative; z-index:1040 !important }`, `.set-header-fixed .app-header { position:fixed }`, Dropdown-Menüs 1045. Cache-Version `pro-polish.css?v=20261202a`. Im Test (Playwright, echtes Layout+CSS) vor/nach reproduziert; schmaler Handy-Viewport war schon vorher ok.
 - Test-Harness: Twig-Layout mit Platzhalter-Funktionen rendern + `python3 -m http.server` auf Ordner mit Symlinks auf `public/assets` und `public/themes`.
+
+## Nachtrag 4: Bezahlte Rechnungen im Mahnwesen
+- Ursache: `ReminderDunningRepository::getAllReminders/getAllDunnings` joinen `invoices` ohne Statusfilter, daher blieben Einträge zu bezahlten Rechnungen sichtbar (mit "247 Tage überfällig").
+- Fix: Listen nur für `i.status IN ('open','overdue')` (wirkt auch auf die Mobile-API `/api/mobile/mahnungen`). Zusätzlich Schutz in `ReminderDunningController` (`isCollectable`): Erinnerung/Mahnung erstellen und (erneut) senden nur bei offenen/überfälligen Rechnungen; ebenso `MobileApiController::dunningCreate` (422). Einträge werden nicht gelöscht; bei Status zurück auf "offen" erscheinen sie wieder.

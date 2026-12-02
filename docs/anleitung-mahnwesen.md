@@ -32,6 +32,7 @@ Menü **Mahnwesen** → Liste **Erinnerungen** bzw. **Mahnungen**.
 - Bei der Rechnung selbst zeigt „Verlauf" alle bisherigen Schritte zu dieser Rechnung.
 
 ## 6. Gut zu wissen
+- **Bezahlte Rechnungen erscheinen nicht im Mahnwesen** – weder in den Listen, noch kann man für sie eine Erinnerung oder Mahnung erstellen oder verschicken. Sobald eine Rechnung auf „Bezahlt" steht, verschwinden ihre Einträge aus „Mahnwesen" (sie werden nicht gelöscht; wird die Rechnung wieder auf „Offen" gesetzt, sind sie wieder da). Dasselbe gilt für stornierte Rechnungen und Entwürfe.
 - **Nichts wird automatisch verschickt.** Jede Erinnerung und jede Mahnung löst du selbst aus.
 - **E-Mail-Text:** Den Text der **Zahlungserinnerung** kannst du unter *Einstellungen → E-Mail-Vorlagen* ändern. Der Text der **Mahnung** ist aktuell fest vorgegeben und dort nicht änderbar. Die Standard-Gebühr (5,00 €) und die Fristen stellst du pro Mahnung im Fenster ein, nicht in den Einstellungen.
 - Damit E-Mails rausgehen, muss der E-Mail-Versand (Absender/SMTP) in den Einstellungen eingerichtet sein. Ob das bei dir funktioniert, sieht man am besten mit einer ersten Test-Erinnerung an dich selbst.
