@@ -259,7 +259,7 @@ class FeedbackController extends Controller
                     );
                     $this->lastDelivery['push'] = $queued
                         ? 'abgeschickt'
-                        : ($this->pushAdmin->isEnabled() ? 'nicht möglich' : 'Push-Server nicht eingerichtet (Einstellungen → Push)');
+                        : ($this->pushAdmin->isEnabled() ? 'nicht möglich' : 'nicht aktiv (kein Push-Server)');
                 } else {
                     $this->lastDelivery['push'] = 'Praxis nicht gefunden';
                 }
@@ -287,8 +287,9 @@ class FeedbackController extends Controller
             $this->lastDelivery['mail'] = 'NICHT gesendet: ' . mb_substr($e->getMessage(), 0, 120);
         }
 
-        $this->lastDelivery['summary'] = 'E-Mail: ' . $this->lastDelivery['mail'] . ' · Push: ' . $this->lastDelivery['push']
-            . ' · Die Praxis sieht die Antwort außerdem sofort, sobald sie die Seite öffnet.';
+        $pushNote = str_contains($this->lastDelivery['push'], 'nicht aktiv') ? '' : ' · Push: ' . $this->lastDelivery['push'];
+        $this->lastDelivery['summary'] = 'E-Mail: ' . $this->lastDelivery['mail'] . $pushNote
+            . ' · In der Praxis-App erscheint die Antwort innerhalb weniger Sekunden, solange die Seite offen ist.';
         return $adminName;
     }
 
@@ -478,7 +479,8 @@ class FeedbackController extends Controller
             $this->json(['success' => false, 'message' => 'Anhänge sind noch nicht freigeschaltet (Datenbank-Update 074 fehlt).'], 500);
         }
         $this->storeAdminReply($id, $message, $att);
-        $failed = str_contains($this->lastDelivery['mail'], 'NICHT') || str_contains($this->lastDelivery['push'], 'nicht');
+        /* Ohne Push-Server ist E-Mail der Weg im Hintergrund → nur ein E-Mail-Fehler ist eine Warnung */
+        $failed = str_contains($this->lastDelivery['mail'], 'NICHT');
         $this->json(['success' => true, 'delivery' => $this->lastDelivery, 'delivery_warning' => $failed]);
     }
 
