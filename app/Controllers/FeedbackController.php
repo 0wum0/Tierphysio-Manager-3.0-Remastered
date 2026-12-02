@@ -395,6 +395,15 @@ class FeedbackController
                 return;
             }
 
+            /* Nachrichten dieses Nutzers, die früher ohne Praxis-Zuordnung gespeichert wurden, nachträglich zuordnen */
+            try {
+                $uMail = (string)(Auth::user()['email'] ?? '');
+                if ($uMail !== '') {
+                    $pdo->prepare("UPDATE feedback SET tenant_id = ?, tenant_name = COALESCE(tenant_name, ?) WHERE tenant_id IS NULL AND email = ?")
+                        ->execute([$tenantId, $tenantInfo['tenant_name'], $uMail]);
+                }
+            } catch (\Throwable) {}
+
             $stmt = $pdo->prepare("
                 SELECT f.id, f.subject, f.type, f.status, f.created_at,
                        f.unread_replies,
@@ -405,8 +414,9 @@ class FeedbackController
                        ) AS last_message
                 FROM feedback f
                 WHERE f.tenant_id = ?
-                ORDER BY f.created_at DESC
-                LIMIT 15
+                ORDER BY f.unread_replies DESC,
+                         COALESCE((SELECT MAX(r3.created_at) FROM feedback_replies r3 WHERE r3.feedback_id = f.id), f.created_at) DESC
+                LIMIT 60
             ");
             $stmt->execute([$tenantId]);
             $items = $stmt->fetchAll();
@@ -670,21 +680,29 @@ class FeedbackController
         $tenantId   = null;
         $tenantName = null;
 
-        if ($email !== null) {
-            try {
-                $pdo = $this->getSaasDb();
-                if ($pdo !== null) {
-                    $stmt = $pdo->prepare(
-                        "SELECT id, practice_name FROM tenants WHERE email = ? AND status IN ('active','trial') LIMIT 1"
-                    );
+        try {
+            $pdo = $this->getSaasDb();
+            if ($pdo !== null) {
+                /* 1. Über den Praxis-Schlüssel der Datenbank (Prefix) — unabhängig davon, mit welcher E-Mail sich
+                      der Nutzer angemeldet hat und welchen Status die Praxis hat. */
+                $prefix = '';
+                try { $prefix = (string)\App\Core\Application::getInstance()->getContainer()->get(\App\Core\Database::class)->getPrefix(); } catch (\Throwable) {}
+                if ($prefix !== '') {
+                    $stmt = $pdo->prepare("SELECT id, practice_name FROM tenants WHERE db_name IN (?, ?) ORDER BY id DESC LIMIT 1");
+                    $stmt->execute([rtrim($prefix, '_') . '_', rtrim($prefix, '_')]);
+                    $row = $stmt->fetch();
+                    if ($row) { $tenantId = (int)$row['id']; $tenantName = $row['practice_name']; }
+                }
+                /* 2. Rückfall: Praxis-E-Mail = Nutzer-E-Mail (aktive/Test-Praxen zuerst, sonst jeder Status) */
+                if ($tenantId === null && $email !== null) {
+                    $stmt = $pdo->prepare("SELECT id, practice_name FROM tenants WHERE email = ? ORDER BY (status IN ('active','trial')) DESC, id DESC LIMIT 1");
                     $stmt->execute([$email]);
                     $row = $stmt->fetch();
-                    if ($row) {
-                        $tenantId   = (int)$row['id'];
-                        $tenantName = $row['practice_name'];
-                    }
+                    if ($row) { $tenantId = (int)$row['id']; $tenantName = $row['practice_name']; }
                 }
-            } catch (\Throwable) {}
+            }
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController::resolveTenantInfo] ' . $e->getMessage());
         }
 
         return [
