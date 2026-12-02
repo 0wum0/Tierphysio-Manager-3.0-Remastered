@@ -308,8 +308,8 @@
 
     <div class="intake-header">
         <div class="intake-logo">
-            {% if global_settings is defined and global_settings.company_logo is defined and global_settings.company_logo %}
-                <img src="/uploads/{{ global_settings.company_logo }}" alt="{{ app_name }}" style="width:64px;height:64px;border-radius:16px;object-fit:contain;">
+            {% if company_logo_data is defined and company_logo_data %}
+                <img src="{{ company_logo_data }}" alt="{{ app_name }}" style="width:64px;height:64px;border-radius:16px;object-fit:contain;">
             {% else %}
                 <svg width="64" height="64" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <defs>
@@ -369,6 +369,7 @@
         <form id="intake-form" enctype="multipart/form-data" novalidate>
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <input type="text" name="website" style="display:none;" tabindex="-1" autocomplete="off">
+            <input type="hidden" name="invite_token" value="{{ (invite_token ?? '')|e('html_attr') }}">
 
             <!-- ────── STEP 1: Besitzer ────── -->
             <div class="form-step active" id="step-1">
@@ -387,11 +388,11 @@
                     </div>
                     <div class="form-group">
                         <label for="owner_email">E-Mail-Adresse <span class="req">*</span></label>
-                        <input type="email" id="owner_email" name="owner_email" placeholder="max@beispiel.de" autocomplete="email" required>
+                        <input type="email" id="owner_email" name="owner_email" placeholder="max@beispiel.de" autocomplete="email" value="{{ (invite.email ?? '')|e('html_attr') }}" required>
                     </div>
                     <div class="form-group">
                         <label for="owner_phone">Telefon / Mobil <span class="req">*</span></label>
-                        <input type="tel" id="owner_phone" name="owner_phone" placeholder="+49 123 456789" autocomplete="tel" required>
+                        <input type="tel" id="owner_phone" name="owner_phone" placeholder="+49 123 456789" autocomplete="tel" value="{{ (invite.phone ?? '')|e('html_attr') }}" required>
                     </div>
                     <div class="form-group" style="grid-column: span 2;">
                         <label for="owner_street">Straße &amp; Hausnummer <span class="req">*</span></label>

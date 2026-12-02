@@ -75,9 +75,27 @@ class IntakeController extends Controller
             return;
         }
 
+        /* Einladungslink: /anmeldung/{slug}?invite={token} → gleicher voller Anmeldebogen, vorausgefüllt */
+        $invite      = null;
+        $inviteToken = trim((string)($_GET['invite'] ?? ''));
+        if ($inviteToken !== '') {
+            $row = $this->findOpenInvite($inviteToken);
+            if (!$row || ($row['status'] ?? '') === 'abgelaufen' || (!empty($row['expires_at']) && strtotime((string)$row['expires_at']) < time())) {
+                $this->renderPublic('@patient-invite/invalid.twig', ['page_title' => 'Link ungültig', 'invite' => $row ?: null]);
+                return;
+            }
+            if (($row['status'] ?? '') === 'angenommen') {
+                $this->renderPublic('@patient-invite/already_used.twig', ['page_title' => 'Bereits registriert']);
+                return;
+            }
+            $invite = $row;
+        }
+
         $this->renderPublic('@patient-intake/form.twig', array_merge([
-            'page_title' => 'Patientenanmeldung',
-            'intake_slug' => $slug,
+            'page_title'   => 'Patientenanmeldung',
+            'intake_slug'  => $slug,
+            'invite'       => $invite,
+            'invite_token' => $invite ? $inviteToken : '',
         ], $this->contractVars()));
     }
 
@@ -210,6 +228,21 @@ class IntakeController extends Controller
         $firstSubmission = $this->repo->findById($ids[0] ?? 0);
         if ($firstSubmission) {
             try { $this->mailer->sendOwnerConfirmation($firstSubmission); } catch (\Throwable) {}
+        }
+
+        /* Einladung einlösen: Link ist danach verbraucht. Die Anmeldung selbst liegt wie gewohnt
+           unter „Eingangsmeldungen" zur Prüfung/Übernahme. */
+        $inviteToken = trim((string)($_POST['invite_token'] ?? ''));
+        if ($inviteToken !== '') {
+            $inv = $this->findOpenInvite($inviteToken);
+            if ($inv && ($inv['status'] ?? '') === 'offen') {
+                try {
+                    $db = \App\Core\Application::getInstance()->getContainer()->get(\App\Core\Database::class);
+                    $db->execute("UPDATE `{$db->prefix('patient_invite_tokens')}` SET status = 'angenommen', accepted_at = NOW() WHERE token = ? AND status = 'offen'", [$inviteToken]);
+                } catch (\Throwable $e) {
+                    error_log('[PatientIntake] invite redeem failed: ' . $e->getMessage());
+                }
+            }
         }
 
         header('Content-Type: application/json');
@@ -703,6 +736,40 @@ class IntakeController extends Controller
         return $p;
     }
 
+    /**
+     * Praxis-Logo als data:-URI. Öffentliche Seiten (ohne Login) laden Bilder in einer eigenen Anfrage
+     * ohne Praxis-Kontext (`/uploads/…` würde dort ins Leere laufen), daher wird das Logo direkt eingebettet.
+     * Leer = kein Logo hochgeladen oder nicht lesbar → Template zeigt das Pfoten-Logo.
+     */
+    private function companyLogoDataUri(): string
+    {
+        try {
+            $logo = basename((string)$this->settingsRepository->get('company_logo', ''));
+            if ($logo === '') { return ''; }
+            $path = tenant_storage_path('uploads/' . $logo);
+            if (!is_file($path) || filesize($path) > 1_500_000) { return ''; }
+            $mime = (new \finfo(FILEINFO_MIME_TYPE))->file($path) ?: '';
+            if (!in_array($mime, ['image/png', 'image/jpeg', 'image/gif', 'image/webp'], true)) { return ''; }
+            return 'data:' . $mime . ';base64,' . base64_encode((string)file_get_contents($path));
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    /** Offene, gültige Einladung zu einem Token (Tenant-Kontext muss bereits gesetzt sein) oder null. */
+    private function findOpenInvite(string $token): ?array
+    {
+        if (!preg_match('/^[A-Fa-f0-9]{16,64}$/', $token)) { return null; }
+        try {
+            $db  = \App\Core\Application::getInstance()->getContainer()->get(\App\Core\Database::class);
+            $row = $db->fetch("SELECT * FROM `{$db->prefix('patient_invite_tokens')}` WHERE token = ? LIMIT 1", [$token]);
+            if (!$row) { return null; }
+            return $row;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function renderPublic(string $template, array $data = []): void
     {
         /* Render without auth — ohne Login läuft der übliche Application-Bootstrap
@@ -713,6 +780,7 @@ class IntakeController extends Controller
         $practiceType = (string)$this->settingsRepository->get('practice_type', 'therapeut');
 
         $this->view->render($template, array_merge([
+            'company_logo_data' => $this->companyLogoDataUri(),
             'csrf_token'   => $this->session->generateCsrfToken(),
             'tenant_name'  => $companyName,
             'company_name' => $companyName,

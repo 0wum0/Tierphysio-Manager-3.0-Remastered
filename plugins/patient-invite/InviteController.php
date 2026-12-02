@@ -321,7 +321,24 @@ class InviteController extends Controller
             return;
         }
 
-        /* Show the pre-filled multi-step form */
+        /* Einladung führt auf den VOLLEN Anmeldebogen der Praxis (inkl. Logo, Datenschutz, Behandlungsvertrag).
+           Der Link bleibt gleich (/einladung/{token}); wir leiten auf /anmeldung/{slug}?invite={token} weiter.
+           Nur wenn sich kein Praxis-Slug ableiten lässt, greift das alte Kurzformular als Notnagel. */
+        try {
+            $dbForSlug = Application::getInstance()->getContainer()->get(Database::class);
+            $slug = \Plugins\PatientIntake\IntakeController::deriveSlugFromPrefix($dbForSlug->getPrefix());
+            /* Ohne aktives Anmelde-Plugin existiert die Zielseite nicht → Kurzformular */
+            $enabled = json_decode((string)@file_get_contents(dirname(__DIR__) . '/enabled.json'), true);
+            if (is_array($enabled) && !in_array('patient-intake', $enabled, true) && !isset($enabled['patient-intake'])) { $slug = ''; }
+        } catch (\Throwable) {
+            $slug = '';
+        }
+        if ($slug !== '') {
+            $this->redirect('/anmeldung/' . rawurlencode($slug) . '?invite=' . rawurlencode($token));
+            return;
+        }
+
+        /* Notnagel: pre-filled Kurzformular */
         $this->renderPublic('@patient-invite/form.twig', [
             'page_title' => 'Anmeldung',
             'token'      => $token,
