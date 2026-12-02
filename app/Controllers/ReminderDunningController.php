@@ -68,6 +68,12 @@ class ReminderDunningController extends Controller
         $invoiceId = (int)$params['id'];
         $invoice   = $this->invoiceService->findById($invoiceId);
         if (!$invoice) { $this->abort(404); }
+        if (!$this->isCollectable($invoice)) {
+            $this->session->flash('error', self::NOT_COLLECTABLE_MSG);
+            if ($this->isAjax()) { $this->json(['ok' => false, 'message' => self::NOT_COLLECTABLE_MSG]); }
+            $this->redirect('/rechnungen');
+            return;
+        }
 
         $defaultDays = (int)$this->settingsRepository->get('reminder_default_days', '7');
 
@@ -127,6 +133,11 @@ class ReminderDunningController extends Controller
 
         $invoice = $this->invoiceService->findById((int)$reminder['invoice_id']);
         if (!$invoice) { $this->abort(404); }
+        if (!$this->isCollectable($invoice)) {
+            $this->session->flash('error', self::NOT_COLLECTABLE_MSG);
+            $this->redirect('/mahnwesen/erinnerungen');
+            return;
+        }
 
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;
         $patient = $invoice['patient_id'] ? $this->patientService->findById((int)$invoice['patient_id']) : null;
@@ -219,6 +230,11 @@ class ReminderDunningController extends Controller
         $invoiceId = (int)$params['id'];
         $invoice   = $this->invoiceService->findById($invoiceId);
         if (!$invoice) { $this->abort(404); }
+        if (!$this->isCollectable($invoice)) {
+            $this->session->flash('error', self::NOT_COLLECTABLE_MSG);
+            $this->redirect('/rechnungen');
+            return;
+        }
 
         $defaultFee  = (float)$this->settingsRepository->get('dunning_default_fee', '5.00');
         $nextLevel   = $this->repo->getNextDunningLevel($invoiceId);
@@ -272,6 +288,11 @@ class ReminderDunningController extends Controller
 
         $invoice = $this->invoiceService->findById((int)$dunning['invoice_id']);
         if (!$invoice) { $this->abort(404); }
+        if (!$this->isCollectable($invoice)) {
+            $this->session->flash('error', self::NOT_COLLECTABLE_MSG);
+            $this->redirect('/mahnwesen/mahnungen');
+            return;
+        }
 
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;
         $patient = $invoice['patient_id'] ? $this->patientService->findById((int)$invoice['patient_id']) : null;
@@ -355,6 +376,14 @@ class ReminderDunningController extends Controller
     }
 
     /* ── Helpers ── */
+
+    /** Nur offene oder überfällige Rechnungen dürfen erinnert/gemahnt werden (nie bezahlte, stornierte, Entwürfe). */
+    private function isCollectable(array $invoice): bool
+    {
+        return in_array((string)($invoice['status'] ?? ''), ['open', 'overdue'], true);
+    }
+
+    private const NOT_COLLECTABLE_MSG = 'Für diese Rechnung ist keine Erinnerung oder Mahnung möglich – sie ist bezahlt, storniert oder noch ein Entwurf.';
 
     private function dunningLevelLabel(int $level): string
     {

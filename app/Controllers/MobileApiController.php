@@ -2627,6 +2627,9 @@ class MobileApiController
         $invoiceId = (int)($params['id'] ?? 0);
         $invoice   = $this->invoices->findById($invoiceId);
         if (!$invoice) $this->error('Rechnung nicht gefunden.', 404);
+        if (!in_array((string)($invoice['status'] ?? ''), ['open', 'overdue'], true)) {
+            $this->error('Für diese Rechnung ist keine Mahnung möglich (bezahlt, storniert oder Entwurf).', 422);
+        }
 
         $data  = $this->body();
         $level = $this->reminderDunning->getNextDunningLevel($invoiceId);

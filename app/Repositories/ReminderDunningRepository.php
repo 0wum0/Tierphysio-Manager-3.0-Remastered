@@ -99,7 +99,7 @@ class ReminderDunningRepository
                 JOIN `' . $inv . '` i ON i.id = r.invoice_id
                 LEFT JOIN `' . $own . '` o ON o.id = i.owner_id
                 LEFT JOIN `' . $pat . '` p ON p.id = i.patient_id
-                WHERE 1=1';
+                WHERE i.status IN (\'open\', \'overdue\')';  /* bezahlte/stornierte/Entwurfs-Rechnungen gehören nicht ins Mahnwesen */
         $params = [];
 
         if ($search) {
@@ -211,7 +211,7 @@ class ReminderDunningRepository
                 JOIN `' . $inv2 . '` i ON i.id = d.invoice_id
                 LEFT JOIN `' . $own2 . '` o ON o.id = i.owner_id
                 LEFT JOIN `' . $pat2 . '` p ON p.id = i.patient_id
-                WHERE 1=1';
+                WHERE i.status IN (\'open\', \'overdue\')';  /* bezahlte/stornierte/Entwurfs-Rechnungen gehören nicht ins Mahnwesen */
         $params = [];
 
         if ($search) {
