@@ -30,7 +30,7 @@
 <div class="flex gap-4" style="align-items:flex-start;flex-wrap:wrap;">
 
     {# Left: Owner Info #}
-    <div style="width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:1rem;">
+    <div style="flex:1 1 280px;max-width:420px;min-width:0;display:flex;flex-direction:column;gap:1rem;">
         <div class="glass-card">
             <div class="flex items-center gap-3 mb-4">
                 <div class="avatar-placeholder" style="width:56px;height:56px;font-size:1.25rem;border-radius:50%;">{{ owner.first_name|first ~ owner.last_name|first }}</div>
@@ -91,7 +91,7 @@
     </div>
 
     {# Right: Animals #}
-    <div style="flex:1;min-width:0;">
+    <div style="flex:2 1 320px;min-width:0;">
         <div class="glass-card">
             <div class="flex items-center justify-between mb-4">
                 <h2 class="font-semibold" style="font-size:1rem;">{{ t('owners.animals') }}</h2>

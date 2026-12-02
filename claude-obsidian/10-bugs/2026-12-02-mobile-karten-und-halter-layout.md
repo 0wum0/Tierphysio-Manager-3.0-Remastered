@@ -1,0 +1,11 @@
+# 2026-12-02: Mobile Karten-Tabellen & Halter-Detailseite
+
+Rückmeldung einer Praxis (Handy): Halter-Seite „komplett anders/komisch", Karte in der Halter-Liste ließ sich nicht öffnen, zweites Tier „verschwunden".
+
+## Ursachen / Fixes
+- `templates/owners/show.twig`: feste 300-px-Spalte + `flex:1;min-width:0` rechts → Tiere-Spalte auf Handy auf wenige Pixel gequetscht (statt Umbruch). Jetzt `flex:1 1 280px` / `flex:2 1 320px` (stapelt mobil). Gleiches Muster in `profile/index.twig`.
+- `pro-polish.js/.css`: Tabellen werden mobil zu Karten (`pp-stack`); nur der kleine Namens-Link öffnete den Eintrag. Jetzt ist die ganze Karte antippbar (`tr.pp-row-link`, nicht bei Klick auf Links/Buttons/Dropdowns).
+- Tier „Suki": `PatientRepository::findByOwner` filtert nur `owner_id` (kein Status-/Archivfilter), keine Migration/Reparatur löscht Patienten → Code löscht nichts. Wahrscheinlich einem anderen/doppelten Halter zugeordnet oder nie an Halter 15 verknüpft; Prüfung nur in der Praxis-DB möglich (Suche /patienten nach „Suki", Halter-Duplikate prüfen).
+
+## Merke
+Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass die Spalte umbrechen darf (`flex-basis` + `flex-wrap`).

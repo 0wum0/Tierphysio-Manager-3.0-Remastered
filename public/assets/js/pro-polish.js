@@ -24,8 +24,21 @@
             });
             table.classList.add('pp-stack');
             table.dataset.ppDone = '1';
+            table.querySelectorAll('tbody > tr').forEach(function (tr) {
+                var first = tr.querySelector('td a[href]:not([href^="mailto:"]):not([href^="tel:"])');
+                if (first && tr.children[0] && tr.children[0].contains(first)) tr.classList.add('pp-row-link');
+            });
         });
     }
+
+    /* Handy-Kartenansicht: die ganze Karte öffnet den Eintrag (nicht nur der kleine Namens-Link) */
+    document.addEventListener('click', function (e) {
+        var tr = e.target.closest && e.target.closest('tr.pp-row-link');
+        if (!tr || e.defaultPrevented || !window.matchMedia('(max-width: 640px)').matches) return;
+        if (e.target.closest('a, button, input, select, textarea, label, .dropdown, .dropdown-menu, [data-bs-toggle]')) return;
+        var link = tr.querySelector('td:first-child a[href]');
+        if (link) window.location.href = link.getAttribute('href');
+    });
 
     function lockSubmit(e) {
         var form = e.target;

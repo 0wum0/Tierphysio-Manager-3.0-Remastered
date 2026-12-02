@@ -156,6 +156,7 @@ body {
         display: block; width: 100%;
     }
     .table.pp-stack > thead { display: none; }
+    .table.pp-stack > tbody > tr.pp-row-link { cursor: pointer; -webkit-tap-highlight-color: transparent; }
     .table.pp-stack > tbody > tr {
         border: 1px solid var(--bs-border-color); border-radius: 14px;
         margin: 0 0 .7rem; padding: .45rem .95rem; background: var(--bs-tertiary-bg);
