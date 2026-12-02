@@ -116,10 +116,9 @@ class PushAdminNotificationService
         array $dataJson = [],
         string $priority = 'normal',
         string $role = 'therapeut'
-    ): void {
-        if (!$this->enabled || $tenantPrefix === '' || $userId <= 0) {
-            return;
-        }
+    ): bool {
+        if (!$this->enabled) { return false; }
+        if ($tenantPrefix === '' || $userId <= 0) { return false; }
 
         $payload = [
             'tenantId'   => abs(crc32($tenantPrefix)),
@@ -137,6 +136,7 @@ class PushAdminNotificationService
         ];
 
         $this->postAsync($this->serverUrl . '/internal/notify', $payload);
+        return true;
     }
 
     private function postAsync(string $url, array $payload): void

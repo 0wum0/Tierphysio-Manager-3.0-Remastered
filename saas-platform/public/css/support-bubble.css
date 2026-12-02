@@ -83,6 +83,8 @@ html[data-bs-theme="light"] .sb-doc { background:rgba(0,0,0,.06); }
 .sb-doc b { display:block; font-size:.8rem; font-weight:600; word-break:break-all; } .sb-doc small { opacity:.65; font-size:.68rem; }
 
 .sb-err { padding:.4rem 1rem; font-size:.78rem; color:#fca5a5; background:rgba(220,38,38,.12); display:none; flex:none; }
+.sb-err.is-info { color:#6ee7b7; background:rgba(16,185,129,.12); }
+.sb-err.is-info.is-warn { color:#fcd34d; background:rgba(245,158,11,.14); }
 .sb-pending { display:none; align-items:center; gap:.6rem; margin:.4rem .6rem 0; padding:.4rem .6rem; border-radius:.6rem; background:rgba(127,127,127,.15); font-size:.78rem; flex:none; }
 .sb-pending.on { display:flex; }
 .sb-pimg { width:2.6rem; height:2.6rem; object-fit:cover; border-radius:.4rem; }

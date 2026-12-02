@@ -117,13 +117,21 @@ class MailService
     /**
      * Bestätigung an die Praxis: Support hat geantwortet. Wirft nie — Fehler werden geloggt.
      */
+    private string $lastError = '';
+
+    /** Grund des letzten fehlgeschlagenen/übersprungenen Versands (für die Anzeige im Admin). */
+    public function getLastError(): string { return $this->lastError; }
+
     public function sendSupportReplied(string $to, string $practiceName, string $subject, string $replyText, string $adminName = 'TheraPano Support'): bool
     {
+        $this->lastError = '';
         try {
             if (($this->dbSettings['notify_support_reply_customer'] ?? '1') === '0') {
+                $this->lastError = 'E-Mail an Praxen bei Antworten ist in den Einstellungen ausgeschaltet.';
                 return false;
             }
             if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                $this->lastError = 'Keine gültige E-Mail-Adresse der Praxis hinterlegt.';
                 return false;
             }
             $e   = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
@@ -150,6 +158,7 @@ class MailService
             return true;
         } catch (\Throwable $ex) {
             error_log('[MailService::sendSupportReplied] ' . $ex->getMessage());
+            $this->lastError = 'Mailserver-Fehler: ' . mb_substr($ex->getMessage(), 0, 160);
             return false;
         }
     }

@@ -194,7 +194,7 @@ class FeedbackController extends Controller
 
         $this->storeAdminReply($id, $message);
 
-        $this->session->flash('success', 'Antwort gesendet.');
+        $this->session->flash('success', 'Antwort gesendet. ' . $this->lastDelivery['summary']);
         $this->redirect('/admin/feedback/' . $id);
     }
 
@@ -203,8 +203,12 @@ class FeedbackController extends Controller
      * (SaaS-Notification, Push an den Praxis-Nutzer, E-Mail an die Praxis).
      * Gemeinsam genutzt von der Detailseite und der Support-Bubble.
      */
+    /** Ergebnis der letzten Benachrichtigung an die Praxis (für Anzeige im Admin). @var array{mail:string,push:string,summary:string} */
+    private array $lastDelivery = ['mail' => '', 'push' => '', 'summary' => ''];
+
     private function storeAdminReply(int $id, string $message, ?array $att = null): string
     {
+        $this->lastDelivery = ['mail' => 'nicht versucht', 'push' => 'nicht versucht', 'summary' => ''];
         $adminName = (string)$this->session->get('saas_user', 'TheraPano Support');
 
         if ($att !== null && $this->ensureReplyAttachmentColumns()) {
@@ -245,7 +249,7 @@ class FeedbackController extends Controller
                     // Legacy-Zeilen speichern db_name ohne abschließenden Unterstrich —
                     // normalisieren, sonst stimmt crc32(prefix) nicht mit dem Browser-JWT überein
                     $prefix = rtrim((string)$tenant['db_name'], '_') . '_';
-                    $this->pushAdmin->notifyTenantUser(
+                    $queued = $this->pushAdmin->notifyTenantUser(
                         $prefix,
                         (int)$fb['user_id'],
                         'feedback_reply',
@@ -253,7 +257,14 @@ class FeedbackController extends Controller
                         'Support hat auf "' . mb_substr((string)($fb['subject'] ?: 'dein Feedback'), 0, 80) . '" geantwortet.',
                         ['screen' => 'feedback', 'feedback_id' => $id]
                     );
+                    $this->lastDelivery['push'] = $queued
+                        ? 'abgeschickt'
+                        : ($this->pushAdmin->isEnabled() ? 'nicht möglich' : 'Push-Server nicht eingerichtet (Einstellungen → Push)');
+                } else {
+                    $this->lastDelivery['push'] = 'Praxis nicht gefunden';
                 }
+            } else {
+                $this->lastDelivery['push'] = 'kein Empfänger (Anfrage ohne Nutzer)';
             }
         } catch (\Throwable) {}
 
@@ -266,12 +277,18 @@ class FeedbackController extends Controller
             );
             $to = trim((string)(($mf['email'] ?? '') ?: ($mf['tenant_email'] ?? '')));
             if ($mf && $to !== '') {
-                $this->mail->sendSupportReplied($to, (string)($mf['tenant_name'] ?? ''), (string)($mf['subject'] ?? ''), $message, (string)$adminName);
+                $sent = $this->mail->sendSupportReplied($to, (string)($mf['tenant_name'] ?? ''), (string)($mf['subject'] ?? ''), $message, (string)$adminName);
+                $this->lastDelivery['mail'] = $sent ? 'gesendet an ' . $to : 'NICHT gesendet: ' . ($this->mail->getLastError() ?: 'unbekannter Fehler');
+            } else {
+                $this->lastDelivery['mail'] = 'NICHT gesendet: keine E-Mail-Adresse der Praxis hinterlegt';
             }
         } catch (\Throwable $e) {
             error_log('[FeedbackController::reply] customer mail: ' . $e->getMessage());
+            $this->lastDelivery['mail'] = 'NICHT gesendet: ' . mb_substr($e->getMessage(), 0, 120);
         }
 
+        $this->lastDelivery['summary'] = 'E-Mail: ' . $this->lastDelivery['mail'] . ' · Push: ' . $this->lastDelivery['push']
+            . ' · Die Praxis sieht die Antwort außerdem sofort, sobald sie die Seite öffnet.';
         return $adminName;
     }
 
@@ -461,7 +478,8 @@ class FeedbackController extends Controller
             $this->json(['success' => false, 'message' => 'Anhänge sind noch nicht freigeschaltet (Datenbank-Update 074 fehlt).'], 500);
         }
         $this->storeAdminReply($id, $message, $att);
-        $this->json(['success' => true]);
+        $failed = str_contains($this->lastDelivery['mail'], 'NICHT') || str_contains($this->lastDelivery['push'], 'nicht');
+        $this->json(['success' => true, 'delivery' => $this->lastDelivery, 'delivery_warning' => $failed]);
     }
 
     /** POST /api/admin/support/threads/{id}/status — Bearbeitungsstand ändern */

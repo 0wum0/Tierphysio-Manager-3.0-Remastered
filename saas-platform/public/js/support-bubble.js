@@ -39,7 +39,13 @@
         else { badge.style.display = 'none'; fab.classList.remove('is-alert'); }
         fab.setAttribute('aria-label', n > 0 ? 'Support-Chat öffnen, ' + n + ' warten auf Antwort' : 'Support-Chat öffnen');
     }
-    function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; }
+    function showErr(m) { err.textContent = m; err.style.display = m ? 'block' : 'none'; err.classList.remove('is-info'); }
+    /* Zustellung der Antwort (E-Mail/Push an die Praxis): bei Problemen sichtbar als Hinweis */
+    function showDelivery(j) {
+        if (!j.delivery) return;
+        err.textContent = (j.delivery_warning ? '⚠ Antwort gespeichert, aber Benachrichtigung unvollständig – ' : '✓ Antwort gesendet – ') + j.delivery.summary;
+        err.classList.add('is-info'); err.classList.toggle('is-warn', !!j.delivery_warning); err.style.display = 'block';
+    }
 
     /* ── Liste ── */
     var STATE = { suspended: ['Gesperrt', 'sb-st-red'], cancelled: ['Gekündigt', 'sb-st-grey'], paused: ['Pausiert', 'sb-st-blue'], pending: ['Ausstehend', 'sb-st-amber'] };
@@ -188,7 +194,7 @@
             .then(function (j) {
                 if (!j.success) { showErr(j.message || 'Senden fehlgeschlagen.'); return; }
                 ta.value = ''; ta.style.height = 'auto'; setPending(null);
-                return loadThread(current, false).then(loadList);
+                return loadThread(current, false).then(loadList).then(function () { showDelivery(j); });
             }).catch(function () { showErr('Keine Verbindung. Bitte erneut versuchen.'); })
             .then(function () { send.disabled = false; if (window.innerWidth > 575) ta.focus(); });
     });

@@ -2806,7 +2806,7 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
     }
 
     pollReplies();
-    pollTimer = setInterval(pollReplies, 45000);
+    pollTimer = setInterval(pollReplies, 20000);
 
     /* ─── FAB click ─── */
     fab.addEventListener('click', function () {
@@ -3098,6 +3098,7 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
 
     function openThread(feedbackId) {
         currentFbId = feedbackId;
+        threadSig = '';
         ticketList.style.display = 'none';
         threadView.style.display = '';
         threadMsgs.innerHTML     = '<div class="fb-thread-loading">Lädt…</div>';
@@ -3119,7 +3120,32 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
             });
     }
 
+    /* Offene Unterhaltung aktualisiert sich selbst (alle 8 s, nur bei sichtbarem Fenster) — neue Support-Antworten erscheinen ohne Neuladen */
+    var threadSig = '';
+    function sigOf(original, reps) {
+        var last = reps.length ? reps[reps.length - 1] : null;
+        return reps.length + ':' + (last ? (last.id || last.created_at) : '') + ':' + reps.filter(function (x) { return x.is_read; }).length + ':' + ((original && original.status) || '');
+    }
+    setInterval(function () {
+        if (!currentFbId || document.hidden || !modal || !modal.classList.contains('show')) return;
+        var openId = currentFbId;
+        fetch('/feedback/' + openId + '/thread', { headers: {'X-Requested-With':'XMLHttpRequest'} })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (d) {
+                if (!d || d.error || currentFbId !== openId) return;
+                var reps = d.replies || [], sig = sigOf(d.original, reps);
+                if (threadSig === '') return;   /* noch nicht fertig angezeigt */
+                if (sig !== threadSig) {
+                    var atBottom = threadMsgs.scrollHeight - threadMsgs.scrollTop - threadMsgs.clientHeight < 80;
+                    threadSig = sig;
+                    renderThread(d.original, reps);
+                    if (atBottom) threadMsgs.scrollTop = threadMsgs.scrollHeight;
+                }
+            }).catch(function () {});
+    }, 8000);
+
     function renderThread(original, replies) {
+        threadSig = sigOf(original, replies || []);
         var statusMap = {open:'Offen',in_progress:'In Bearbeitung',resolved:'Erledigt',closed:'Geschlossen'};
         var statusColor = {open:'warning',in_progress:'primary',resolved:'success',closed:'secondary'};
         var st = original.status || 'open';
