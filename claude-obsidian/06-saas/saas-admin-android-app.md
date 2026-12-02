@@ -18,4 +18,7 @@ Quelle: `android_admin/` (Kotlin 2.0, **Jetpack Compose**, Material 3, minSdk 26
 - Server-Änderungen (ApiAuth, AdminApiController, Routen) müssen VOR dem Login in der App deployt sein; Tabelle `admin_api_tokens` legt `ApiAuth::ensureTable` selbst an.
 - Backend nicht gegen echte DB, App nicht auf Gerät/Emulator getestet (nur Build + Signatur geprüft).
 - Benachrichtigungen nur im 15-Minuten-Raster.
-- Offene Sicherheitsfrage: `/admin/repair-all-tenants/{secret}` ist unauthentifiziert (Secret im Code) – nicht geändert.
+- `/admin/repair-all-tenants/{secret}` ist jetzt nur noch für angemeldete Admins erreichbar.
+
+## Fix v2.0.1: Absturz beim Start
+`Theme.TheraPanoAdmin.Starting` erbt von `Theme.SplashScreen` (kein AppCompat). Ohne `installSplashScreen()` in `MainActivity.onCreate` (vor `super.onCreate`) wird `postSplashScreenTheme` nie angewendet und `AppCompatActivity` wirft sofort „You need to use a Theme.AppCompat theme“. Merke: Splash-Theme als Activity-Theme ⇒ immer `installSplashScreen()` aufrufen.

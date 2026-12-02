@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.lifecycleScope
 import de.therapano.admin.data.Api
 import de.therapano.admin.data.Store
@@ -91,6 +92,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: android.content.Intent) { super.onNewIntent(intent); if (intent.getStringExtra("open") == "support") openSupport = true }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen() // wechselt von Theme.SplashScreen zum AppCompat-Theme (sonst Absturz beim Start)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (intent?.getStringExtra("open") == "support") openSupport = true

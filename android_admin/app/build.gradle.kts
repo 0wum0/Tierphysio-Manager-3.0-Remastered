@@ -19,8 +19,8 @@ android {
         applicationId = "de.therapano.admin"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
         // Adresse der SaaS-Verwaltung (ohne abschließenden Schrägstrich)
         buildConfigField("String", "ADMIN_BASE_URL", "\"https://therapano.de\"")
     }

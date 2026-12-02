@@ -1284,12 +1284,9 @@ class DataMigrationController extends Controller
      */
     public function repairAllTenantsEmergency(array $params = []): void
     {
-        $secret = $params['secret'] ?? '';
-        if ($secret !== 'repair2026') {
-            http_response_code(403);
-            echo "Forbidden: Invalid Secret.";
-            exit;
-        }
+        // Sicherheit: früher nur durch ein festes Geheimwort in der URL geschützt (unauthentifiziert).
+        // Jetzt nur noch für angemeldete SaaS-Admins (superadmin/admin); der URL-Teil {secret} wird ignoriert.
+        $this->requireRole('superadmin', 'admin');
 
         header('Content-Type: text/html; charset=utf-8');
         echo "<h1>SaaS Platform: Mandanten-Reparatur wird gestartet...</h1>";
