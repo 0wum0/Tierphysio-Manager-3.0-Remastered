@@ -796,6 +796,9 @@ class IntakeController extends Controller
             $errors[] = 'Gültige E-Mail-Adresse ist erforderlich.';
         }
         if (empty($owner['owner_phone'])) $errors[] = 'Telefonnummer ist erforderlich.';
+        if (empty($owner['owner_street']) || empty($owner['owner_zip']) || empty($owner['owner_city'])) {
+            $errors[] = 'Bitte vollständige Adresse angeben (Straße und Hausnummer, PLZ, Ort).';
+        }
 
         if (count($dogs) === 0) {
             $errors[] = 'Bitte geben Sie mindestens einen Hund an.';
@@ -882,6 +885,9 @@ class IntakeController extends Controller
             $errors[] = 'Gültige E-Mail-Adresse ist erforderlich.';
         }
         if (empty($data['owner_phone']))      $errors[] = 'Telefonnummer ist erforderlich.';
+        if (empty($data['owner_street']) || empty($data['owner_zip']) || empty($data['owner_city'])) {
+            $errors[] = 'Bitte vollständige Adresse angeben (Straße und Hausnummer, PLZ, Ort).';
+        }
         if (empty($data['patient_name']))     $errors[] = 'Name des Tieres ist erforderlich.';
         if (empty($data['patient_species']))  $errors[] = 'Tierart ist erforderlich.';
         if (empty($data['reason']))           $errors[] = 'Bitte beschreiben Sie Ihr Anliegen.';

@@ -224,19 +224,19 @@
                                value="{{ old.owner_phone ?? invite.phone }}" placeholder="+49 151 12345678" required>
                     </div>
                     <div class="col-12">
-                        <label class="form-label">Straße &amp; Hausnummer</label>
+                        <label class="form-label">Straße &amp; Hausnummer *</label>
                         <input type="text" name="owner_street" class="form-control"
-                               value="{{ old.owner_street ?? '' }}" placeholder="Musterstraße 1">
+                               value="{{ old.owner_street ?? '' }}" placeholder="Musterstraße 1" required>
                     </div>
                     <div class="col-sm-4">
-                        <label class="form-label">PLZ</label>
+                        <label class="form-label">PLZ *</label>
                         <input type="text" name="owner_zip" class="form-control"
-                               value="{{ old.owner_zip ?? '' }}" placeholder="12345">
+                               value="{{ old.owner_zip ?? '' }}" placeholder="12345" required>
                     </div>
                     <div class="col-sm-8">
-                        <label class="form-label">Ort</label>
+                        <label class="form-label">Ort *</label>
                         <input type="text" name="owner_city" class="form-control"
-                               value="{{ old.owner_city ?? '' }}" placeholder="Musterstadt">
+                               value="{{ old.owner_city ?? '' }}" placeholder="Musterstadt" required>
                     </div>
                 </div>
             </div>
