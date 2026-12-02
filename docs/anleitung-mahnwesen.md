@@ -2,6 +2,9 @@
 
 Für Rechnungen, die noch nicht bezahlt wurden. Es gibt zwei Stufen: die freundliche **Zahlungserinnerung** und die **Mahnung**.
 
+## 0. Wenn der Menüpunkt „Mahnwesen" fehlt
+Mahnwesen und Erinnerungen sind **Zusatzfunktionen, die pro Praxis freigeschaltet werden** (standardmäßig: Erinnerungen ab Tarif „Pro", Mahnwesen ab Tarif „Ultra"). Ist die Funktion für die Praxis nicht freigeschaltet, fehlt der Menüpunkt – und auch die Knöpfe „Erinnerung/Mahnung senden" bei den Rechnungen funktionieren nicht. Die Freischaltung nimmt der Betreiber im SaaS-Admin vor (Bereich **Features**, Überschreibung für die Praxis).
+
 ## 1. Wo finde ich das?
 - **Neu im Menü links: „Mahnwesen"** (unter „Rechnungen"). Dort siehst du alle bisher erstellten Erinnerungen und Mahnungen.
 - **Erstellen** kannst du sie bei der Rechnung selbst: Menü **Rechnungen** → Karte der Rechnung → Bereich **„Mahnwesen"** mit den Knöpfen **„Erinnerung senden"** und **„Mahnung senden"**.

@@ -15,3 +15,8 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
 - **Neu in `layouts/base.twig`:** Tabs „Neue Nachricht / Meine Nachrichten" (Badge für ungelesene Antworten), Verlauf (`/feedback/history`), Konversation (`/feedback/{id}/thread`) mit „✓ Gesendet / ✓✓ Gelesen", Antworten mit Anhang (`/feedback/{id}/reply`, Feld `file`), Toast.
 - **Backend:** `FeedbackController::submit` liefert zusätzlich `feedback_id`, `sent_at`; `thread` liefert `original.seen`. SaaS-Admin (`show`, `apiThread`) markiert Praxis-Nachrichten (`feedback_replies.sender_type='tenant'`) beim Öffnen als gelesen.
 - **Menü:** neuer Eintrag „Mahnwesen" (`/mahnwesen/erinnerungen`). Anleitung: `docs/anleitung-mahnwesen.md`. Hinweis: Mahnungs-Mailtext/-Gebühr/-Frist sind in den Einstellungen nicht editierbar (nur Erinnerungs-Mailtext).
+
+## Nachtrag 2: Menüpunkt „Mahnwesen" fehlte
+- Ursache (wahrscheinlich): Mahnwesen-Routen sind per `FeatureRouteMap` an die Features `reminders` (Standard ab Tarif „pro") und `dunning` (ab „ultra") gebunden (`saas_feature_flags.required_plan`, Plan-Matrix, `tenants.features_override`). Praxen ohne diese Features sehen keinen Eintrag; die Seiten sind gesperrt.
+- Der Menüeintrag in `layouts/base.twig` hängt jetzt an `features.reminders or features.dunning` (statt nur `features.invoices`), damit er nicht in eine gesperrte Seite führt.
+- Freischalten pro Praxis: SaaS-Admin → `/admin/features` (Tenant-Override) bzw. Praxis-Detail → Features.
