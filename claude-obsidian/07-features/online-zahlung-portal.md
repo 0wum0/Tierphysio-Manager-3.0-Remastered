@@ -23,6 +23,6 @@ Stripe: `POST …/bezahlen/karte` → Stripe Checkout (Zahlarten laut Stripe-Das
 - Test: `tests/ci/run_tests.php` „Online-Zahlung …“
 
 ## TODO
-- [ ] GiroCode zusätzlich auf das Rechnungs-PDF drucken.
-- [ ] Flutter-Besitzer-App: Feld `online` nutzen (Knopf „Online bezahlen“ → pay_url).
+- [x] GiroCode auf dem Rechnungs-PDF (war bereits vorhanden: PdfService::renderGiroCode, Einstellung pdf_show_qr).
+- [x] Flutter-Besitzer-App (`portal_app/lib/screens/invoices_screen.dart`): Zahlungs-Sheet zeigt „Online bezahlen (Karte …)“ → pay_url und „Mit PayPal bezahlen“, wenn `online.enabled`; ältere Server ohne Feld → wie bisher nur Überweisungsdaten. pay_url ist die Web-Portalseite (Login im Browser nötig). App-Build lokal nicht getestet (kein Flutter-SDK im Container).
 - [ ] Optional Stripe-Webhook für sofortige Bestätigung.

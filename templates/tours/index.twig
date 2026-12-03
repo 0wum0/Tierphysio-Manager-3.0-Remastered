@@ -101,6 +101,64 @@
             .catch(function () { document.getElementById('tour-loading').textContent = 'Tour konnte nicht geladen werden.'; });
     }
 
+    /* ── Vorschlag übernehmen: Termine tauschen ihre Zeitfenster ─────────────
+       Die Startzeiten des Tages bleiben dieselben (1. Fenster, 2. Fenster …),
+       jeder Termin behält seine eigene Dauer. Verschoben wird über den
+       normalen Kalender-Endpunkt (inkl. Google-Sync). */
+    function toMin(hm) { var p = String(hm).split(':'); return (+p[0]) * 60 + (+p[1]); }
+    function hm(m) { var h = Math.floor(m / 60), mi = m % 60; return (h < 10 ? '0' : '') + h + ':' + (mi < 10 ? '0' : '') + mi; }
+
+    function buildPlan(d) {
+        var byId = {}; d.stops.forEach(function (s) { byId[s.id] = s; });
+        var slots = d.stops.map(function (s) { return toMin(s.start); }).sort(function (a, b) { return a - b; });
+        var plan = [];
+        d.suggestion.order.forEach(function (id, i) {
+            var s = byId[id]; if (!s) return;
+            var dur = toMin(s.end) - toMin(s.start); if (dur <= 0) dur += 1440;
+            var ns = slots[i], ne = ns + dur;
+            plan.push({ id: id, label: s.patient || s.title, oldS: s.start, oldE: s.end, newS: ns, newE: ne, changed: ns !== toMin(s.start) });
+        });
+        // Überschneidungen prüfen (inkl. Termine ohne Adresse, die bleiben, wo sie sind)
+        var all = plan.map(function (p) { return { a: p.newS, b: p.newE, l: p.label }; });
+        (d.no_address || []).forEach(function (s) { all.push({ a: toMin(s.start), b: toMin(s.end), l: s.patient || s.title }); });
+        all.sort(function (x, y) { return x.a - y.a; });
+        var clashes = [];
+        for (var i = 1; i < all.length; i++) if (all[i].a < all[i - 1].b) clashes.push(all[i - 1].l + ' / ' + all[i].l);
+        return { plan: plan, clashes: clashes };
+    }
+
+    function applySuggestion(d, btn) {
+        var r = buildPlan(d);
+        var changes = r.plan.filter(function (p) { return p.changed || hm(p.newE) !== p.oldE; });
+        if (!changes.length) { alert('Es muss nichts verschoben werden.'); return; }
+        if (r.plan.some(function (p) { return p.newE > 1439; })) { alert('Ein Termin würde über Mitternacht hinausgehen – bitte im Kalender von Hand anpassen.'); return; }
+        var msg = 'Diese Termine am ' + d.date.split('-').reverse().join('.') + ' werden verschoben:\n\n'
+            + changes.map(function (p) { return '• ' + p.label + ':  ' + p.oldS + '–' + p.oldE + '  →  ' + hm(p.newS) + '–' + hm(p.newE); }).join('\n');
+        if (r.clashes.length) msg += '\n\n⚠ Achtung, danach überschneiden sich: ' + r.clashes.join('; ');
+        msg += '\n\nBitte denke daran, die Tierbesitzer über neue Uhrzeiten zu informieren.\n\nJetzt übernehmen?';
+        if (!confirm(msg)) return;
+
+        var token = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+        btn.disabled = true; btn.textContent = 'Wird übernommen …';
+        var done = 0, failed = [];
+        function next(i) {
+            if (i >= changes.length) {
+                if (failed.length) alert('Nicht verschoben werden konnten: ' + failed.join(', ') + '. Bitte im Kalender prüfen.');
+                load();
+                return;
+            }
+            var p = changes[i];
+            fetch('/api/kalender/events/' + p.id + '/reschedule', {
+                method: 'POST', credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({ start_at: d.date + ' ' + hm(p.newS) + ':00', end_at: d.date + ' ' + hm(p.newE) + ':00' })
+            }).then(function (res) { return res.json().catch(function () { return {}; }).then(function (j) { if (!res.ok || !j.success) failed.push(p.label); }); })
+              .catch(function () { failed.push(p.label); })
+              .then(function () { done++; btn.textContent = 'Wird übernommen … ' + done + '/' + changes.length; next(i + 1); });
+        }
+        next(0);
+    }
+
     function render(d) {
         if (!d || !d.ok) { document.getElementById('tour-loading').textContent = (d && d.error) || 'Fehler.'; return; }
         document.getElementById('tour-loading').style.display = 'none';
@@ -117,7 +175,9 @@
             sg.innerHTML = '<div class="alert alert-info py-2" style="font-size:.8rem;"><b>Vorschlag: andere Reihenfolge spart ca. '
                 + fmtMin(d.suggestion.saving_min) + ' / ' + String(d.suggestion.saving_km).replace('.', ',') + ' km</b>'
                 + '<ol style="margin:.35rem 0 0 1.1rem;padding:0;">' + d.suggestion.labels.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>'
-                + '<div class="text-muted mt-1">Termine werden nicht automatisch verschoben – bei Bedarf im Kalender anpassen.</div></div>';
+                + '<div class="text-muted mt-1">Die Zeitfenster des Tages bleiben gleich – nur die Reihenfolge der Termine wird getauscht.</div>'
+                + '<button type="button" class="btn btn-sm btn-primary mt-2" id="tour-apply">Reihenfolge in den Kalender übernehmen …</button></div>';
+            document.getElementById('tour-apply').addEventListener('click', function () { applySuggestion(d, this); });
         } else { sg.innerHTML = ''; }
 
         var html = '';

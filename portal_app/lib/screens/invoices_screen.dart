@@ -126,7 +126,7 @@ class _PaymentSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Padding(
+    return SingleChildScrollView(child: Padding(
       padding: const EdgeInsets.fromLTRB(24, 20, 24, 32),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -147,6 +147,7 @@ class _PaymentSheet extends StatelessWidget {
         ] else if (info == null) ...[
           const Center(child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator())),
         ] else ...[
+          ..._buildOnline(context),
           _PayRow(label: 'Empfänger',        value: info!['recipient'] as String? ?? '–'),
           const Divider(height: 24),
           _PayRow(label: 'IBAN',             value: _formatIban(info!['iban'] as String? ?? '–')),
@@ -173,7 +174,57 @@ class _PaymentSheet extends StatelessWidget {
           )),
         ],
       ]),
-    );
+    ));
+  }
+
+  /// Online-Zahlung (Karte/PayPal) – nur wenn die Praxis sie aktiviert hat.
+  /// Ältere Server ohne Feld `online` zeigen weiterhin nur die Überweisungsdaten.
+  List<Widget> _buildOnline(BuildContext context) {
+    final raw = info?['online'];
+    if (raw is! Map || raw['enabled'] != true) return const [];
+    final payUrl    = raw['pay_url'] as String?;
+    final paypalUrl = raw['paypal_url'] as String?;
+    final card      = raw['card'] == true;
+    final cs        = Theme.of(context).colorScheme;
+
+    Future<void> open(String url) async {
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Zahlungsseite konnte nicht geöffnet werden'), behavior: SnackBarBehavior.floating));
+      }
+    }
+
+    return [
+      if (card && payUrl != null && payUrl.isNotEmpty)
+        SizedBox(width: double.infinity, child: FilledButton.icon(
+          onPressed: () => open(payUrl),
+          icon: const Icon(Icons.credit_card_rounded),
+          label: const Text('Online bezahlen (Karte, Apple/Google Pay)'),
+        )),
+      if (paypalUrl != null && paypalUrl.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: () => open(paypalUrl),
+          icon: const Icon(Icons.payments_rounded),
+          label: const Text('Mit PayPal bezahlen'),
+        )),
+      ],
+      if (!card && (paypalUrl == null || paypalUrl.isEmpty) && payUrl != null && payUrl.isNotEmpty)
+        SizedBox(width: double.infinity, child: OutlinedButton.icon(
+          onPressed: () => open(payUrl),
+          icon: const Icon(Icons.qr_code_2_rounded),
+          label: const Text('Zahlungsseite mit QR-Code öffnen'),
+        )),
+      const SizedBox(height: 16),
+      Row(children: [
+        Expanded(child: Divider(color: cs.outlineVariant)),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Text('oder per Überweisung', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))),
+        Expanded(child: Divider(color: cs.outlineVariant)),
+      ]),
+      const SizedBox(height: 16),
+    ];
   }
 
   static String _formatIban(String raw) {

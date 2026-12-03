@@ -23,5 +23,6 @@ Stand: 2026-12-03 · Roadmap P1. Menü „Tourenplanung“ (`/touren`, nicht fü
 - Adressen gehen zur Koordinaten-Umrechnung an OpenStreetMap (nur Straße/PLZ/Ort, keine Namen).
 
 ## TODO
-- [ ] Reihenfolge-Vorschlag direkt in den Kalender übernehmen (Termine verschieben, mit Bestätigung).
+- [x] Reihenfolge-Vorschlag in den Kalender übernehmen: Knopf unter dem Vorschlag, Bestätigungsdialog mit alt → neu und Überschneidungs-Warnung. Die Zeitfenster des Tages bleiben, jeder Termin behält seine Dauer. Verschoben wird per `POST /api/kalender/events/{id}/reschedule` (inkl. Google-Sync-Hook), danach wird neu berechnet.
+- [ ] Optional: Besitzer automatisch über neue Uhrzeit informieren.
 - [ ] Kennzeichnung „Hausbesuch“ vs. „in der Praxis“ am Termin.

@@ -11,7 +11,7 @@ use App\Core\Translator;
 use App\Core\View;
 use App\Services\TourService;
 
-/** Tourenplanung für Hausbesuche (nur Anzeige/Vorschlag, ändert keine Termine). */
+/** Tourenplanung für Hausbesuche. Verschieben passiert nur nach Bestätigung im Browser über den Kalender-Endpunkt. */
 class TourController extends Controller
 {
     public function __construct(
