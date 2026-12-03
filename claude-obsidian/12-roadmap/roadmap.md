@@ -57,7 +57,7 @@ Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapa
 |---|---|---|---|
 | P0 | Automatisches Einspielen (GitHub → Hostinger) + automatische Tests + Live-Prüfung nach Deploy | done (Secrets fehlen noch) | Anlass: Live-Stand hing tagelang beim 02.12. Siehe [[ci-auto-deploy]] |
 | P1 | Befund-Upload im Anamnesebogen (Röntgen/Befunde durch Tierhalter) | released 2026-12-03 | Wunsch Praxis Wenzel, [[07-features/patient-intake]] |
-| P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | in_progress | |
+| P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | done (03.12.) | [[rechnung-aus-terminen]] |
 | P1 | Diktat per Sprache → KI füllt Befund/Notiz | in_progress | KI-Anbindung (Groq/Gemini) vorhanden, Spracherkennung fehlt |
 | P1 | Tourenplanung Hausbesuche (Karte + optimierte Route) | in_progress | TheraTap hat das |
 | P1 | Online-Zahlung im Besitzerportal (Zahllink PayPal/Stripe der Praxis + Zahlungs-QR auf Rechnung) | in_progress | ersetzt alten P1-Punkt „Zahlung im Portal" |

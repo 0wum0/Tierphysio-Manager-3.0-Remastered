@@ -152,6 +152,12 @@ class InvoiceController extends Controller
         $id = $this->invoiceService->create($data, $positions);
         PerformanceLogger::stopTimer('db_save');
 
+        /* ── Übernommene Termine mit der Rechnung verknüpfen ── */
+        $aptIds = $_POST['appointment_ids'] ?? [];
+        if (!empty($data['patient_id']) && is_array($aptIds) && $aptIds) {
+            $this->invoiceService->linkAppointments((int)$id, $aptIds, (int)$data['patient_id']);
+        }
+
         /* ── Push-Notification: Besitzer über neue Rechnung informieren ── */
         try {
             $tenantId = $this->push->currentTenantId(); // crc32(prefix) — identisch zum Browser-JWT
@@ -840,6 +846,28 @@ class InvoiceController extends Controller
         header('Content-Disposition: inline; filename="Stornorechnung-' . $invoice['invoice_number'] . '.pdf"');
         echo $pdf;
         exit;
+    }
+
+    /** GET /api/patienten/{id}/unberechnete-termine – für den Rechnungsentwurf. */
+    public function unbilledAppointments(array $params = []): void
+    {
+        $patientId = (int)($params['id'] ?? 0);
+        $rows = $this->invoiceService->findUnbilledAppointments($patientId);
+        $out = [];
+        foreach ($rows as $r) {
+            $ts = strtotime((string)$r['start_at']) ?: time();
+            $out[] = [
+                'id'                => (int)$r['id'],
+                'date'              => date('d.m.Y', $ts),
+                'time'              => date('H:i', $ts),
+                'title'             => (string)($r['title'] ?? ''),
+                'status'            => (string)($r['status'] ?? ''),
+                'treatment_type_id' => $r['treatment_type_id'] !== null ? (int)$r['treatment_type_id'] : null,
+                'treatment_name'    => (string)($r['treatment_name'] ?? ''),
+                'price'             => $r['treatment_price'] !== null ? (float)$r['treatment_price'] : null,
+            ];
+        }
+        $this->json(['appointments' => $out]);
     }
 
     private function parsePositions(): array

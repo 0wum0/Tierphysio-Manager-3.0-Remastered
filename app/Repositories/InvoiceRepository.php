@@ -963,4 +963,65 @@ class InvoiceRepository extends Repository
         );
         return $rows ?: [];
     }
+
+    /* ── Rechnungsentwurf aus Terminen ─────────────────────────────────────
+     * Ein Termin gilt als „unberechnet“, wenn er keine Rechnung hat, die
+     * verknüpfte Rechnung gelöscht wurde oder storniert ist. Abgesagte und
+     * nicht wahrgenommene Termine sowie Termine in der Zukunft zählen nicht.
+     */
+    public function findUnbilledAppointments(int $patientId, ?string $until = null, int $months = 12): array
+    {
+        if ($patientId <= 0) {
+            return [];
+        }
+        $until = $until ?? date('Y-m-d H:i:s');
+        $from  = date('Y-m-d H:i:s', strtotime($until . ' -' . max(1, $months) . ' months'));
+        $a  = $this->t('appointments');
+        $tt = $this->t('treatment_types');
+        $iv = $this->t('invoices');
+        try {
+            return $this->db->fetchAll(
+                "SELECT a.id, a.title, a.start_at, a.end_at, a.status, a.treatment_type_id,
+                        tt.name AS treatment_name, tt.price AS treatment_price
+                   FROM `{$a}` a
+              LEFT JOIN `{$tt}` tt ON tt.id = a.treatment_type_id
+              LEFT JOIN `{$iv}` i  ON i.id = a.invoice_id
+                  WHERE a.patient_id = ?
+                    AND a.status NOT IN ('cancelled','noshow')
+                    AND a.start_at <= ? AND a.start_at >= ?
+                    AND (a.invoice_id IS NULL OR a.invoice_id = 0 OR i.id IS NULL OR i.status = 'cancelled')
+               ORDER BY a.start_at ASC
+                  LIMIT 100",
+                [$patientId, $until, $from]
+            );
+        } catch (\Throwable) {
+            return []; // Kalender-Plugin nicht installiert / Tabelle fehlt
+        }
+    }
+
+    /** Verknüpft Termine des Patienten mit der Rechnung (nur noch unberechnete). */
+    public function linkAppointments(int $invoiceId, array $appointmentIds, int $patientId): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $appointmentIds), fn($v) => $v > 0)));
+        if ($invoiceId <= 0 || $patientId <= 0 || !$ids) {
+            return 0;
+        }
+        $ids = array_slice($ids, 0, 100);
+        $allowed = array_map(fn($r) => (int)$r['id'], $this->findUnbilledAppointments($patientId, date('Y-m-d H:i:s'), 120));
+        $ids = array_values(array_intersect($ids, $allowed));
+        if (!$ids) {
+            return 0;
+        }
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $stmt = $this->db->query(
+                "UPDATE `{$this->t('appointments')}` SET invoice_id = ? WHERE patient_id = ? AND id IN ({$in})",
+                array_merge([$invoiceId, $patientId], $ids)
+            );
+            return $stmt->rowCount();
+        } catch (\Throwable $e) {
+            error_log('[invoice] linkAppointments: ' . $e->getMessage());
+            return 0;
+        }
+    }
 }

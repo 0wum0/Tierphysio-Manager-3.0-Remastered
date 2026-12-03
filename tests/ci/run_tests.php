@@ -181,6 +181,37 @@ $tests['Hausaufgaben: createPatientHomework liefert int (kein Fehler 500 nach de
     check(str_contains($db->q[0][0], 't_demo_patient_homework'), 'Tabelle mit Praxis-Präfix');
 };
 
+/* ── Rechnungsentwurf aus Terminen: nur unberechnete Termine des Patienten verknüpfen ── */
+$tests['Rechnung aus Terminen: Abfrage + Verknüpfung nur für unberechnete Termine des Patienten'] = function (): void {
+    $db = new class extends \App\Core\Database {
+        public array $q = [];
+        public function __construct() {}
+        public function prefix(string $table): string { return 't_demo_' . $table; }
+        public function fetchAll(string $sql, array $params = []): array { $this->q[] = [$sql, $params]; return [['id' => 3], ['id' => 5]]; }
+        public function query(string $sql, array $params = []): \PDOStatement {
+            $this->q[] = [$sql, $params];
+            return new class extends \PDOStatement { public function rowCount(): int { return 2; } };
+        }
+    };
+    $repo = new \App\Repositories\InvoiceRepository($db);
+    $rows = $repo->findUnbilledAppointments(8);
+    check(count($rows) === 2, 'Liste kommt durch');
+    $sql = $db->q[0][0];
+    check(str_contains($sql, 't_demo_appointments') && str_contains($sql, 't_demo_invoices'), 'Tabellen mit Praxis-Präfix');
+    check(str_contains($sql, "NOT IN ('cancelled','noshow')"), 'abgesagte Termine ausgeschlossen');
+    check(str_contains($sql, "i.status = 'cancelled'"), 'stornierte Rechnung macht Termin wieder abrechenbar');
+    check($db->q[0][1][0] === 8, 'nur dieser Patient');
+    check($repo->findUnbilledAppointments(0) === [], 'ohne Patient keine Abfrage');
+
+    $db->q = [];
+    $n = $repo->linkAppointments(42, [3, '5', 99, 'x', 3], 8);
+    check($n === 2, 'zwei Termine verknüpft');
+    $upd = end($db->q);
+    check(str_starts_with(trim($upd[0]), 'UPDATE `t_demo_appointments` SET invoice_id'), 'UPDATE auf Termine');
+    check($upd[1] === [42, 8, 3, 5], 'fremde/berechnete IDs (99) werden ignoriert: ' . json_encode($upd[1]));
+    check($repo->linkAppointments(42, [], 8) === 0, 'leere Auswahl → nichts');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {

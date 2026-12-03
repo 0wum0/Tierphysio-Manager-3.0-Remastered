@@ -36,6 +36,16 @@ class InvoiceService
         return $this->invoiceRepository->getInvoiceStatsByPatientId($patientId);
     }
 
+    public function findUnbilledAppointments(int $patientId): array
+    {
+        return $this->invoiceRepository->findUnbilledAppointments($patientId);
+    }
+
+    public function linkAppointments(int $invoiceId, array $appointmentIds, int $patientId): int
+    {
+        return $this->invoiceRepository->linkAppointments($invoiceId, $appointmentIds, $patientId);
+    }
+
     public function getInvoiceStatsForPatients(array $patientIds): array
     {
         return $this->invoiceRepository->getInvoiceStatsForPatients($patientIds);

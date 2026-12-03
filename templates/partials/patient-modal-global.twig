@@ -1124,6 +1124,18 @@
                                 <div class="col-6"><label class="form-label">Patient</label><select name="patient_id" class="form-select"><option value="">— kein —</option></select></div>
                             </div>
                         </div>
+                        <div class="glass-card" id="im-apt-card" style="display:none;">
+                            <div class="d-flex justify-content-between align-items-center mb-2" style="gap:.5rem;flex-wrap:wrap;">
+                                <h3 class="fw-semibold mb-0" style="font-size:0.9rem;">Unberechnete Termine <span id="im-apt-count" class="badge bg-warning text-dark" style="font-size:.7rem;"></span></h3>
+                                <div class="d-flex gap-2">
+                                    <button type="button" id="im-apt-toggle" class="btn btn-secondary btn-sm" style="font-size:.75rem;">Alle abwählen</button>
+                                    <button type="button" id="im-apt-apply" class="btn btn-primary btn-sm" style="font-size:.75rem;">Ausgewählte übernehmen</button>
+                                </div>
+                            </div>
+                            <div class="text-muted mb-2" style="font-size:.78rem;">Vergangene Termine dieses Patienten ohne Rechnung (letzte 12 Monate). Übernommene Termine werden beim Speichern mit der Rechnung verknüpft.</div>
+                            <div id="im-apt-list" style="display:flex;flex-direction:column;gap:.3rem;max-height:220px;overflow-y:auto;"></div>
+                            <div id="im-apt-hidden"></div>
+                        </div>
                         <div class="glass-card">
                             <h3 class="fw-semibold mb-3" style="font-size:0.9rem;">Positionen</h3>
                             <div id="im-ku-note" style="display:none;background:rgba(255,193,7,0.12);border:1px solid rgba(255,193,7,0.3);border-radius:8px;padding:0.5rem 0.75rem;margin-bottom:0.75rem;font-size:0.82rem;"><strong>Kleinunternehmer §19 UStG</strong> — MwSt. automatisch 0%.</div>
@@ -3108,7 +3120,84 @@ function buildInvoiceForm(d, prePatientId, preOwnerId) {
     addImPosition(form); imRecalc();
     initImPaymentToggle(form);
     var addBtn=document.getElementById('im-add-position'); if(addBtn) addBtn.onclick=function(){addImPosition(form);};
+    patSel.onchange=function(){ imLoadAppointments(form, patSel.value); };
+    imLoadAppointments(form, prePatientId || patSel.value);
 }
+
+/* ── Rechnungsentwurf aus unberechneten Terminen ── */
+function imEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+function imLoadAppointments(form, patientId) {
+    var card=document.getElementById('im-apt-card'), list=document.getElementById('im-apt-list'), hidden=document.getElementById('im-apt-hidden');
+    if(!card||!list) return;
+    list.innerHTML=''; if(hidden) hidden.innerHTML=''; card.style.display='none';
+    if(!patientId) return;
+    fetch('/api/patienten/'+encodeURIComponent(patientId)+'/unberechnete-termine',{headers:{'X-Requested-With':'XMLHttpRequest'}})
+        .then(function(r){return r.ok?r.json():{appointments:[]};})
+        .then(function(d){
+            var apts=(d&&d.appointments)||[];
+            if(!apts.length) return;
+            window._imAppointments={};
+            apts.forEach(function(a){
+                window._imAppointments[a.id]=a;
+                var label=a.treatment_name||a.title||'Behandlung';
+                var price=(a.price!=null)?(a.price.toFixed(2).replace('.',',')+' €'):'<span class="text-warning">ohne Preis</span>';
+                var row=document.createElement('label');
+                row.className='d-flex align-items-center gap-2';
+                row.style.cssText='font-size:.82rem;padding:.3rem .5rem;border:1px solid var(--bs-border-color);border-radius:6px;cursor:pointer;';
+                row.innerHTML='<input type="checkbox" class="form-check-input im-apt-cb" value="'+a.id+'" checked style="margin:0;">'
+                    +'<span style="min-width:88px;">'+imEsc(a.date)+' '+imEsc(a.time)+'</span>'
+                    +'<span style="flex:1;">'+imEsc(label)+(a.treatment_name&&a.title&&a.title!==a.treatment_name?' <span class="text-muted">· '+imEsc(a.title)+'</span>':'')+'</span>'
+                    +'<span>'+price+'</span>';
+                list.appendChild(row);
+            });
+            document.getElementById('im-apt-count').textContent=apts.length;
+            card.style.display='';
+        })
+        .catch(function(){});
+}
+(function(){
+    var tgl=document.getElementById('im-apt-toggle'), apply=document.getElementById('im-apt-apply');
+    /* Position einer übernommenen Termin-Zeile gelöscht → Termin wieder freigeben */
+    var pc=document.getElementById('im-positions-container');
+    if(pc) pc.addEventListener('click',function(e){
+        var del=e.target.closest('.im-del'); if(!del) return;
+        var row=del.closest('[data-apt]'); if(!row) return;
+        var id=row.dataset.apt;
+        document.querySelectorAll('#im-apt-hidden input[value="'+id+'"]').forEach(function(i){i.remove();});
+        var cb=document.querySelector('#im-apt-list .im-apt-cb[value="'+id+'"]');
+        if(cb){cb.disabled=false;cb.closest('label').style.opacity='';}
+    }, true);
+    if(tgl) tgl.addEventListener('click',function(){
+        var cbs=document.querySelectorAll('#im-apt-list .im-apt-cb:not(:disabled)');
+        var anyOn=Array.prototype.some.call(cbs,function(c){return c.checked;});
+        cbs.forEach(function(c){c.checked=!anyOn;});
+        tgl.textContent=anyOn?'Alle auswählen':'Alle abwählen';
+    });
+    if(apply) apply.addEventListener('click',function(){
+        var form=document.getElementById('im-form'), hidden=document.getElementById('im-apt-hidden');
+        if(!form) return;
+        var picked=Array.prototype.filter.call(document.querySelectorAll('#im-apt-list .im-apt-cb:not(:disabled)'),function(c){return c.checked;});
+        if(!picked.length) return;
+        /* Leere Startzeile entfernen */
+        document.querySelectorAll('#im-positions-container > div').forEach(function(r){
+            var d=r.querySelector('.im-desc'), p=r.querySelector('.im-price');
+            if(d&&!d.value.trim()&&(!p||!(parseFloat(p.value)>0))) r.remove();
+        });
+        picked.forEach(function(cb){
+            var a=(window._imAppointments||{})[cb.value]; if(!a) return;
+            addImPosition(form);
+            var rows=document.querySelectorAll('#im-positions-container > div'), row=rows[rows.length-1];
+            var sel=row.querySelector('.im-treatment-type');
+            if(sel&&a.treatment_type_id) sel.value=String(a.treatment_type_id);
+            row.querySelector('.im-desc').value=(a.treatment_name||a.title||'Behandlung')+' am '+a.date;
+            row.querySelector('.im-price').value=(a.price!=null?a.price:0).toFixed(2);
+            var h=document.createElement('input'); h.type='hidden'; h.name='appointment_ids[]'; h.value=a.id; hidden.appendChild(h);
+            row.dataset.apt=String(a.id);
+            cb.checked=true; cb.disabled=true; cb.closest('label').style.opacity='.55';
+        });
+        imRecalc();
+    });
+})();
 
 function addImPosition(form) {
     var d=window._imFormData||(window._imFormData={}); // fallback
