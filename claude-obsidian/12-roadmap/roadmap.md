@@ -55,7 +55,7 @@ Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapa
 ### In Arbeit (beauftragt)
 | Prio | Thema | Status | Notiz |
 |---|---|---|---|
-| P0 | Automatisches Einspielen (GitHub → Hostinger) + automatische Tests + Live-Prüfung nach Deploy | in_progress | Anlass: Live-Stand hing tagelang beim 02.12. |
+| P0 | Automatisches Einspielen (GitHub → Hostinger) + automatische Tests + Live-Prüfung nach Deploy | done (Secrets fehlen noch) | Anlass: Live-Stand hing tagelang beim 02.12. Siehe [[ci-auto-deploy]] |
 | P1 | Befund-Upload im Anamnesebogen (Röntgen/Befunde durch Tierhalter) | in_progress | Offener Wunsch Praxis Wenzel |
 | P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | in_progress | |
 | P1 | Diktat per Sprache → KI füllt Befund/Notiz | in_progress | KI-Anbindung (Groq/Gemini) vorhanden, Spracherkennung fehlt |

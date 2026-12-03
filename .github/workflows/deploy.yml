@@ -58,7 +58,9 @@ jobs:
             echo "::warning::Secret HOSTINGER_DEPLOY_WEBHOOK fehlt — nichts eingespielt. Bitte in GitHub → Settings → Secrets eintragen."
             exit 1
           fi
-          curl -fsS -X POST -m 60 "$HOOK" -o /dev/null -w 'Hostinger antwortet: %{http_code}\n'
+          # Hostinger erwartet ein JSON-Push-Ereignis (ohne Body → 400 Bad Request)
+          curl -fsS -X POST -m 60 -H 'Content-Type: application/json' \
+               -d '{"ref":"refs/heads/main"}' "$HOOK" -o /dev/null -w 'Hostinger antwortet: %{http_code}\n'
       - name: Live prüfen
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
