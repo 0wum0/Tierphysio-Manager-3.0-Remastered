@@ -1,0 +1,67 @@
+name: Testen und Einspielen (Hostinger)
+
+# Bei jedem Push auf main: erst testen, nur bei Erfolg auf Hostinger einspielen, danach live prüfen.
+# Benötigte Secrets (GitHub → Settings → Secrets and variables → Actions):
+#   HOSTINGER_DEPLOY_WEBHOOK  Deploy-Adresse aus hPanel → Website therapano.de → Git (Pflicht fürs Einspielen)
+#   DEMO_USER / DEMO_PASS     Demo-Praxis-Zugang für die Login-Prüfung (optional)
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'flutter_app/**'
+      - 'claude-obsidian/**'
+      - 'docs/**'
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hostinger
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, gd, pdo_mysql, zip, fileinfo
+          coverage: none
+      - name: PHP-Syntax aller Dateien
+        run: |
+          find . -name '*.php' -not -path './vendor/*' -not -path './saas-platform/vendor/*' \
+               -not -path './dist/*' -not -path './flutter_app/*' -not -path './node_modules/*' -print0 \
+            | xargs -0 -n1 -P4 php -l > lint.log 2>&1 || true
+          if grep -v '^No syntax errors' lint.log | grep -q .; then grep -v '^No syntax errors' lint.log; exit 1; fi
+          echo "$(wc -l < lint.log) PHP-Dateien ohne Syntaxfehler"
+      - name: Twig-Vorlagen
+        run: php tests/ci/twig_check.php
+      - name: Automatische Tests
+        run: php tests/ci/run_tests.php
+
+  deploy:
+    name: Einspielen + Live-Prüfung
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Auf Hostinger einspielen
+        env:
+          HOOK: ${{ secrets.HOSTINGER_DEPLOY_WEBHOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::warning::Secret HOSTINGER_DEPLOY_WEBHOOK fehlt — nichts eingespielt. Bitte in GitHub → Settings → Secrets eintragen."
+            exit 1
+          fi
+          curl -fsS -X POST -m 60 "$HOOK" -o /dev/null -w 'Hostinger antwortet: %{http_code}\n'
+      - name: Live prüfen
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          DEMO_USER: ${{ secrets.DEMO_USER }}
+          DEMO_PASS: ${{ secrets.DEMO_PASS }}
+        run: bash tests/ci/smoke_live.sh
