@@ -62,6 +62,12 @@ Systemgrenzen schützen: Domain, Tenant-Isolation, API-Stabilität, Flutter/Web-
 - `vendor/` oder `dist/` editieren.
 - Widersprüchliche Architekturannahmen dokumentieren.
 
+## Patientenakte = NUR das Patienten-Modal (Inhaber-Anweisung 2026-12-03)
+- Die Praxen arbeiten ausschließlich über das **Patienten-Modal** (`templates/partials/patient-modal-global.twig`, global im Layout).
+- Die alte Seite `/patienten/{id}` (`templates/patients/show.twig`) wird **nicht mehr benutzt** → neue Funktionen für die Akte immer im Modal bauen und testen, nicht in show.twig.
+- Im Modal darf nichts fehlen, was die alte Akte konnte (Abgleich: [[10-bugs/2026-12-03-patienten-modal-paritaet]]).
+- Gilt nicht für andere Seiten (z. B. Eingangsmeldung `/eingangsmeldungen/{id}` ist weiterhin eine eigene Seite).
+
 ## Risiken
 - Kleinste Domain/Tenant-Fehler verursachen Datenlecks.
 - API-Breaks blockieren Flutter und Portal gleichzeitig.
