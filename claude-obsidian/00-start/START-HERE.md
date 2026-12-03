@@ -56,3 +56,5 @@ Jede Änderung am Code muss durch eine Aktualisierung hier gespiegelt werden.
 - [[15-agent-rules/update-brain]]
 - [[15-agent-rules/git-pr-rules]]
 - [[14-file-map/file-index]]
+
+> **Aktuelle Übergabe (03.12.2026):** siehe `docs/uebergabe-2026-12-03.md` – Stand, Regeln, offene Punkte.
