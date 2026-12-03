@@ -243,107 +243,76 @@ class SettingsController extends Controller
         $this->redirect('/einstellungen');
     }
 
-    public function uploadPdfRechnungBild(array $params = []): void
+    /**
+     * PDF-Schriftzug (Rechnung, Quittung, Mahnung …) einer Praxis speichern.
+     * Früher landeten Uploads in public/assets/img unter festem Namen — gemeinsam für ALLE Praxen
+     * (eine Praxis überschrieb das Bild der anderen) und von jedem Git-Deploy zurückgesetzt.
+     * Jetzt: eigener Ordner der Praxis (tenant_storage_path('uploads')), eindeutiger Dateiname,
+     * Einstellung = "uploads/<datei>". Alte Werte ("rechnung-script.png") zeigen weiter auf die
+     * gemeinsamen Standardbilder in public/assets/img, die nur noch gelesen werden.
+     */
+    private function storePdfScriptImage(string $settingKey, string $slug, string $successMsg): void
     {
-        $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_rechnung_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
+        $dest     = tenant_storage_path('uploads');
+        if (!is_dir($dest)) { @mkdir($dest, 0755, true); }
+        $filename = $this->uploadFile($settingKey, $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
         if ($filename === false) {
             $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
             $this->redirect('/einstellungen?tab=pdf');
             return;
         }
-        // Rename to fixed filename so PdfService always finds it
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/rechnung-script.' . $ext);
-        $this->settingsService->set('pdf_rechnung_bild', 'rechnung-script.' . $ext);
-        $this->session->flash('success', '"Rechnung"-Bild aktualisiert.');
+        $ext    = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $target = 'pdf-' . $slug . '-' . bin2hex(random_bytes(6)) . '.' . $ext;
+        if (!@rename($dest . '/' . $filename, $dest . '/' . $target)) {
+            $target = $filename;
+        }
+
+        /* Vorheriges eigenes Bild dieser Praxis entfernen (nie die gemeinsamen Standardbilder) */
+        $old = (string)$this->settingsService->get($settingKey, '');
+        if (str_starts_with($old, 'uploads/')) {
+            $oldFile = $dest . '/' . basename($old);
+            if ($oldFile !== $dest . '/' . $target && is_file($oldFile)) { @unlink($oldFile); }
+        }
+
+        $this->settingsService->set($settingKey, 'uploads/' . $target);
+        $this->session->flash('success', $successMsg);
         $this->redirect('/einstellungen?tab=pdf');
+    }
+
+    public function uploadPdfRechnungBild(array $params = []): void
+    {
+        $this->validateCsrf();
+        $this->storePdfScriptImage('pdf_rechnung_bild', 'rechnung', '"Rechnung"-Bild aktualisiert.');
     }
 
     public function uploadPdfVielenDankBild(array $params = []): void
     {
         $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_vielen_dank_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-        if ($filename === false) {
-            $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
-            $this->redirect('/einstellungen?tab=pdf');
-            return;
-        }
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/vielen-dank-script.' . $ext);
-        $this->settingsService->set('pdf_vielen_dank_bild', 'vielen-dank-script.' . $ext);
-        $this->session->flash('success', '"Vielen Dank!"-Bild aktualisiert.');
-        $this->redirect('/einstellungen?tab=pdf');
+        $this->storePdfScriptImage('pdf_vielen_dank_bild', 'vielen-dank', '"Vielen Dank!"-Bild aktualisiert.');
     }
 
     public function uploadPdfQuittungBild(array $params = []): void
     {
         $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_quittung_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-        if ($filename === false) {
-            $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
-            $this->redirect('/einstellungen?tab=pdf');
-            return;
-        }
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/quittung-script.' . $ext);
-        $this->settingsService->set('pdf_quittung_bild', 'quittung-script.' . $ext);
-        $this->session->flash('success', '"Quittung"-Bild aktualisiert.');
-        $this->redirect('/einstellungen?tab=pdf');
+        $this->storePdfScriptImage('pdf_quittung_bild', 'quittung', '"Quittung"-Bild aktualisiert.');
     }
 
     public function uploadPdfBarzahlungBild(array $params = []): void
     {
         $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_barzahlung_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-        if ($filename === false) {
-            $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
-            $this->redirect('/einstellungen?tab=pdf');
-            return;
-        }
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/barzahlung-script.' . $ext);
-        $this->settingsService->set('pdf_barzahlung_bild', 'barzahlung-script.' . $ext);
-        $this->session->flash('success', '"Barzahlung"-Bild aktualisiert.');
-        $this->redirect('/einstellungen?tab=pdf');
+        $this->storePdfScriptImage('pdf_barzahlung_bild', 'barzahlung', '"Barzahlung"-Bild aktualisiert.');
     }
 
     public function uploadPdfErinnerungBild(array $params = []): void
     {
         $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_erinnerung_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-        if ($filename === false) {
-            $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
-            $this->redirect('/einstellungen?tab=pdf');
-            return;
-        }
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/erinnerung-script.' . $ext);
-        $this->settingsService->set('pdf_erinnerung_bild', 'erinnerung-script.' . $ext);
-        $this->session->flash('success', '"Erinnerung"-Bild aktualisiert.');
-        $this->redirect('/einstellungen?tab=pdf');
+        $this->storePdfScriptImage('pdf_erinnerung_bild', 'erinnerung', '"Erinnerung"-Bild aktualisiert.');
     }
 
     public function uploadPdfMahnungBild(array $params = []): void
     {
         $this->validateCsrf();
-        $dest     = ROOT_PATH . '/public/assets/img';
-        $filename = $this->uploadFile('pdf_mahnung_bild', $dest, ['image/jpeg', 'image/png', 'image/gif', 'image/webp']);
-        if ($filename === false) {
-            $this->session->flash('error', 'Bild-Upload fehlgeschlagen.');
-            $this->redirect('/einstellungen?tab=pdf');
-            return;
-        }
-        $ext = pathinfo($dest . '/' . $filename, PATHINFO_EXTENSION);
-        rename($dest . '/' . $filename, $dest . '/mahnung-script.' . $ext);
-        $this->settingsService->set('pdf_mahnung_bild', 'mahnung-script.' . $ext);
-        $this->session->flash('success', '"Mahnung"-Bild aktualisiert.');
-        $this->redirect('/einstellungen?tab=pdf');
+        $this->storePdfScriptImage('pdf_mahnung_bild', 'mahnung', '"Mahnung"-Bild aktualisiert.');
     }
 
     public function plugins(array $params = []): void

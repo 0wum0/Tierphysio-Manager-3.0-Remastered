@@ -477,7 +477,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Rechnung"-Schriftzug</label>
                             {% if settings.pdf_rechnung_bild %}
-                                <img src="/assets/img/{{ settings.pdf_rechnung_bild }}" alt="Rechnung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_rechnung_bild starts with 'uploads/' ? '/' ~ settings.pdf_rechnung_bild : '/assets/img/' ~ settings.pdf_rechnung_bild }}" alt="Rechnung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <img src="/assets/img/rechnung-script.png" alt="Rechnung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;" onerror="this.style.display='none'">
                             {% endif %}
@@ -489,7 +489,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Vielen Dank!"-Schriftzug</label>
                             {% if settings.pdf_vielen_dank_bild %}
-                                <img src="/assets/img/{{ settings.pdf_vielen_dank_bild }}" alt="Vielen Dank" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_vielen_dank_bild starts with 'uploads/' ? '/' ~ settings.pdf_vielen_dank_bild : '/assets/img/' ~ settings.pdf_vielen_dank_bild }}" alt="Vielen Dank" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <img src="/assets/img/vielen-dank-script.png" alt="Vielen Dank" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;" onerror="this.style.display='none'">
                             {% endif %}
@@ -501,7 +501,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Quittung"-Schriftzug <span class="form-hint">(für Quittungs-PDF)</span></label>
                             {% if settings.pdf_quittung_bild %}
-                                <img src="/assets/img/{{ settings.pdf_quittung_bild }}" alt="Quittung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_quittung_bild starts with 'uploads/' ? '/' ~ settings.pdf_quittung_bild : '/assets/img/' ~ settings.pdf_quittung_bild }}" alt="Quittung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <img src="/assets/img/quittung-script.png" alt="Quittung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;" onerror="this.style.display='none'">
                             {% endif %}
@@ -513,7 +513,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Barzahlung"-Schriftzug <span class="form-hint">(für Quittungs-PDF)</span></label>
                             {% if settings.pdf_barzahlung_bild %}
-                                <img src="/assets/img/{{ settings.pdf_barzahlung_bild }}" alt="Barzahlung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_barzahlung_bild starts with 'uploads/' ? '/' ~ settings.pdf_barzahlung_bild : '/assets/img/' ~ settings.pdf_barzahlung_bild }}" alt="Barzahlung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <img src="/assets/img/barzahlung-script.png" alt="Barzahlung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;" onerror="this.style.display='none'">
                             {% endif %}
@@ -525,7 +525,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Zahlungserinnerung"-Schriftzug <span class="form-hint">(für Zahlungserinnerungs-PDF)</span></label>
                             {% if settings.pdf_erinnerung_bild %}
-                                <img src="/assets/img/{{ settings.pdf_erinnerung_bild }}" alt="Zahlungserinnerung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_erinnerung_bild starts with 'uploads/' ? '/' ~ settings.pdf_erinnerung_bild : '/assets/img/' ~ settings.pdf_erinnerung_bild }}" alt="Zahlungserinnerung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <div style="margin-bottom:8px;padding:8px 12px;border-radius:4px;background:#f5f5f5;font-size:0.8rem;color:#888;border:1px dashed #ccc;">Kein Bild hochgeladen – PDF zeigt Text: <strong>Zahlungserinnerung</strong></div>
                             {% endif %}
@@ -537,7 +537,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
                         <div class="form-group">
                             <label class="form-label">"Mahnung"-Schriftzug <span class="form-hint">(für Mahnungs-PDF)</span></label>
                             {% if settings.pdf_mahnung_bild %}
-                                <img src="/assets/img/{{ settings.pdf_mahnung_bild }}" alt="Mahnung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
+                                <img src="{{ settings.pdf_mahnung_bild starts with 'uploads/' ? '/' ~ settings.pdf_mahnung_bild : '/assets/img/' ~ settings.pdf_mahnung_bild }}" alt="Mahnung" style="max-height:50px;max-width:100%;margin-bottom:8px;border-radius:4px;background:#f5f5f5;padding:4px;">
                             {% else %}
                                 <div style="margin-bottom:8px;padding:8px 12px;border-radius:4px;background:#f5f5f5;font-size:0.8rem;color:#888;border:1px dashed #ccc;">Kein Bild hochgeladen – PDF zeigt Text: <strong>Mahnung</strong></div>
                             {% endif %}

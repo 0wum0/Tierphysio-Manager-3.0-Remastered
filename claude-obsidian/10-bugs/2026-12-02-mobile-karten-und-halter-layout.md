@@ -103,3 +103,7 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
 - Live in der Demo-Praxis „Erinnerung senden" (RE-1010, Halter-Mail = Florians eigene Adresse): Antwort `{"ok":true,"sent":false,"message":"SMTP Error: data not accepted."}` — **Fehler 500 ist weg**, Erinnerung wird angelegt, Meldung ehrlich.
 - SMTP der Demo-Praxis: `smtp.hostinger.com:465 ssl`, Benutzer = Absender = `info@therapano.de` (Absender passt). Postfach laut Hostinger-API aktiv, SMTP-out an, Speicher frei; Tarif „Free Business Email" (Versandlimits/Spamfilter).
 - **Verbesserung:** `MailService::getLastError()` liefert jetzt PHPMailer-`ErrorInfo` (Server-Antwort mit Grund + SMTP-Code) statt nur der Kurzfassung (`lastMailer` in `createMailer()`/`testConnection()`). Mit Fake-SMTP (554 beim DATA-Ende) geprüft. Wirkt überall, wo `getLastError()` angezeigt wird (Mahnwesen, Support-Zustellbericht, Rechnungsversand …).
+
+## Nachtrag 17 (03.12.): PDF-Schriftzüge getrennt + Demo-Fotos
+- Auftrag Florian: Schriftzüge pro Praxis trennen, bestehende nicht verlieren. Umgesetzt, Details in [[07-features/invoice-branding]]. Vorher geprüft: Server-`public/assets/img` = Git-Stand (keine Praxis-Uploads vorhanden, die verloren gehen könnten).
+- Demo-Praxis: 6 Tiere ohne Foto bekamen gemeinfreie Fotos (CC0/Public-Domain-Mark von Flickr, über Openverse gesucht), über die normale Upload-Funktion `/patienten/{id}/foto` hochgeladen. Wikimedia/Openverse drosseln Anfragen aus der Cloud schnell (429).

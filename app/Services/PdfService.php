@@ -191,7 +191,7 @@ class PdfService
         }
 
         // "Rechnung" script image — BELOW company info, right-aligned
-        $rechnungImg  = $this->resolveAssetImg($settings['pdf_rechnung_bild'] ?? 'rechnung-script.png');
+        $rechnungImg  = $this->resolveAssetImg(($settings['pdf_rechnung_bild'] ?? '') ?: 'rechnung-script.png', 'rechnung-script.png');
         $rechnungImgY = $infoY + 4;
         if (file_exists($rechnungImg)) {
             $imgW = 72;
@@ -449,7 +449,7 @@ class PdfService
             $thankY = $afterContentY + 4;
         }
 
-        $vielenDankImg = $this->resolveAssetImg($settings['pdf_vielen_dank_bild'] ?? 'vielen-dank-script.png');
+        $vielenDankImg = $this->resolveAssetImg(($settings['pdf_vielen_dank_bild'] ?? '') ?: 'vielen-dank-script.png', 'vielen-dank-script.png');
         if (file_exists($vielenDankImg)) {
             $imgW = 68;
             $pdf->Image($vielenDankImg, $contentX, $thankY, $imgW, 0, '');
@@ -703,7 +703,7 @@ class PdfService
         // "Quittung" script heading — use uploaded image or fallback text
         $quittungImgY = $infoY + 8;   // more breathing room after company info
         $quittungImgFile = !empty($settings['pdf_quittung_bild'])
-            ? ROOT_PATH . '/public/assets/img/' . $settings['pdf_quittung_bild']
+            ? $this->resolveAssetImg($settings['pdf_quittung_bild'], 'quittung-script.png')
             : $this->resolveAssetImg('quittung-script.png');
         if (file_exists($quittungImgFile)) {
             $imgW = 90;   // bigger heading
@@ -933,7 +933,7 @@ class PdfService
 
         // ── BARZAHLUNG — above box, left-aligned ────────────────────────
         $barzahlungImgFile = !empty($settings['pdf_barzahlung_bild'])
-            ? ROOT_PATH . '/public/assets/img/' . $settings['pdf_barzahlung_bild']
+            ? $this->resolveAssetImg($settings['pdf_barzahlung_bild'], 'barzahlung-script.png')
             : $this->resolveAssetImg('barzahlung-script.png');
         if (file_exists($barzahlungImgFile)) {
             $bzImgW = 48;
@@ -978,7 +978,7 @@ class PdfService
 
         // ── VIELEN DANK — smaller, above footer ─────────────────────────
         $vdImg = !empty($settings['pdf_vielen_dank_bild'])
-            ? ROOT_PATH . '/public/assets/img/' . $settings['pdf_vielen_dank_bild']
+            ? $this->resolveAssetImg($settings['pdf_vielen_dank_bild'], 'vielen-dank-script.png')
             : $this->resolveAssetImg('vielen-dank-script.png');
         if (file_exists($vdImg)) {
             $pdf->Image($vdImg, $contentX, $vdY, 50, 0, '');
@@ -2066,7 +2066,7 @@ class PdfService
         $titleImgKey      = $isDunning ? 'pdf_mahnung_bild' : 'pdf_erinnerung_bild';
         $titleImgSetting  = $settings[$titleImgKey] ?? '';
         /* Guard: ignore if the stored value is the Rechnung image (wrong setting) */
-        if (str_contains($titleImgSetting, 'rechnung')) {
+        if (!str_starts_with($titleImgSetting, 'uploads/') && str_contains($titleImgSetting, 'rechnung')) {
             $titleImgSetting = '';
         }
         $titleImgFile = !empty($titleImgSetting)
@@ -2792,9 +2792,19 @@ class PdfService
         $pdf->write2DBarcode($payload, 'QRCODE,M', $x, $y, $size, $size, $style, 'N');
     }
 
-    private function resolveAssetImg(string $filename): string
+    /**
+     * Pfad zu einem PDF-Schriftzug. "uploads/<datei>" = eigenes Bild der Praxis (Praxis-Ordner),
+     * sonst gemeinsames Standardbild in public/assets/img. Fehlt das eigene Bild, wird auf das
+     * Standardbild $fallback zurückgegriffen.
+     */
+    private function resolveAssetImg(string $filename, string $fallback = ''): string
     {
-        return ROOT_PATH . '/public/assets/img/' . $filename;
+        if (str_starts_with($filename, 'uploads/')) {
+            $own = tenant_storage_path('uploads/' . basename($filename));
+            if (is_file($own)) { return $own; }
+            return $fallback !== '' ? ROOT_PATH . '/public/assets/img/' . basename($fallback) : $own;
+        }
+        return ROOT_PATH . '/public/assets/img/' . basename($filename);
     }
 
     private function hexToRgb(string $hex): array
