@@ -87,8 +87,6 @@ class HomeworkRepository
 
     public function createPatientHomework(array $data): int
     {
-        error_log('HomeworkRepository::createPatientHomework - Data: ' . print_r($data, true));
-        
         $sql = "INSERT INTO `{$this->t('patient_homework')}` (
             patient_id, homework_template_id, title, description, 
             category, category_emoji, frequency, duration_value, duration_unit,
@@ -112,15 +110,11 @@ class HomeworkRepository
             $data['assigned_by']
         ];
 
-        error_log('HomeworkRepository::createPatientHomework - SQL: ' . $sql);
-        error_log('HomeworkRepository::createPatientHomework - Params: ' . print_r($params, true));
-
         $this->db->query($sql, $params);
-        $id = $this->db->lastInsertId();
-        
-        error_log('HomeworkRepository::createPatientHomework - Inserted ID: ' . $id);
-        
-        return $id;
+
+        /* lastInsertId() liefert einen String — bei strict_types führte das zu einem TypeError
+         * (Fehler 500 NACH dem Speichern: Eintrag gespeichert, Oberfläche meldete trotzdem Fehler). */
+        return (int)$this->db->lastInsertId();
     }
 
     public function updatePatientHomework(int $id, array $data): bool

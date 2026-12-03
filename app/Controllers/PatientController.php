@@ -314,7 +314,7 @@ class PatientController extends Controller
             'name'              => $this->sanitize($this->post('name', '')),
             'species'           => $this->sanitize($this->post('species', '')),
             'breed'             => $this->sanitize($this->post('breed', '')),
-            'birth_date'        => $this->post('birth_date', null),
+            'birth_date'        => $this->post('birth_date', null) ?: null,
             'gender'            => $this->sanitize($this->post('gender', '')),
             'color'             => $this->sanitize($this->post('color', '')),
             'chip_number'       => $this->sanitize($this->post('chip_number', '')),

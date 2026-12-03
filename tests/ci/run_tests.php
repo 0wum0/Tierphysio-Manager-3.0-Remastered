@@ -152,6 +152,24 @@ $tests['Anamnesebogen: Befund-Dateien werden sicher benannt und gefiltert'] = fu
     check($m->invoke($obj, ['documents_json' => null]) === [], 'ohne Befunde → leere Liste');
 };
 
+/* ── Hausaufgaben: Anlegen darf nach dem Speichern keinen TypeError werfen (lastInsertId ist ein String) ── */
+$tests['Hausaufgaben: createPatientHomework liefert int (kein Fehler 500 nach dem Speichern)'] = function (): void {
+    $db = new class extends \App\Core\Database {
+        public array $q = [];
+        public function __construct() {}
+        public function prefix(string $table): string { return 't_demo_' . $table; }
+        public function query(string $sql, array $params = []): \PDOStatement { $this->q[] = [$sql, $params]; return new \PDOStatement(); }
+        public function lastInsertId(): string { return '17'; }
+    };
+    $repo = new \App\Repositories\HomeworkRepository($db);
+    $id = $repo->createPatientHomework([
+        'patient_id' => 8, 'title' => 'T', 'description' => 'D', 'category' => 'sonstiges', 'category_emoji' => '📌',
+        'frequency' => 'daily', 'duration_value' => 10, 'duration_unit' => 'minutes', 'start_date' => '2026-12-03', 'assigned_by' => 1,
+    ]);
+    check($id === 17, 'ID muss als int 17 kommen');
+    check(str_contains($db->q[0][0], 't_demo_patient_homework'), 'Tabelle mit Praxis-Präfix');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {

@@ -205,7 +205,8 @@ class HomeworkController
             echo json_encode(['success' => true, 'homework_id' => $homeworkId]);
             exit;
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            error_log('[Homework] Anlegen fehlgeschlagen: ' . $e->getMessage());
             http_response_code(500);
             echo json_encode(['error' => 'Fehler beim Erstellen der Hausaufgabe']);
             exit;

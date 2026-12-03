@@ -2604,7 +2604,7 @@ function openPatientModal(patientId) {
             function detail(label, value) { return value ? '<div><span>'+esc(label)+'</span><div>'+esc(value)+'</div></div>' : ''; }
             document.getElementById('pd-details').innerHTML =
                 detail('Tierart', p.species) + detail('Rasse', p.breed) +
-                detail('Geschlecht', p.gender) + detail('Geb.', p.birth_date ? fmtDate(p.birth_date) : null) +
+                detail('Geschlecht', p.gender) + detail('Geb.', (p.birth_date && String(p.birth_date).indexOf('0000') !== 0) ? fmtDate(p.birth_date) : null) +
                 detail('Farbe', p.color) + detail('Chip-Nr.', p.chip_number) +
                 detail('Gewicht', (p.weight!==null && p.weight!==undefined && p.weight!=='' && parseFloat(p.weight)>0) ? String(parseFloat(p.weight)).replace('.', ',') + ' kg' : null) +
                 detail('Impfpass-Nr.', p.passport_number) +
