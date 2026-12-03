@@ -183,12 +183,12 @@
                 <a href="{{ d.exists ? url : '#' }}" target="_blank" rel="noopener"
                    style="display:flex;flex-direction:column;align-items:center;gap:.35rem;width:130px;padding:.6rem;border:1px solid var(--glass-border);border-radius:12px;text-decoration:none;color:inherit;{% if not d.exists %}opacity:.5;pointer-events:none;{% endif %}">
                     {% if d.is_image and d.exists %}
-                        <img src="{{ url }}" alt="" loading="lazy" style="width:110px;height:80px;object-fit:cover;border-radius:8px;">
+                        <img src="{{ url }}" alt="" style="width:110px;height:80px;object-fit:cover;border-radius:8px;">
                     {% else %}
                         <div style="width:110px;height:80px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:var(--glass-bg, rgba(127,127,127,.08));border-radius:8px;">{{ d.mime == 'application/pdf' ? '📄' : '🖼️' }}</div>
                     {% endif %}
                     <span style="font-size:.75rem;text-align:center;word-break:break-word;line-height:1.3;">{{ d.name }}</span>
-                    <span style="font-size:.7rem;color:var(--text-muted);">{{ d.exists ? ((d.size / 1048576)|number_format(1, ',', '.') ~ ' MB') : 'Datei fehlt' }}</span>
+                    <span style="font-size:.7rem;color:var(--text-muted);">{% if not d.exists %}Datei fehlt{% elseif d.size < 1048576 %}{{ (d.size / 1024)|round(0, 'ceil') }} KB{% else %}{{ (d.size / 1048576)|number_format(1, ',', '.') }} MB{% endif %}</span>
                 </a>
             {% endfor %}
             </div>

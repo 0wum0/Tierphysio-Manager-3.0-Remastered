@@ -46,3 +46,12 @@
 ## Dashboard (Dez 2026)
 `DashboardService::getStats()` liefert `new_owners_quarter` und `new_owners_year` (owners.created_at);
 Anzeige in der Statistikliste neben "Besitzer gesamt".
+
+## Befunde / Röntgenbilder hochladen (seit 2026-12-03)
+Wunsch Praxis Wenzel (Eileen). Gilt für alle Anamnesebögen (Standard, ausführlich, eigene).
+- **Formular** (Schritt 3, unter dem Anliegen): Feld `documents[]`, freiwillig, max. **5 Dateien je 15 MB**, nur **PDF, JPG, PNG, WEBP, HEIC/HEIF** (Prüfung per finfo/MIME, nicht per Endung). Auswahl wird mit Größe angezeigt; Browser prüft Grenzen vorab, Server prüft immer.
+- **Speicher**: `tenant_storage_path('intake/docs')/befund_<32hex>.<ext>` (pro Praxis getrennt, nicht öffentlich). Spalte `documents_json` in `patient_intake_submissions` (Migration `006_intake_documents.sql`): Liste `{file,name,mime,size}`; Originalname gesäubert (`IntakeController::cleanDocumentName`). Bei mehreren Tieren in einer Anmeldung verweisen alle Zeilen auf dieselben Dateien.
+- **Eingangsmeldung**: Karte „Befunde / Röntgenbilder“ mit Vorschau (Bilder) bzw. 📄 (PDF). Abruf nur eingeloggt: `GET /eingangsmeldungen/{id}/befund/{idx}` (inline für PDF/JPG/PNG/WEBP, sonst Download; `?download=1` erzwingt Download). Nur Dateinamen nach Muster `befund_<hex>.<ext>` werden ausgeliefert.
+- **Übernehmen**: Dateien werden nach `patients/{id}/timeline/` kopiert und als **ein Verlaufseintrag Typ `document`** „Befunde aus der Online-Anmeldung“ angelegt (Liste der Originalnamen im Text). Fehler hier brechen die Übernahme nicht ab (Log `[PatientIntake] Befunde übernehmen fehlgeschlagen`).
+- **Test**: `tests/ci/run_tests.php` (Namen säubern, Filter). Live getestet 03.12. in der Demo-Praxis: .txt abgelehnt, PDF+JPG hochgeladen, in Eingangsmeldung sichtbar/abrufbar, ohne Login → /login, Übernahme → Verlaufseintrag mit beiden Dateien (Testpatient „Befundtest Bello“, Halter „Claude Testanmeldung“).
+- Offen: HEIC wird im Browser nicht als Vorschau angezeigt (nur Download). Kein automatisches Löschen der Originale in `intake/docs` (Aufbewahrung wie Anmeldung).

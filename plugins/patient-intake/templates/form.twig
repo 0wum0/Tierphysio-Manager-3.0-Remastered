@@ -982,7 +982,7 @@
             list.innerHTML = '';
             files.forEach(function (f) {
                 var li = document.createElement('li');
-                li.textContent = '📎 ' + f.name + ' (' + (f.size / 1024 / 1024).toFixed(1).replace('.', ',') + ' MB)';
+                li.textContent = '📎 ' + f.name + ' (' + (f.size < 1048576 ? Math.ceil(f.size / 1024) + ' KB' : (f.size / 1048576).toFixed(1).replace('.', ',') + ' MB') + ')';
                 list.appendChild(li);
             });
             err.textContent = msg;
