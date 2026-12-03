@@ -884,6 +884,31 @@ class IntakeController extends Controller
         }
     }
 
+    /**
+     * GET /anmelde-qr — QR-Code (SVG) für den festen Anmeldelink der Praxis (/anmeldung/{slug}).
+     * ?download=1 liefert ihn als Datei. Der Link bleibt immer gleich; er zeigt den jeweils aktiven Anamnesebogen.
+     */
+    public function qr(array $params = []): void
+    {
+        $slug = $this->currentTenantSlug();
+        if ($slug === '') { http_response_code(404); echo 'Kein Anmeldelink verfügbar.'; exit; }
+        $appUrl = rtrim((string)($_ENV['APP_URL'] ?? ''), '/');
+        if ($appUrl === '') { $appUrl = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'app.therapano.de'); }
+        $url = $appUrl . '/anmeldung/' . $slug;
+
+        require_once dirname(__DIR__, 2) . '/vendor/tecnickcom/tcpdf/tcpdf_barcodes_2d.php';
+        $qr  = new \TCPDF2DBarcode($url, 'QRCODE,Q');
+        $svg = $qr->getBarcodeSVGcode(8, 8, 'black');
+        /* TCPDF liefert das SVG ohne viewBox → beim Skalieren (Vorschau, PNG-Export, Druck) würde es abgeschnitten */
+        $svg = preg_replace('/<svg width="(\d+(?:\.\d+)?)" height="(\d+(?:\.\d+)?)"/', '<svg width="$1" height="$2" viewBox="0 0 $1 $2" shape-rendering="crispEdges"', (string)$svg, 1);
+
+        header('Content-Type: image/svg+xml; charset=utf-8');
+        header('Cache-Control: private, max-age=3600');
+        if (!empty($_GET['download'])) { header('Content-Disposition: attachment; filename="anmelde-qr-code.svg"'); }
+        echo $svg;
+        exit;
+    }
+
     /** Offene, gültige Einladung zu einem Token (Tenant-Kontext muss bereits gesetzt sein) oder null. */
     private function findOpenInvite(string $token): ?array
     {

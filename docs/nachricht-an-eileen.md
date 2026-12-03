@@ -48,3 +48,26 @@ hier alles, was wir in den letzten Tagen geändert haben – ganz einfach erklä
 - Bitte teste ab jetzt alles ein Stück für Stück, besonders: Menü oben, Anmeldebogen, Einladung. Schick uns Auffälliges per WhatsApp (Foto oder Sprachnachricht reicht).
 
 Liebe Grüße
+
+---
+
+*Update vom 3. Dezember – das ist neu bzw. repariert*
+
+*Rechnungen: Fenster „Offene Rechnungen – Handlungsbedarf"*
+- Das Fenster hing sich auf dem Laptop auf. Der Grund war ein Fehler beim Laden der Rechnungsseite. Das ist behoben. Bitte die Seite einmal ganz neu laden (am Laptop: Strg + F5).
+- Der Knopf „Erinnerung senden" hat immer „gesendet" angezeigt, auch wenn nichts rausging. Deshalb war im Verlauf nichts zu sehen und es kam keine E-Mail. Jetzt zeigt er ehrlich an: grünes Häkchen = wirklich verschickt, gelb = angelegt, aber nicht verschickt (mit Grund), rot = Fehler.
+- „seit 0 Tage" war falsch angezeigt. Jetzt steht dort z. B. „3 Tage überfällig".
+- Das Fenster zeigt nur noch Rechnungen, deren Zahlungsziel wirklich vorbei ist, und nicht mehr solche, an die du in den letzten 7 Tagen schon erinnert hast.
+- Warum erscheint Herr Brauer? Die Rechnung 0039 steht im Programm noch auf „Offen/Überfällig". Wenn er schon bezahlt hat, ändere bei der Rechnung den Status auf „Bezahlt". Dann verschwindet sie.
+- Der „Fehler 500" war ein Fehler beim Erstellen oder Verschicken der Erinnerung. Das Programm bricht jetzt nicht mehr ab, sondern schreibt dir, was genau nicht geklappt hat. Wenn die Meldung wieder kommt, schick uns bitte ein Foto davon.
+
+*Fotos*
+- Im Support-Chat und in der Patientenakte kannst du jetzt mehrere Fotos hintereinander auswählen. Jede Auswahl wird zu den vorherigen hinzugefügt. Unter dem Feld siehst du die Liste und kannst einzelne mit ✕ entfernen.
+- Große Handyfotos werden im Support-Chat automatisch kleiner gemacht, damit sie nicht an der Größe scheitern.
+
+*QR-Code zum Anmelden*
+- Unter Eingangsmeldungen gibt es jetzt einen QR-Code. Du kannst ihn als Bild herunterladen (für Website und Instagram), per WhatsApp verschicken oder als Aufsteller ausdrucken.
+- Es ist immer derselbe Link und derselbe Code. Er führt auf den Anmeldebogen, den du als aktiv ausgewählt hast.
+
+*Zu deinen Fragen*
+- Wir arbeiten an der Software und nicht an deinen Daten. Deine Rechnungen, Umsätze und Patienten fassen wir nicht an. Falls in deinem Konto Testrechnungen stehen (z. B. 0031 „Chanel"), klären wir mit dir am Telefon, wie wir sie sauber entfernen, ohne dass dein Umsatz davon berührt wird.

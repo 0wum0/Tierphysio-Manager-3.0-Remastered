@@ -65,6 +65,9 @@ class ServiceProvider
         $router->post('/eingangsmeldungen/{id}/status',      [IntakeController::class, 'updateStatus'], ['auth']);
         $router->post('/eingangsmeldungen/{id}/ausblenden',  [IntakeController::class, 'hide'],         ['auth']);
 
+        /* QR-Code für den festen Anmeldelink */
+        $router->get('/anmelde-qr', [IntakeController::class, 'qr'], ['auth']);
+
         /* Anamnesebögen verwalten (nur Praxis-Admin). `neu` und `speichern` VOR `{id}` registrieren. */
         $router->get('/anamnesebogen',                  [IntakeFormController::class, 'index'],    ['admin']);
         $router->get('/anamnesebogen/neu',              [IntakeFormController::class, 'edit'],     ['admin']);

@@ -71,7 +71,55 @@
             </button>
         </div>
     </div>
+
+    {# QR-Code + Teilen: derselbe feste Link, immer mit dem aktuell aktiven Anamnesebogen #}
+    <div style="display:flex;align-items:center;gap:1.25rem;flex-wrap:wrap;margin-top:1.1rem;padding-top:1.1rem;border-top:1px solid rgba(255,255,255,0.08);">
+        <div style="background:#fff;padding:10px;border-radius:12px;flex-shrink:0;line-height:0;">
+            <img id="intake-qr-img" src="/anmelde-qr" alt="QR-Code zur Anmeldung" width="150" height="150" style="display:block;">
+        </div>
+        <div style="flex:1;min-width:240px;">
+            <div style="font-weight:700;font-size:0.92rem;margin-bottom:0.25rem;">QR-Code zum Anmelden</div>
+            <div style="font-size:0.82rem;color:var(--text-muted);margin-bottom:0.7rem;line-height:1.5;">
+                Immer derselbe Code: auf Website, Instagram, Visitenkarte oder Aufsteller. Neue Kunden öffnen ihn mit der Handykamera und landen im Anmeldebogen.
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm btn-primary" id="qr-png-btn">QR-Code herunterladen (PNG)</button>
+                <a class="btn btn-sm btn-secondary" href="/anmelde-qr?download=1">SVG (zum Drucken)</a>
+                <a class="btn btn-sm btn-secondary" id="qr-wa-btn" target="_blank" rel="noopener"
+                   href="https://wa.me/?text={{ ('Hier kannst du dich für die Behandlung deines Tieres anmelden: ' ~ (intake_link ?: ('/anmeldung/' ~ tenant_slug)))|url_encode }}">Per WhatsApp senden</a>
+                <button type="button" class="btn btn-sm btn-secondary" id="qr-print-btn">Aufsteller drucken</button>
+            </div>
+        </div>
+    </div>
 </div>
+<script>
+(function () {
+    var img = document.getElementById('intake-qr-img');
+    function toPng() {
+        var big = new Image();
+        big.onload = function () {
+            var s = 1200, pad = 100, c = document.createElement('canvas'); c.width = c.height = s + pad * 2;
+            var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+            x.imageSmoothingEnabled = false; x.drawImage(big, pad, pad, s, s);
+            c.toBlob(function (b) {
+                var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'anmelde-qr-code.png';
+                document.body.appendChild(a); a.click(); a.remove();
+            }, 'image/png');
+        };
+        big.src = '/anmelde-qr?t=' + Date.now();
+    }
+    document.getElementById('qr-png-btn').addEventListener('click', toPng);
+    document.getElementById('qr-print-btn').addEventListener('click', function () {
+        var w = window.open('', '_blank', 'width=700,height=900'); if (!w) return;
+        var name = {{ (company_name ?? app_name ?? 'Praxis')|json_encode|raw }}, link = {{ (intake_link ?: ('/anmeldung/' ~ tenant_slug))|json_encode|raw }};
+        w.document.write('<!doctype html><meta charset="utf-8"><title>Anmelde-Aufsteller</title><body style="font-family:Arial,sans-serif;text-align:center;margin:60px 30px">'
+          + '<h1 style="font-size:34px;margin:0 0 10px">' + name.replace(/</g, '&lt;') + '</h1><p style="font-size:22px;margin:0 0 30px">Jetzt online anmelden</p>'
+          + '<img src="' + location.origin + '/anmelde-qr" width="420" height="420" style="margin:0 auto 24px"><p style="font-size:20px">Einfach mit der Handykamera scannen</p>'
+          + '<p style="font-size:14px;color:#555;word-break:break-all">' + link.replace(/</g, '&lt;') + '</p></body>');
+        w.document.close(); w.onload = function () { setTimeout(function () { w.focus(); w.print(); }, 300); };
+    });
+})();
+</script>
 {% endif %}
 
 {# Status filter tabs #}
