@@ -451,7 +451,9 @@
                                     <div class="pd-field">
                                         <div class="d-flex justify-content-between align-items-center" style="gap:.5rem;">
                                             <label class="pd-label mb-0">Inhalt</label>
+                                            {% if features.ki_assistance ?? false %}
                                             <button type="button" id="pd-dictate-btn" class="btn btn-secondary btn-sm tp-dict-btn" title="Eintrag diktieren – wird automatisch abgeschrieben und korrigiert">🎙 Diktieren</button>
+                                            {% endif %}
                                         </div>
                                         <div id="pd-quill-editor"></div>
                                         <div id="pd-dictate-status" class="tp-dict-status"></div>
@@ -840,7 +842,9 @@
             <div class="pd-field">
                 <div class="d-flex justify-content-between align-items-center" style="gap:.5rem;">
                     <label class="pd-label mb-0">Inhalt</label>
+                    {% if features.ki_assistance ?? false %}
                     <button type="button" id="te-dictate-btn" class="btn btn-secondary btn-sm tp-dict-btn" title="Diktieren – wird automatisch abgeschrieben und korrigiert">🎙 Diktieren</button>
+                    {% endif %}
                 </div>
                 <div id="te-quill-editor"></div>
                 <div id="te-dictate-status" class="tp-dict-status"></div>

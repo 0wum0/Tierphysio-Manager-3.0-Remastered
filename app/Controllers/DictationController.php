@@ -31,7 +31,8 @@ class DictationController extends Controller
         private readonly AiService $aiService,
         private readonly PatientService $patientService,
         private readonly OwnerService $ownerService,
-        private readonly TreatmentTypeRepository $treatmentTypeRepository
+        private readonly TreatmentTypeRepository $treatmentTypeRepository,
+        private readonly \App\Services\FeatureGateService $featureGate
     ) {
         parent::__construct($view, $session, $config, $translator);
     }
@@ -42,6 +43,11 @@ class DictationController extends Controller
         $token = (string)($_POST['_csrf_token'] ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
         if (!$this->session->validateCsrfToken($token)) {
             $this->json(['ok' => false, 'error' => 'Sitzung abgelaufen – bitte Seite neu laden.'], 403);
+            return;
+        }
+        /* Nur Ultra-Tarif (Feature ki_assistance, required_plan = ultra) */
+        if (!$this->featureGate->isEnabled('ki_assistance')) {
+            $this->json(['ok' => false, 'error' => 'Das Diktat ist im Ultra-Tarif enthalten.'], 403);
             return;
         }
         if (!$this->aiService->isTranscriptionAvailable()) {

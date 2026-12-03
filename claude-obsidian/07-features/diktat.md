@@ -15,7 +15,7 @@ Sprachbefehle: „Punkt“, „Komma“, „Doppelpunkt“, „Fragezeichen“, 
 - `public/assets/js/tp-dictation.js` – `TPDictation.attach(btn,{insert,getPatientId,statusEl})`, `insertIntoQuill()`. MediaRecorder (webm/opus, Safari mp4), Mono, Rauschunterdrückung. Wird vom Modal nachgeladen (Layout-unabhängig).
 - `app/Controllers/DictationController.php` – `POST /api/diktat` (auth, CSRF), max. 20 MB, MIME + Datei-Signatur geprüft (nur Audio), Datei wird nach der Erkennung sofort gelöscht (nichts gespeichert).
 - `app/Services/AiService.php` – `transcribeAudio()`, `polishTranscript()`, `isTranscriptionAvailable()`; `generateText()` hat jetzt optional `$temperature`.
-- Kein Feature-Gate (nur „KI eingerichtet“). Schlüssel kommt aus `saas-platform/storage/config/ai.php` (SaaS-Admin → KI-Integration). Für Whisper ist ein **Groq**-Schlüssel nötig.
+- **Nur Ultra**: Feature `ki_assistance` (required_plan ultra) – Knöpfe nur bei `features.ki_assistance`, Endpunkt antwortet sonst 403. Schlüssel kommt aus `saas-platform/storage/config/ai.php` (SaaS-Admin → KI-Integration). Für Whisper ist ein **Groq**-Schlüssel nötig.
 - Tests: `tests/ci/run_tests.php` „Diktat: …“.
 
 ## Datenschutz
