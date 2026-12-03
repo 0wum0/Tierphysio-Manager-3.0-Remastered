@@ -12,14 +12,25 @@ use PHPMailer\PHPMailer\Exception;
 class MailService
 {
     private string $lastError = '';
+    private ?PHPMailer $lastMailer = null;
 
     public function __construct(
         private readonly SettingsRepository $settingsRepository
     ) {}
 
+    /**
+     * Letzte Fehlermeldung. PHPMailer wirft nur die Kurzfassung (z. B. „SMTP Error: data not accepted.“);
+     * die Antwort des Mailservers (Grund, SMTP-Code) steht in ErrorInfo — die wird hier mitgeliefert,
+     * damit Praxis und Support den echten Grund sehen (Versandlimit, Spamfilter, …).
+     */
     public function getLastError(): string
     {
-        return $this->lastError;
+        $msg  = $this->lastError;
+        $info = $this->lastMailer?->ErrorInfo ?? '';
+        if ($info !== '' && $msg !== '' && strlen($info) > strlen($msg) && str_contains($info, $msg)) {
+            $msg = $info;
+        }
+        return $msg;
     }
 
     /* ══════════════════════════════════════════════════════════
@@ -301,6 +312,7 @@ class MailService
     {
         try {
             $mailer = new PHPMailer(true);
+            $this->lastMailer = $mailer;
             $mailer->isSMTP();
             $mailer->Host       = $config['smtp_host'] ?? '';
             $mailer->Port       = (int)($config['smtp_port'] ?? 587);
@@ -819,6 +831,7 @@ HTML;
     private function createMailer(): PHPMailer
     {
         $mailer      = new PHPMailer(true);
+        $this->lastMailer = $mailer;
         $smtpHost    = trim($this->settingsRepository->get('smtp_host', ''));
         $fromAddress = $this->settingsRepository->get('mail_from_address', 'noreply@tierphysio.local');
         $fromName    = $this->settingsRepository->get('mail_from_name', 'Tierphysio Manager');
