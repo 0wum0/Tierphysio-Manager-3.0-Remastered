@@ -485,7 +485,7 @@ class OwnerPortalController extends Controller
 
         header('Content-Type: ' . $mimeType);
         header('Content-Length: ' . filesize($path));
-        header('Cache-Control: public, max-age=86400');
+        header('Cache-Control: private, max-age=86400, no-transform'); // nie öffentlich im CDN zwischenspeichern
         readfile($path);
         exit;
     }

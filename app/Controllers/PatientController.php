@@ -1303,7 +1303,9 @@ class PatientController extends Controller
 
         header('Content-Type: ' . $mimeType);
         header('Content-Length: ' . filesize($path));
-        header('Cache-Control: public, max-age=86400');
+        /* private + no-transform: Patientenfotos dürfen nicht im (öffentlichen) Hostinger-CDN landen
+           und nicht von dessen Bildoptimierung umgewandelt werden (sonst 422 „Invalid source image"). */
+        header('Cache-Control: private, max-age=86400, no-transform');
         readfile($path);
         exit;
     }
@@ -1313,7 +1315,7 @@ class PatientController extends Controller
         $svg = PUBLIC_PATH . '/assets/img/placeholder-paw.svg';
         http_response_code(200);
         header('Content-Type: image/svg+xml');
-        header('Cache-Control: public, max-age=3600');
+        header('Cache-Control: private, max-age=300, no-transform');
         header('X-TheraPano-Media-Fallback: missing-file');
         if (file_exists($svg)) {
             header('Content-Length: ' . filesize($svg));
