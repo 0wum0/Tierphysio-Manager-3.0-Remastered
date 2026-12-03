@@ -944,6 +944,7 @@ class TherapyCareController extends Controller
         ];
 
         if (empty($data['therapy_type'])) {
+            if ($this->isAjax()) { $this->json(['ok' => false, 'error' => 'Therapieform ist ein Pflichtfeld.'], 422); return; }
             $this->session->flash('error', 'Therapieform ist ein Pflichtfeld.');
             $this->redirect("/patienten/{$patientId}/naturheilkunde");
             return;
@@ -956,6 +957,7 @@ class TherapyCareController extends Controller
             $data['notes'] ?? '',
             'natural_therapy', $entryId);
 
+        if ($this->isAjax()) { $this->json(['ok' => true, 'id' => (int)$entryId]); return; }
         $this->session->flash('success', 'Naturheilkundliche Maßnahme gespeichert.');
         $this->redirect("/patienten/{$patientId}/naturheilkunde");
     }
@@ -976,7 +978,9 @@ class TherapyCareController extends Controller
             'entry_date'     => $this->post('entry_date', date('Y-m-d')),
         ];
 
+        if ($data['therapy_type'] === '' && $this->isAjax()) { $this->json(['ok' => false, 'error' => 'Therapieform ist ein Pflichtfeld.'], 422); return; }
         $this->repo->updateNaturalEntry((int)$params['entry_id'], $data);
+        if ($this->isAjax()) { $this->json(['ok' => true]); return; }
         $this->session->flash('success', 'Eintrag aktualisiert.');
         $this->redirect("/patienten/{$patientId}/naturheilkunde");
     }
@@ -986,6 +990,7 @@ class TherapyCareController extends Controller
         $this->validateCsrf();
         $patientId = (int)$params['id'];
         $this->repo->deleteNaturalEntry((int)$params['entry_id']);
+        if ($this->isAjax()) { $this->json(['ok' => true]); return; }
         $this->session->flash('success', 'Eintrag gelöscht.');
         $this->redirect("/patienten/{$patientId}/naturheilkunde");
     }
@@ -1371,6 +1376,7 @@ class TherapyCareController extends Controller
 
         $natural = $optional('Naturheilkunde', fn() => $this->repo->getNaturalEntriesForPatient($patientId), []);
         $reports = $optional('Berichte', fn() => $this->repo->getTherapyReportsForPatient($patientId), []);
+        $natTypes = $optional('Naturheilkunde-Typen', fn() => $this->repo->getAllNaturalTherapyTypes(), []);
         $vis     = $optional('Portal-Sichtbarkeit', fn() => $this->repo->getPortalVisibility($patientId),
                              ['patient_id' => $patientId, 'show_progress' => 1, 'show_natural' => 0, 'show_reports' => 0]);
         /* Medien für Patienten-Modal-Akte (Sprint A, L1.1): Galerie + Upload-Form ohne weitere Roundtrips. */
@@ -1383,6 +1389,7 @@ class TherapyCareController extends Controller
             'latest'     => $latest,
             'chart'      => $chart,
             'natural'    => $natural,
+            'natural_types' => array_map(static fn($t) => ['id' => (int)$t['id'], 'name' => (string)$t['name'], 'category' => (string)($t['category'] ?? '')], $natTypes),
             'reports'    => $reports,
             'visibility' => $vis,
             'entries_brief' => array_map(static fn($e) => [

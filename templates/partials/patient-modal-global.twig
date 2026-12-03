@@ -529,6 +529,60 @@
                                     {% if is_trainer ?? false %}Lade Trainingsaufgaben-Pläne…{% else %}Lade Hausaufgabenpläne…{% endif %}
                                 </div>
                             </div>
+
+                            {# ── Einzel-Hausaufgaben + Therapieplan-PDF (früher in der Akten-Seite) ── #}
+                            <div id="pd-lhw" style="margin-top:1.5rem;border-top:1px solid var(--bs-border-color);padding-top:1rem;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-bottom:.75rem;">
+                                    <div class="pd-section-label" style="margin:0;">Einzel-Hausaufgaben &amp; Therapieplan</div>
+                                    <div style="display:flex;gap:.35rem;flex-wrap:wrap;">
+                                        <button type="button" class="btn btn-secondary btn-sm" style="font-size:.75rem;" onclick="pdLhwToggleMeta()">Therapieplan</button>
+                                        <a id="pd-lhw-pdf" href="#" target="_blank" class="btn btn-secondary btn-sm" style="font-size:.75rem;">PDF</a>
+                                        {% if features.bulk_mail ?? false %}<button type="button" id="pd-lhw-mail" class="btn btn-secondary btn-sm" style="font-size:.75rem;" onclick="pdLhwMail()">E-Mail senden</button>{% endif %}
+                                        <button type="button" class="btn btn-primary btn-sm" style="font-size:.75rem;" onclick="pdLhwOpenForm()">+ Hausaufgabe</button>
+                                    </div>
+                                </div>
+                                <div id="pd-lhw-msg" style="display:none;font-size:.78rem;padding:.45rem .7rem;border-radius:8px;margin-bottom:.6rem;"></div>
+                                <div id="pd-lhw-meta" style="display:none;border:1px solid var(--bs-border-color);border-radius:10px;padding:.75rem;margin-bottom:.75rem;">
+                                    <div style="font-weight:600;font-size:.82rem;margin-bottom:.5rem;">Therapieplan – Details für PDF</div>
+                                    <div class="row g-2">
+                                        <div class="col-12"><label class="form-label" style="font-size:.72rem;">Physiotherapeutische Grundsätze</label><textarea id="pd-lhw-m-grundsaetze" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Kurzfristige Ziele (innerhalb 3 Behandlungen)</label><textarea id="pd-lhw-m-kurzziele" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Langfristige Ziele (Endziele)</label><textarea id="pd-lhw-m-langziele" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Therapiemittel</label><textarea id="pd-lhw-m-therapiemittel" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Beachte / Wichtige Hinweise</label><textarea id="pd-lhw-m-beachte" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Wiedervorstellung</label><input type="date" id="pd-lhw-m-wiedervorstellung" class="form-control form-control-sm"></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Therapeut/in (erscheint im PDF)</label><input type="text" id="pd-lhw-m-therapeut" class="form-control form-control-sm"></div>
+                                    </div>
+                                    <div style="margin-top:.6rem;display:flex;gap:.4rem;"><button type="button" class="btn btn-primary btn-sm" onclick="pdLhwSaveMeta(this)">Speichern</button><button type="button" class="btn btn-secondary btn-sm" onclick="pdLhwToggleMeta(false)">Schließen</button></div>
+                                </div>
+                                <form id="pd-lhw-form" style="display:none;border:1px solid var(--bs-border-color);border-radius:10px;padding:.75rem;margin-bottom:.75rem;" onsubmit="pdLhwSave(event)">
+                                    <input type="hidden" name="edit_id" value="">
+                                    <div style="font-weight:600;font-size:.82rem;margin-bottom:.5rem;" id="pd-lhw-form-title">Hausaufgabe hinzufügen</div>
+                                    <div class="mb-2"><label class="form-label" style="font-size:.72rem;">Hausaufgabe auswählen</label>
+                                        <select name="homework_template_id" class="form-select form-select-sm" onchange="document.getElementById('pd-lhw-custom').style.display=(this.value==='custom')?'':'none';">
+                                            <option value="">— Vordefinierte Hausaufgabe —</option><option value="custom">— Eigene Hausaufgabe —</option>
+                                        </select>
+                                    </div>
+                                    <div id="pd-lhw-custom" style="display:none;">
+                                        <div class="row g-2">
+                                            <div class="col-md-8"><label class="form-label" style="font-size:.72rem;">Titel der Hausaufgabe</label><input type="text" name="title" class="form-control form-control-sm"></div>
+                                            <div class="col-md-4"><label class="form-label" style="font-size:.72rem;">Kategorie</label>
+                                                <select name="category" class="form-select form-select-sm"><option value="bewegung">🏃 Bewegung</option><option value="dehnung">🤸 Dehnung</option><option value="massage">💆 Massage</option><option value="kalt_warm">🌡️ Kalt/Warm-Anwendungen</option><option value="medikamente">💊 Medikamente</option><option value="fuetterung">🍽️ Fütterung</option><option value="beobachtung">👁️ Beobachtung</option><option value="sonstiges" selected>📌 Sonstiges</option></select></div>
+                                            <div class="col-12"><label class="form-label" style="font-size:.72rem;">Beschreibung</label><textarea name="description" class="form-control form-control-sm" rows="2"></textarea></div>
+                                        </div>
+                                    </div>
+                                    <div class="row g-2 mt-1">
+                                        <div class="col-md-4"><label class="form-label" style="font-size:.72rem;">Häufigkeit</label><select name="frequency" class="form-select form-select-sm"><option value="daily">Täglich</option><option value="twice_daily">2x täglich</option><option value="three_times_daily">3x täglich</option><option value="weekly">Wöchentlich</option><option value="as_needed">Bei Bedarf</option></select></div>
+                                        <div class="col-6 col-md-4"><label class="form-label" style="font-size:.72rem;">Dauer</label><input type="number" name="duration_value" class="form-control form-control-sm" value="10" min="1"></div>
+                                        <div class="col-6 col-md-4"><label class="form-label" style="font-size:.72rem;">&nbsp;</label><select name="duration_unit" class="form-select form-select-sm"><option value="minutes">Minuten</option><option value="hours">Stunden</option><option value="days">Tage</option><option value="weeks">Wochen</option></select></div>
+                                        <div class="col-6"><label class="form-label" style="font-size:.72rem;">Startdatum</label><input type="date" name="start_date" class="form-control form-control-sm"></div>
+                                        <div class="col-6"><label class="form-label" style="font-size:.72rem;">Enddatum (optional)</label><input type="date" name="end_date" class="form-control form-control-sm"></div>
+                                        <div class="col-12"><label class="form-label" style="font-size:.72rem;">Notizen für den Therapeuten</label><textarea name="therapist_notes" class="form-control form-control-sm" rows="2"></textarea></div>
+                                    </div>
+                                    <div style="margin-top:.6rem;display:flex;gap:.4rem;"><button type="submit" class="btn btn-primary btn-sm" id="pd-lhw-submit">Hausaufgabe zuweisen</button><button type="button" class="btn btn-secondary btn-sm" onclick="pdLhwCloseForm()">Abbrechen</button></div>
+                                </form>
+                                <div id="pd-lhw-list"></div>
+                            </div>
                         </div>
 
                         {# ══════════════════════════════════════════════
@@ -618,15 +672,37 @@
                             <div id="pd-natural-section" style="display: none; margin-top: 1.5rem;">
                                 <div style="border-top: 1px solid var(--bs-border-color); padding-top: 1rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                                     <div class="pd-section-label" style="margin: 0;">Naturheilkunde</div>
-                                    <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem;" onclick="openTcpFullView('natural')">Vollansicht →</button>
+                                    <div style="display:flex;gap:.35rem;">
+                                        <button type="button" class="btn btn-primary btn-sm" style="font-size:0.75rem;" onclick="pdNatOpenForm()">+ Maßnahme</button>
+                                        <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem;" onclick="openTcpFullView('natural')">Vollansicht →</button>
+                                    </div>
                                 </div>
+                                <form id="pd-nat-form" style="display:none;border:1px solid var(--bs-border-color);border-radius:10px;padding:.75rem;margin-bottom:.75rem;" onsubmit="pdNatSave(event)">
+                                    <input type="hidden" name="entry_id" value="">
+                                    <div style="font-weight:600;font-size:.82rem;margin-bottom:.5rem;" id="pd-nat-form-title">Neue Maßnahme erfassen</div>
+                                    <div class="row g-2">
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Therapieform</label><select name="type_id" class="form-select form-select-sm" onchange="if(this.selectedOptions[0]&&this.value){this.form.therapy_type.value=this.selectedOptions[0].dataset.name;}"><option value="">— Typ wählen oder unten eingeben —</option></select></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Therapieform (Bezeichnung) *</label><input type="text" name="therapy_type" class="form-control form-control-sm" required placeholder="z. B. Bachblüten, Akupunktur…"></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Mittel / Präparat</label><input type="text" name="agent" class="form-control form-control-sm" placeholder="z. B. Arnica C30"></div>
+                                        <div class="col-md-6"><label class="form-label" style="font-size:.72rem;">Dosierung</label><input type="text" name="dosage" class="form-control form-control-sm" placeholder="z. B. 3× täglich 2 Tropfen"></div>
+                                        <div class="col-6 col-md-4"><label class="form-label" style="font-size:.72rem;">Häufigkeit</label><input type="text" name="frequency" class="form-control form-control-sm" placeholder="z. B. täglich"></div>
+                                        <div class="col-6 col-md-4"><label class="form-label" style="font-size:.72rem;">Dauer</label><input type="text" name="duration" class="form-control form-control-sm" placeholder="z. B. 4 Wochen"></div>
+                                        <div class="col-md-4"><label class="form-label" style="font-size:.72rem;">Datum</label><input type="date" name="entry_date" class="form-control form-control-sm"></div>
+                                        <div class="col-12"><label class="form-label" style="font-size:.72rem;">Notizen</label><textarea name="notes" class="form-control form-control-sm" rows="2" placeholder="Beobachtungen, Reaktionen, Hinweise…"></textarea></div>
+                                        <div class="col-12"><label class="form-check" style="font-size:.78rem;"><input class="form-check-input" type="checkbox" name="show_in_portal" value="1"> Im Besitzerportal anzeigen</label></div>
+                                    </div>
+                                    <div style="margin-top:.6rem;display:flex;gap:.4rem;"><button type="submit" class="btn btn-primary btn-sm">Maßnahme speichern</button><button type="button" class="btn btn-secondary btn-sm" onclick="pdNatCloseForm()">Abbrechen</button></div>
+                                </form>
                                 <div id="pd-natural-list" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
                             </div>
                             {# TCP Berichte #}
                             <div id="pd-tcp-reports-section" style="display: none; margin-top: 1.5rem;">
                                 <div style="border-top: 1px solid var(--bs-border-color); padding-top: 1rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
                                     <div class="pd-section-label" style="margin: 0;">Therapieberichte</div>
-                                    <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem;" onclick="openTcpFullView('reports')">Alle Berichte →</button>
+                                    <div style="display:flex;gap:.35rem;">
+                                        <a id="pd-tcp-report-new" href="#" class="btn btn-primary btn-sm" style="font-size:0.75rem;">+ Neuer Bericht</a>
+                                        <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.75rem;" onclick="openTcpFullView('reports')">Alle Berichte →</button>
+                                    </div>
                                 </div>
                                 <div id="pd-tcp-reports-list" style="display: flex; flex-direction: column; gap: 0.4rem;"></div>
                             </div>
@@ -942,6 +1018,8 @@
                     </div>
                     <div class="col-md-6"><label class="form-label">Farbe</label><input type="text" name="color" id="edit-color" class="form-control"></div>
                     <div class="col-md-6"><label class="form-label">Chip-Nr.</label><input type="text" name="chip_number" id="edit-chip" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label">Gewicht (kg)</label><input type="number" name="weight" id="edit-weight" class="form-control" step="0.1" min="0" max="2000" placeholder="z. B. 24.5"></div>
+                    <div class="col-md-6"><label class="form-label">Impfpass-Nummer</label><input type="text" name="passport_number" id="edit-passport" class="form-control" maxlength="100"></div>
                     <div class="col-md-6"><label class="form-label">Status</label>
                         <select name="status" id="edit-status" class="form-select">
                             <option value="aktiv">Aktiv</option>
@@ -953,8 +1031,25 @@
                         </select>
                     </div>
                 </div>
+                <div class="mt-3" id="edit-deceased-wrap" style="display:none;"><label class="form-label">Verstorben am</label><input type="date" name="deceased_date" id="edit-deceased" class="form-control"></div>
                 <div class="mt-3"><label class="form-label">Tierhalter</label><select name="owner_id" id="edit-owner" class="form-select"></select></div>
                 <div class="mt-3"><label class="form-label">Notizen</label><textarea name="notes" id="edit-notes" class="form-control" rows="3"></textarea></div>
+                <div class="mt-3 pt-2" style="border-top:1px solid var(--bs-border-color);">
+                    <div class="fw-semibold mb-2" style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--bs-secondary-color);">🛡️ Versicherung (optional)</div>
+                    <div class="row g-2">
+                        <div class="col-md-4"><label class="form-label">Versicherungsart</label>
+                            <select name="insurance_type" id="edit-ins-type" class="form-select">
+                                <option value="">— keine —</option>
+                                <option value="Tierkrankenversicherung">Tierkrankenversicherung</option>
+                                <option value="Tier-OP-Versicherung">Tier-OP-Versicherung</option>
+                                <option value="Tierhaftpflicht">Tierhaftpflicht</option>
+                                <option value="Sonstige">Sonstige</option>
+                            </select>
+                        </div>
+                        <div class="col-md-4"><label class="form-label">Gesellschaft</label><input type="text" name="insurance_company" id="edit-ins-company" class="form-control" placeholder="z. B. Allianz, AXA…"></div>
+                        <div class="col-md-4"><label class="form-label">Versicherungsnr. / Police</label><input type="text" name="insurance_policy" id="edit-ins-policy" class="form-control" placeholder="z. B. VN-123456789"></div>
+                    </div>
+                </div>
                 <div class="mt-3 pt-2" style="border-top:1px solid var(--bs-border-color);">
                     <div class="fw-semibold mb-2" style="font-size:0.78rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--bs-secondary-color);">🩺 Haustierarzt (optional)</div>
                     <div class="row g-2">
@@ -1662,6 +1757,50 @@ function _tcpErrHtml(detail, retryJs) {
          + (retryJs ? '<div style="margin-top:.8rem;"><button type="button" class="btn btn-secondary btn-sm" onclick="' + retryJs + '">Erneut versuchen</button></div>' : '')
          + '</div>';
 }
+/* ── Naturheilkunde im Modal: erfassen / bearbeiten / löschen (wie früher in der Akten-Seite) ── */
+function pdNatPid() { return currentPatientData && currentPatientData.patient ? currentPatientData.patient.id : null; }
+function pdNatFillTypes() {
+    var f = document.getElementById('pd-nat-form'); if (!f) return;
+    var sel = f.type_id, keep = sel.value, groups = {};
+    (window._pdNatTypes || []).forEach(function(t){ (groups[t.category || 'Allgemein'] = groups[t.category || 'Allgemein'] || []).push(t); });
+    var h = '<option value="">— Typ wählen oder unten eingeben —</option>';
+    Object.keys(groups).forEach(function(g){ h += '<optgroup label="'+esc(g)+'">' + groups[g].map(function(t){ return '<option value="'+t.id+'" data-name="'+esc(t.name)+'">'+esc(t.name)+'</option>'; }).join('') + '</optgroup>'; });
+    sel.innerHTML = h; sel.value = keep;
+}
+window.pdNatOpenForm = function(entry) {
+    var f = document.getElementById('pd-nat-form'); if (!f) return;
+    f.reset(); f.entry_id.value = entry ? entry.id : '';
+    document.getElementById('pd-nat-form-title').textContent = entry ? 'Maßnahme bearbeiten' : 'Neue Maßnahme erfassen';
+    f.type_id.disabled = !!entry; f.type_id.closest('div').style.display = entry ? 'none' : '';
+    f.entry_date.value = entry && entry.entry_date ? String(entry.entry_date).slice(0,10) : new Date().toISOString().slice(0,10);
+    if (entry) { ['therapy_type','agent','dosage','frequency','duration','notes'].forEach(function(k){ f[k].value = entry[k] || (k==='therapy_type' ? (entry.type_name||'') : ''); }); f.show_in_portal.checked = String(entry.show_in_portal)==='1'; }
+    f.style.display = ''; f.therapy_type.focus();
+};
+window.pdNatCloseForm = function() { var f = document.getElementById('pd-nat-form'); if (f) { f.reset(); f.style.display = 'none'; } };
+window.pdNatEdit = function(id) { var e = (window._pdNatEntries || []).find(function(x){ return parseInt(x.id) === id; }); if (e) pdNatOpenForm(e); };
+function pdNatReload() { var pid = pdNatPid(); if (!pid) return; _tcpLoaded = false; _tcpCache = null; loadTcpData(pid); }
+window.pdNatSave = function(ev) {
+    ev.preventDefault();
+    var f = ev.target, pid = pdNatPid(); if (!pid) return;
+    var fd = new FormData(f); fd.append('_csrf_token', window._pdNatCsrf || '{{ csrf_token }}');
+    var id = f.entry_id.value;
+    var url = '/patienten/'+pid+'/naturheilkunde' + (id ? '/'+encodeURIComponent(id)+'/bearbeiten' : '');
+    var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    fetch(url, {method:'POST', body:fd, headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (d.ok) { pdNatCloseForm(); pdNatReload(); } else { alert(d.error || 'Speichern fehlgeschlagen.'); } })
+        .catch(function(){ alert('Speichern fehlgeschlagen (Sitzung abgelaufen?).'); })
+        .finally(function(){ btn.disabled = false; });
+};
+window.pdNatDelete = function(id) {
+    var pid = pdNatPid(); if (!pid || !confirm('Maßnahme wirklich löschen?')) return;
+    var fd = new FormData(); fd.append('_csrf_token', window._pdNatCsrf || '{{ csrf_token }}');
+    fetch('/patienten/'+pid+'/naturheilkunde/'+id+'/loeschen', {method:'POST', body:fd, headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (d.ok) pdNatReload(); else alert(d.error || 'Löschen fehlgeschlagen.'); })
+        .catch(function(){ alert('Löschen fehlgeschlagen.'); });
+};
+
 function loadTcpData(patientId) {
     if (_tcpLoaded) return;
     _tcpLoaded = true;
@@ -1702,15 +1841,23 @@ function loadTcpData(patientId) {
 
             /* Naturheilkunde */
             var natural = data.natural || [];
-            if (natural.length && naturalSec && naturalList) {
+            window._pdNatEntries = natural; window._pdNatTypes = data.natural_types || []; window._pdNatCsrf = data.csrf_token || '{{ csrf_token }}';
+            if (naturalSec && naturalList) {
                 naturalSec.style.display = '';
+                pdNatFillTypes();
                 var hn = '';
-                natural.slice(0,4).forEach(function(e) {
+                if (!natural.length) hn = '<div style="font-size:0.78rem;color:var(--bs-secondary-color);padding:0.3rem 0;">Noch keine naturheilkundlichen Maßnahmen dokumentiert.</div>';
+                natural.forEach(function(e) {
                     var date2 = e.entry_date ? e.entry_date.substring(0,10).split('-').reverse().join('.') : '';
-                    hn += '<div style="display:flex;align-items:center;gap:0.5rem;padding:0.4rem 0.6rem;border-radius:7px;background:var(--bs-secondary-bg);border:1px solid var(--bs-border-color);margin-bottom:0.3rem;">';
-                    hn += '<svg width="12" height="12" fill="none" viewBox="0 0 24 24" style="flex-shrink:0;opacity:0.5;"><path stroke="currentColor" stroke-width="2" d="M12 2a10 10 0 010 20M12 2C6.5 2 2 6.5 2 12"/></svg>';
-                    hn += '<div style="flex:1;min-width:0;font-size:0.78rem;font-weight:600;">'+esc(e.type_name||e.custom_type||'')+'</div>';
-                    hn += '<span style="font-size:0.68rem;color:var(--bs-secondary-color);">'+esc(date2)+'</span>';
+                    var det = [e.agent, e.dosage, e.frequency, e.duration].filter(Boolean).map(esc).join(' · ');
+                    hn += '<div style="display:flex;align-items:flex-start;gap:0.5rem;padding:0.45rem 0.6rem;border-radius:7px;background:var(--bs-secondary-bg);border:1px solid var(--bs-border-color);margin-bottom:0.3rem;">';
+                    hn += '<span style="flex-shrink:0;">🌿</span>';
+                    hn += '<div style="flex:1;min-width:0;"><div style="font-size:0.78rem;font-weight:600;">'+esc(e.therapy_type||e.type_name||e.custom_type||'Naturheilkunde')+(String(e.show_in_portal)==='1'?' <span style="font-size:0.62rem;padding:1px 6px;border-radius:5px;background:rgba(34,197,94,.12);color:#22c55e;">Portal</span>':'')+'</div>'
+                        + (det ? '<div style="font-size:0.72rem;color:var(--bs-secondary-color);">'+det+'</div>' : '')
+                        + (e.notes ? '<div style="font-size:0.74rem;margin-top:0.15rem;white-space:pre-line;">'+esc(e.notes)+'</div>' : '') + '</div>';
+                    hn += '<span style="font-size:0.68rem;color:var(--bs-secondary-color);white-space:nowrap;">'+esc(date2)+'</span>';
+                    hn += '<button type="button" class="btn btn-sm btn-outline-secondary" style="font-size:0.68rem;padding:0.1rem 0.4rem;" onclick="pdNatEdit('+parseInt(e.id)+')" title="Bearbeiten">✎</button>';
+                    hn += '<button type="button" class="btn btn-sm btn-outline-danger" style="font-size:0.68rem;padding:0.1rem 0.4rem;" onclick="pdNatDelete('+parseInt(e.id)+')" title="Löschen">✕</button>';
                     hn += '</div>';
                 });
                 naturalList.innerHTML = hn;
@@ -1756,6 +1903,8 @@ function loadTcpData(patientId) {
 
             /* TCP Berichte */
             var reports = data.reports || [];
+            var repNew = document.getElementById('pd-tcp-report-new'); if (repNew) repNew.href = '/patienten/'+patientId+'/berichte/neu';
+            if (tcpRepSec && tcpRepList && !reports.length) { tcpRepSec.style.display = ''; tcpRepList.innerHTML = '<div style="font-size:0.78rem;color:var(--bs-secondary-color);padding:0.3rem 0;">Noch keine Therapieberichte vorhanden.</div>'; }
             if (reports.length && tcpRepSec && tcpRepList) {
                 tcpRepSec.style.display = '';
                 var hr = '';
@@ -2239,9 +2388,135 @@ function renderHwProgressChart(plans) {
     });
 }
 
+/* ── Einzel-Hausaufgaben + Therapieplan (früher nur in der Akten-Seite) ── */
+var _pdLhwCache = [], _pdLhwTpl = null;
+function pdLhwPid() { return currentPatientData && currentPatientData.patient ? currentPatientData.patient.id : null; }
+function pdLhwMsg(text, ok) {
+    var m = document.getElementById('pd-lhw-msg'); if (!m) return;
+    if (!text) { m.style.display = 'none'; return; }
+    m.textContent = text; m.style.display = '';
+    m.style.background = ok ? 'rgba(34,197,94,.12)' : 'rgba(220,53,69,.12)'; m.style.color = ok ? '#22c55e' : '#dc3545';
+}
+function pdLhwLoad(pid) {
+    var list = document.getElementById('pd-lhw-list'); if (!list) return;
+    var pdf = document.getElementById('pd-lhw-pdf'); if (pdf) pdf.href = '/patienten/'+pid+'/hausaufgaben/pdf';
+    var mailBtn = document.getElementById('pd-lhw-mail');
+    if (mailBtn) { var em = currentPatientData && currentPatientData.owner ? currentPatientData.owner.email : ''; mailBtn.style.display = em ? '' : 'none'; mailBtn.title = em ? ('An ' + em) : ''; }
+    pdLhwMsg('');
+    list.innerHTML = '<div style="font-size:.78rem;color:var(--bs-secondary-color);">Lade Hausaufgaben…</div>';
+    fetch('/api/patients/'+pid+'/homework', {headers:{'Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(hw) {
+            _pdLhwCache = Array.isArray(hw) ? hw : [];
+            if (!_pdLhwCache.length) { list.innerHTML = '<div style="font-size:.78rem;color:var(--bs-secondary-color);">Noch keine Einzel-Hausaufgaben zugewiesen.</div>'; return; }
+            list.innerHTML = _pdLhwCache.map(function(h) {
+                return '<div style="border:1px solid var(--bs-border-color);border-radius:8px;padding:.6rem .75rem;margin-bottom:.45rem;">'
+                    + '<div style="display:flex;justify-content:space-between;gap:.5rem;align-items:flex-start;"><div><div style="font-size:.82rem;font-weight:600;">'+esc((h.category_emoji||'')+' '+(h.title||''))+'</div>'
+                    + '<div style="font-size:.72rem;color:var(--bs-secondary-color);">'+esc([h.frequency_display, h.duration_display].filter(Boolean).join(' • '))+'</div></div>'
+                    + '<div style="display:flex;gap:.25rem;"><button type="button" class="btn btn-sm btn-outline-secondary" style="font-size:.68rem;padding:.1rem .4rem;" onclick="pdLhwEdit('+parseInt(h.id)+')" title="Bearbeiten">✎</button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-danger" style="font-size:.68rem;padding:.1rem .4rem;" onclick="pdLhwDelete('+parseInt(h.id)+')" title="Löschen">✕</button></div></div>'
+                    + (h.description ? '<div style="font-size:.76rem;color:var(--bs-secondary-color);margin-top:.25rem;white-space:pre-line;">'+esc(h.description)+'</div>' : '')
+                    + '<div style="font-size:.72rem;color:var(--bs-secondary-color);margin-top:.25rem;">📅 '+esc(h.start_date||'')+(h.end_date ? ' bis '+esc(h.end_date) : '')+(h.therapist_notes ? '<br>📝 '+esc(h.therapist_notes) : '')+'</div>'
+                    + (h.status === 'completed' ? '<span class="badge bg-success" style="font-size:.65rem;margin-top:.3rem;">✓ Erledigt</span>' : '')
+                    + '</div>';
+            }).join('');
+        })
+        .catch(function(){ list.innerHTML = '<div style="font-size:.78rem;color:#dc3545;">Hausaufgaben konnten nicht geladen werden.</div>'; });
+}
+function pdLhwLoadTemplates(cb) {
+    if (_pdLhwTpl) { cb(); return; }
+    fetch('/api/homework/templates', {headers:{'Accept':'application/json'}}).then(function(r){ return r.json(); })
+        .then(function(t){ _pdLhwTpl = Array.isArray(t) ? t : []; }).catch(function(){ _pdLhwTpl = []; }).finally(cb);
+}
+window.pdLhwOpenForm = function(hw) {
+    var f = document.getElementById('pd-lhw-form'); if (!f) return;
+    pdLhwLoadTemplates(function() {
+        var sel = f.homework_template_id;
+        sel.innerHTML = '<option value="">— Vordefinierte Hausaufgabe —</option><option value="custom">— Eigene Hausaufgabe —</option>' + _pdLhwTpl.map(function(t){ return '<option value="'+parseInt(t.id)+'">'+esc((t.category_emoji||'')+' '+t.title)+'</option>'; }).join('');
+        f.reset(); f.edit_id.value = hw ? hw.id : '';
+        f.start_date.value = new Date().toISOString().slice(0,10);
+        document.getElementById('pd-lhw-form-title').textContent = hw ? 'Hausaufgabe bearbeiten' : 'Hausaufgabe hinzufügen';
+        document.getElementById('pd-lhw-submit').textContent = hw ? 'Änderungen speichern' : 'Hausaufgabe zuweisen';
+        document.getElementById('pd-lhw-custom').style.display = hw ? '' : 'none';
+        if (hw) {
+            sel.value = 'custom';
+            f.title.value = hw.title || ''; f.description.value = hw.description || ''; f.category.value = hw.category || 'sonstiges';
+            f.frequency.value = hw.frequency || 'daily'; f.duration_value.value = hw.duration_value || 10; f.duration_unit.value = hw.duration_unit || 'minutes';
+            f.start_date.value = hw.start_date || ''; f.end_date.value = hw.end_date || ''; f.therapist_notes.value = hw.therapist_notes || '';
+        }
+        f.style.display = '';
+    });
+};
+window.pdLhwCloseForm = function() { var f = document.getElementById('pd-lhw-form'); if (f) { f.reset(); f.style.display = 'none'; } };
+window.pdLhwEdit = function(id) { var h = _pdLhwCache.find(function(x){ return parseInt(x.id) === id; }); if (h) pdLhwOpenForm(h); };
+window.pdLhwSave = function(ev) {
+    ev.preventDefault();
+    var f = ev.target, pid = pdLhwPid(); if (!pid) return;
+    if (!f.homework_template_id.value) { alert('Bitte eine Hausaufgabe auswählen oder „Eigene Hausaufgabe“ wählen.'); return; }
+    if (f.homework_template_id.value === 'custom' && !f.title.value.trim()) { alert('Bitte einen Titel eingeben.'); return; }
+    var fd = new FormData(f); fd.append('_csrf_token', '{{ csrf_token }}');
+    var editId = f.edit_id.value, btn = document.getElementById('pd-lhw-submit'); btn.disabled = true;
+    fetch('/api/patients/'+pid+'/homework', {method:'POST', body:fd, headers:{'Accept':'application/json'}})
+        .then(function(r){
+            if (!r.ok) throw new Error('save');
+            /* Es gibt keinen Update-Endpunkt: wie in der alten Akte die alte Aufgabe nach erfolgreichem Neu-Anlegen löschen */
+            if (editId) return fetch('/api/patients/'+pid+'/homework/'+editId, {method:'DELETE', headers:{'X-CSRF-Token':'{{ csrf_token }}'}});
+        })
+        .then(function(){ pdLhwCloseForm(); pdLhwMsg(editId ? 'Hausaufgabe aktualisiert.' : 'Hausaufgabe zugewiesen.', true); var p2 = pdLhwPid(); var m = document.getElementById('pd-lhw-msg').textContent; pdLhwLoad(p2); pdLhwMsg(m, true); })
+        .catch(function(){ alert('Fehler beim Speichern der Hausaufgabe.'); })
+        .finally(function(){ btn.disabled = false; });
+};
+window.pdLhwDelete = function(id) {
+    var pid = pdLhwPid(); if (!pid || !confirm('Hausaufgabe wirklich löschen?')) return;
+    fetch('/api/patients/'+pid+'/homework/'+id, {method:'DELETE', headers:{'X-CSRF-Token':'{{ csrf_token }}'}})
+        .then(function(r){ if (!r.ok) throw new Error(); pdLhwLoad(pid); })
+        .catch(function(){ alert('Fehler beim Löschen der Hausaufgabe.'); });
+};
+window.pdLhwToggleMeta = function(show) {
+    var box = document.getElementById('pd-lhw-meta'), pid = pdLhwPid(); if (!box || !pid) return;
+    var open = (show === undefined) ? box.style.display === 'none' : show;
+    box.style.display = open ? '' : 'none';
+    if (!open) return;
+    fetch('/api/patients/'+pid+'/homework/plan-meta', {headers:{'Accept':'application/json'}}).then(function(r){ return r.json(); }).then(function(m) {
+        m = (m && typeof m === 'object') ? m : {};
+        document.getElementById('pd-lhw-m-grundsaetze').value     = m.physiotherapeutische_grundsaetze || '';
+        document.getElementById('pd-lhw-m-kurzziele').value       = m.kurzfristige_ziele || '';
+        document.getElementById('pd-lhw-m-langziele').value       = m.langfristige_ziele || '';
+        document.getElementById('pd-lhw-m-therapiemittel').value  = m.therapiemittel || '';
+        document.getElementById('pd-lhw-m-beachte').value         = m.beachte_hinweise || '';
+        document.getElementById('pd-lhw-m-wiedervorstellung').value = m.wiedervorstellung_date || '';
+        document.getElementById('pd-lhw-m-therapeut').value       = m.therapist_name || '';
+    }).catch(function(){});
+};
+window.pdLhwSaveMeta = function(btn) {
+    var pid = pdLhwPid(); if (!pid) return;
+    var fd = new FormData(); fd.append('_csrf_token', '{{ csrf_token }}');
+    [['physiotherapeutische_grundsaetze','grundsaetze'],['kurzfristige_ziele','kurzziele'],['langfristige_ziele','langziele'],['therapiemittel','therapiemittel'],['beachte_hinweise','beachte'],['wiedervorstellung_date','wiedervorstellung'],['therapist_name','therapeut']]
+        .forEach(function(k){ fd.append(k[0], document.getElementById('pd-lhw-m-'+k[1]).value); });
+    btn.disabled = true;
+    fetch('/api/patients/'+pid+'/homework/plan-meta', {method:'POST', body:fd, headers:{'Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ if (d.success) { pdLhwToggleMeta(false); pdLhwMsg('Therapieplan gespeichert.', true); } else { alert('Fehler beim Speichern: ' + (d.error || 'Unbekannter Fehler')); } })
+        .catch(function(e){ alert('Fehler beim Speichern.'); })
+        .finally(function(){ btn.disabled = false; });
+};
+window.pdLhwMail = function() {
+    var pid = pdLhwPid(); if (!pid) return;
+    var em = currentPatientData && currentPatientData.owner ? currentPatientData.owner.email : '';
+    if (!confirm('Hausaufgaben (Therapieplan-PDF) per E-Mail an ' + em + ' senden?')) return;
+    var btn = document.getElementById('pd-lhw-mail'); btn.disabled = true;
+    var fd = new FormData(); fd.append('_csrf_token', '{{ csrf_token }}');
+    fetch('/patienten/'+pid+'/hausaufgaben/email', {method:'POST', body:fd, headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'}})
+        .then(function(r){ return r.json(); })
+        .then(function(d){ pdLhwMsg(d.ok ? d.message : (d.error || 'E-Mail konnte nicht gesendet werden.'), !!d.ok); })
+        .catch(function(){ pdLhwMsg('E-Mail konnte nicht gesendet werden.', false); })
+        .finally(function(){ btn.disabled = false; });
+};
+
 function loadHwPlans(patientId) {
     if (_hwLoaded) return;
     _hwLoaded = true;
+    pdLhwLoad(patientId);
     var container = document.getElementById('pd-hw-plans-list');
     fetch('/api/patients/'+patientId+'/plans', {headers:{'Accept':'application/json'}})
         .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d};});})
@@ -2331,6 +2606,10 @@ function openPatientModal(patientId) {
                 detail('Tierart', p.species) + detail('Rasse', p.breed) +
                 detail('Geschlecht', p.gender) + detail('Geb.', p.birth_date ? fmtDate(p.birth_date) : null) +
                 detail('Farbe', p.color) + detail('Chip-Nr.', p.chip_number) +
+                detail('Gewicht', (p.weight!==null && p.weight!==undefined && p.weight!=='' && parseFloat(p.weight)>0) ? String(parseFloat(p.weight)).replace('.', ',') + ' kg' : null) +
+                detail('Impfpass-Nr.', p.passport_number) +
+                detail('Verstorben am', p.deceased_date ? fmtDate(p.deceased_date) : null) +
+                ((p.insurance_type || p.insurance_company || p.insurance_policy) ? '<div style="grid-column:1/-1;border-top:1px solid var(--bs-border-color);padding-top:0.5rem;margin-top:0.2rem;"><div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--bs-secondary-color);margin-bottom:0.3rem;">🛡️ Versicherung</div>'+(p.insurance_type?'<div style="font-size:0.82rem;font-weight:600;">'+esc(p.insurance_type)+'</div>':'')+(p.insurance_company?'<div style="font-size:0.78rem;color:var(--bs-secondary-color);">'+esc(p.insurance_company)+'</div>':'')+(p.insurance_policy?'<div style="font-size:0.75rem;color:var(--bs-secondary-color);">Police: '+esc(p.insurance_policy)+'</div>':'')+'</div>' : '') +
                 (p.notes ? '<div style="grid-column:1/-1;border-top:1px solid var(--bs-border-color);padding-top:0.4rem;margin-top:0.1rem;"><span>Notizen</span><div style="font-size:0.78rem;line-height:1.5;color:var(--bs-secondary-color);">'+esc(p.notes)+'</div></div>' : '') +
                 (p.vet_name ? '<div style="grid-column:1/-1;border-top:1px solid var(--bs-border-color);padding-top:0.5rem;margin-top:0.2rem;"><div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--bs-secondary-color);margin-bottom:0.3rem;">🩺 Haustierarzt</div><div style="font-size:0.82rem;font-weight:600;">'+esc(p.vet_name)+'</div>'+(p.vet_phone?'<div style="font-size:0.78rem;color:var(--bs-secondary-color);">'+esc(p.vet_phone)+'</div>':'')+(p.vet_address?'<div style="font-size:0.75rem;color:var(--bs-secondary-color);white-space:pre-line;">'+esc(p.vet_address)+'</div>':'')+'</div>' : '');
 
@@ -2630,6 +2909,16 @@ if (pdEditBtn) {
         document.getElementById('edit-vet-phone').value = p.vet_phone||'';
         document.getElementById('edit-vet-address').value = p.vet_address||'';
         document.getElementById('edit-notes').value     = p.notes||'';
+        document.getElementById('edit-weight').value    = (p.weight!==null && p.weight!==undefined && p.weight!=='') ? String(parseFloat(p.weight)) : '';
+        document.getElementById('edit-passport').value  = p.passport_number||'';
+        document.getElementById('edit-ins-company').value = p.insurance_company||'';
+        document.getElementById('edit-ins-policy').value  = p.insurance_policy||'';
+        (function(){ var it=document.getElementById('edit-ins-type'), v=p.insurance_type||'', found=false;
+            for (var i=0;i<it.options.length;i++){ if(it.options[i].dataset.custom){ it.remove(i); i--; continue; } if(it.options[i].value===v){found=true;} }
+            if (v && !found) { var o=document.createElement('option'); o.value=v; o.textContent=v; o.dataset.custom='1'; it.appendChild(o); }
+            it.value=v; })();
+        document.getElementById('edit-deceased').value  = p.deceased_date ? String(p.deceased_date).slice(0,10) : '';
+        document.getElementById('edit-deceased-wrap').style.display = (p.status==='verstorben' || p.deceased_date) ? '' : 'none';
         var gSel=document.getElementById('edit-gender'); for(var i=0;i<gSel.options.length;i++) gSel.options[i].selected=gSel.options[i].value===(p.gender||'unbekannt');
         var sSel=document.getElementById('edit-status'); for(var i=0;i<sSel.options.length;i++) sSel.options[i].selected=sSel.options[i].value===(p.status||'aktiv');
         var oSel=document.getElementById('edit-owner');
@@ -2688,6 +2977,8 @@ if (editModalEl) {
 
 /* Edit form AJAX */
 var editForm = document.getElementById('edit-patient-form');
+(function(){ var st=document.getElementById('edit-status'); if(!st) return;
+    st.addEventListener('change', function(){ var w=document.getElementById('edit-deceased-wrap'); if(w && st.value==='verstorben') w.style.display=''; }); })();
 if (editForm) {
     editForm.addEventListener('submit', function(e) {
         e.preventDefault();

@@ -332,6 +332,15 @@ class PatientController extends Controller
             'deceased_date'     => $this->post('deceased_date', null) ?: null,
         ];
 
+        /* Felder, die ein Formular gar nicht mitschickt, NICHT leeren, sondern den gespeicherten Wert behalten.
+         * (Das Patienten-Modal hatte z. B. kein Gewicht/Impfpass/Versicherung → Speichern hat diese Werte gelöscht.) */
+        foreach (['weight', 'passport_number', 'insurance_type', 'insurance_company', 'insurance_policy',
+                  'vet_name', 'vet_phone', 'vet_address', 'deceased_date', 'notes', 'birth_date', 'chip_number', 'color'] as $keepField) {
+            if (!array_key_exists($keepField, $_POST) && array_key_exists($keepField, $patient)) {
+                $data[$keepField] = $patient[$keepField];
+            }
+        }
+
         /* ── Photo upload (optional, included in edit modal form) ── */
         if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
             $destination = tenant_storage_path('patients/' . (int)$params['id']);
@@ -1374,6 +1383,7 @@ class PatientController extends Controller
 
         $owner = $patient['owner_id'] ? $this->ownerService->findById((int)$patient['owner_id']) : null;
         if (!$owner || empty($owner['email'])) {
+            if ($this->isAjax()) { $this->json(['ok' => false, 'error' => 'Keine E-Mail-Adresse beim Tierhalter hinterlegt.'], 422); return; }
             $this->session->flash('error', 'Kein E-Mail-Adresse beim Tierhalter hinterlegt.');
             $this->redirect("/patienten/{$params['id']}?tab=hausaufgaben");
             return;
@@ -1397,6 +1407,14 @@ class PatientController extends Controller
 
         $pdfBytes = $this->pdfService->generateHomeworkPdf($plan, $tasks, $owner, $patient);
         $sent     = $this->mailService->sendHomework($patient, $owner, $pdfBytes);
+
+        if ($this->isAjax()) {
+            $err = $sent ? '' : $this->mailService->getLastError();
+            $this->json($sent
+                ? ['ok' => true, 'message' => 'Hausaufgaben an ' . $owner['email'] . ' gesendet.']
+                : ['ok' => false, 'error' => 'E-Mail konnte nicht gesendet werden.' . ($err ? ': ' . $err : '')]);
+            return;
+        }
 
         if ($sent) {
             $this->session->flash('success', 'Hausaufgaben erfolgreich per E-Mail gesendet.');
