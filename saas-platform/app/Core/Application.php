@@ -118,8 +118,98 @@ class Application
         $view->addGlobal('platform_url', $config->get('platform.url', ''));
         $view->addGlobal('app_url',      $config->get('platform.app_url', ''));
 
+        $this->registerSeoFunctions($view);
+
         $this->router = new Router($this->container);
         $this->registerRoutes($config, $session);
+    }
+
+    // ── Agent-Readiness (therapano.de) ───────────────────────────────────────
+
+    /** Normalisierter Pfad der aktuellen Anfrage (ohne Query, ohne .md). */
+    private function currentPublicPath(): string
+    {
+        $path = (string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+        $path = '/' . ltrim($path, '/');
+        if ($path === '/index.md') {
+            return '/';
+        }
+        if (str_ends_with($path, '.md')) {
+            $path = substr($path, 0, -3);
+        }
+        return $path === '' ? '/' : $path;
+    }
+
+    private static function isPublicMarketingPath(string $path): bool
+    {
+        if (isset(\Saas\Services\AgentReadyService::PUBLIC_PAGES[$path])) {
+            return true;
+        }
+        return (bool)preg_match('#^/(register|legal)/[a-z0-9_-]+$#i', $path)
+            && $path !== '/register/payment-success';
+    }
+
+    private function registerSeoFunctions(View $view): void
+    {
+        $base = \Saas\Services\AgentReadyService::BASE_URL;
+        $view->addFunction('seo_canonical', fn(): string => $base . $this->currentPublicPath());
+        $view->addFunction('seo_markdown_url', function (): string {
+            $p = $this->currentPublicPath();
+            return $p === '/' ? '/index.md' : $p . '.md';
+        });
+        $view->addFunction('seo_jsonld', function (string $title = ''): string {
+            try {
+                $svc = $this->container->get(\Saas\Services\AgentReadyService::class);
+                return $svc->jsonLd($this->currentPublicPath(), $title);
+            } catch (\Throwable) {
+                return '{}';
+            }
+        }, ['is_safe' => ['html']]);
+    }
+
+    /**
+     * Content-Negotiation: liefert öffentliche Seiten als Markdown, wenn
+     * `Accept: text/markdown` bevorzugt wird oder die URL auf `.md` endet.
+     * Setzt außerdem den RFC-8288-Link-Header. Gibt true zurück, wenn die
+     * Antwort nach Markdown konvertiert werden soll.
+     */
+    private function prepareAgentNegotiation(): bool
+    {
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        if (str_starts_with($host, 'app.') || ($method !== 'GET' && $method !== 'HEAD')) {
+            return false;
+        }
+        $rawPath = '/' . ltrim((string)parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
+        $path    = $this->currentPublicPath();
+        if (!self::isPublicMarketingPath($path)) {
+            return false;
+        }
+
+        $mdUrl = $path === '/' ? '/index.md' : $path . '.md';
+        header('Link: </llms.txt>; rel="describedby"; type="text/plain", <' . $mdUrl . '>; rel="alternate"; type="text/markdown"', false);
+        header('Vary: Accept', false);
+
+        $wantsMd = str_ends_with($rawPath, '.md');
+        if (!$wantsMd) {
+            $mdQ = $htmlQ = -1.0;
+            foreach (explode(',', (string)($_SERVER['HTTP_ACCEPT'] ?? '')) as $part) {
+                $bits = array_map('trim', explode(';', $part));
+                $type = strtolower(array_shift($bits));
+                $q = 1.0;
+                foreach ($bits as $b) {
+                    if (str_starts_with($b, 'q=')) { $q = (float)substr($b, 2); }
+                }
+                if ($type === 'text/markdown' || $type === 'text/x-markdown') { $mdQ = max($mdQ, $q); }
+                if ($type === 'text/html' || $type === 'application/xhtml+xml') { $htmlQ = max($htmlQ, $q); }
+            }
+            $wantsMd = $mdQ > 0 && $mdQ >= $htmlQ;
+        }
+        if ($wantsMd) {
+            $query = (string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_QUERY);
+            $_SERVER['REQUEST_URI'] = $path . ($query !== '' ? '?' . $query : '');
+        }
+        return $wantsMd;
     }
 
     private function registerRoutes(Config $config, Session $session): void
@@ -154,10 +244,35 @@ class Application
 
     public function run(): void
     {
+        $markdown = false;
+        try {
+            $markdown = $this->prepareAgentNegotiation();
+        } catch (\Throwable) {
+            $markdown = false;
+        }
+        if ($markdown) {
+            ob_start();
+        }
         try {
             $this->router->dispatch();
         } catch (\Throwable $e) {
             $this->handleException($e);
+        }
+        if ($markdown) {
+            $out = (string)ob_get_clean();
+            $isHtml = true;
+            foreach (headers_list() as $h) {
+                if (stripos($h, 'content-type:') === 0 && stripos($h, 'text/html') === false) {
+                    $isHtml = false;
+                }
+            }
+            if ($isHtml && http_response_code() === 200 && !headers_sent()) {
+                header('Content-Type: text/markdown; charset=utf-8');
+                $url = \Saas\Services\AgentReadyService::BASE_URL . $this->currentPublicPath();
+                $out = \Saas\Services\AgentReadyService::htmlToMarkdown($out, $url);
+                header('X-Markdown-Tokens: ' . (int)ceil(strlen($out) / 4));
+            }
+            echo $out;
         }
     }
 

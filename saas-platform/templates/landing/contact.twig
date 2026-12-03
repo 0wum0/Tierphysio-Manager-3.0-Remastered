@@ -1,0 +1,49 @@
+{% extends 'layouts/landing.twig' %}
+
+{% block title %}Kontakt – TheraPano{% endblock %}
+{% block meta_description %}Kontakt zu TheraPano: E-Mail, Telefon und Anschrift. Fragen zur Praxis-Software für Tierphysiotherapie, Tierheilpraktiker und Hundeschulen.{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container" style="max-width:860px;">
+        <h1 class="section-title mb-3">Kontakt</h1>
+        <p class="mb-5" style="font-size:1.05rem;">Du hast Fragen zu TheraPano, zu den Tarifen oder zum Umstieg von deiner bisherigen Software? Melde dich gern direkt bei uns.</p>
+
+        <div class="row g-4" itemscope itemtype="https://schema.org/Organization">
+            <meta itemprop="name" content="{{ company.name }}">
+            <div class="col-md-6">
+                <div class="p-4 h-100" style="border:1px solid rgba(255,255,255,.1);border-radius:1rem;">
+                    <h2 class="h5 mb-3"><i class="bi bi-envelope me-2"></i>E-Mail</h2>
+                    <a href="mailto:{{ company.email }}" itemprop="email">{{ company.email }}</a>
+                    {% if company.phone %}
+                    <h2 class="h5 mt-4 mb-3"><i class="bi bi-telephone me-2"></i>Telefon</h2>
+                    <a href="tel:{{ tel_href }}" itemprop="telephone">{{ company.phone }}</a>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="p-4 h-100" style="border:1px solid rgba(255,255,255,.1);border-radius:1rem;">
+                    <h2 class="h5 mb-3"><i class="bi bi-geo-alt me-2"></i>Anschrift</h2>
+                    <address class="mb-0" itemprop="address" itemscope itemtype="https://schema.org/PostalAddress">
+                        {{ company.name }}<br>
+                        {% if company.owner %}{{ company.owner }}<br>{% endif %}
+                        {% if company.street %}<span itemprop="streetAddress">{{ company.street }}</span><br>{% endif %}
+                        {% if company.zip or company.city %}<span itemprop="postalCode">{{ company.zip }}</span> <span itemprop="addressLocality">{{ company.city }}</span><br>{% endif %}
+                        <span itemprop="addressCountry">{{ company.country }}</span>
+                    </address>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-5">
+            <h2 class="h5 mb-3">Schneller Einstieg</h2>
+            <ul>
+                <li><a href="/demo">Live-Demo ansehen</a></li>
+                <li><a href="/register">Kostenlos testen &amp; Tarife vergleichen</a></li>
+                <li><a href="/ueber-uns">Über TheraPano</a></li>
+                <li><a href="/impressum">Impressum</a></li>
+            </ul>
+        </div>
+    </div>
+</section>
+{% endblock %}

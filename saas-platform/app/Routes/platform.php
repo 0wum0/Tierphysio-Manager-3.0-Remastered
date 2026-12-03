@@ -7,6 +7,21 @@ use Saas\Controllers\TenantAccountController;
 use Saas\Controllers\RegistrationController;
 use Saas\Controllers\LegalController;
 use Saas\Controllers\DemoController;
+use Saas\Controllers\AgentReadyController;
+
+// ── Agent-Readiness (robots, Sitemap, llms.txt, MCP) ────────────────────────
+// Markdown-Fassungen (/index.md, /impressum.md …) werden in Application::run()
+// auf die HTML-Route umgeschrieben und dort nach Markdown konvertiert.
+$router->get('/robots.txt',                        [AgentReadyController::class, 'robots']);
+$router->get('/sitemap.xml',                       [AgentReadyController::class, 'sitemap']);
+$router->get('/llms.txt',                          [AgentReadyController::class, 'llms']);
+$router->get('/.well-known/mcp/server-card.json',  [AgentReadyController::class, 'serverCard']);
+$router->get('/.well-known/mcp.json',              [AgentReadyController::class, 'serverCard']);
+$router->post('/mcp',                              [AgentReadyController::class, 'mcp']);
+$router->get('/mcp',                               [AgentReadyController::class, 'mcpInfo']);
+$router->options('/mcp',                           [AgentReadyController::class, 'mcpOptions']);
+$router->get('/ueber-uns',                         [AgentReadyController::class, 'about']);
+$router->get('/kontakt',                           [AgentReadyController::class, 'contact']);
 
 // ── Landing Page ────────────────────────────────────────────────────────────
 $router->get('/', [TenantAuthController::class, 'landing']);

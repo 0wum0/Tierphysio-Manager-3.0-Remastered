@@ -13,6 +13,11 @@
     <link href="/css/bootstrap.min.css" rel="stylesheet">
     <link href="/css/bootstrap-icons.min.css" rel="stylesheet">
     <link href="/css/public-pro.css?v=1" rel="stylesheet">
+    <link rel="canonical" href="{{ seo_canonical() }}">
+    <link rel="alternate" type="text/markdown" href="{{ seo_markdown_url() }}" title="Markdown-Fassung">
+    <link rel="describedby" type="text/plain" href="/llms.txt" title="llms.txt">
+    <link rel="icon" type="image/svg+xml" href="/logo.svg">
+    <script type="application/ld+json">{{ seo_jsonld(page_title ?? '') }}</script>
     {% block styles %}{% endblock %}
 </head>
 <body class="pp-body">
@@ -77,7 +82,7 @@
             </div>
             <div class="col-6 col-lg-2">
                 <h6>Rechtliches</h6>
-                <a class="fl" href="/impressum">Impressum</a><a class="fl" href="/datenschutz">Datenschutz</a><a class="fl" href="/legal/agb">AGB</a><a class="fl" href="/legal/av-vertrag">AV-Vertrag</a>
+                <a class="fl" href="/ueber-uns">Über uns</a><a class="fl" href="/kontakt">Kontakt</a><a class="fl" href="/impressum">Impressum</a><a class="fl" href="/datenschutz">Datenschutz</a><a class="fl" href="/legal/agb">AGB</a><a class="fl" href="/legal/av-vertrag">AV-Vertrag</a>
             </div>
         </div>
         <div class="legal"><span>&copy; {{ "now"|date("Y") }} TheraPano. Alle Rechte vorbehalten.</span><span>Entwickelt für das Wohl von Tier und Therapeut.</span></div>
@@ -87,5 +92,32 @@
 <script src="/js/bootstrap.bundle.min.js"></script>
 <script src="/js/public-pro.js?v=1" defer></script>
 {% block scripts %}{% endblock %}
+<script>
+/* WebMCP: Werkzeuge für KI-Agenten im Browser (navigator.modelContext) */
+(function () {
+    var mc = navigator.modelContext;
+    if (!mc || typeof mc.registerTool !== 'function') return;
+    function rpc(name) {
+        return fetch('/mcp', {method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
+            body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: name, arguments: {}}})})
+            .then(function (r) { return r.json(); })
+            .then(function (j) { return j.result || {content: [{type: 'text', text: 'Fehler beim Abruf.'}], isError: true}; });
+    }
+    var none = {type: 'object', properties: {}};
+    try {
+        mc.registerTool({name: 'get_pricing', description: 'Aktuelle TheraPano-Tarife mit Preisen und Registrierungslinks abrufen.', inputSchema: none, annotations: {readOnlyHint: true}, execute: function () { return rpc('get_pricing'); }});
+        mc.registerTool({name: 'get_contact', description: 'Kontaktdaten von TheraPano (E-Mail, Telefon, Adresse) abrufen.', inputSchema: none, annotations: {readOnlyHint: true}, execute: function () { return rpc('get_contact'); }});
+        mc.registerTool({name: 'get_product_info', description: 'Überblick über TheraPano: Zielgruppe, Funktionen, Seiten.', inputSchema: none, annotations: {readOnlyHint: true}, execute: function () { return rpc('get_product_info'); }});
+        mc.registerTool({name: 'open_page', description: 'Eine öffentliche TheraPano-Seite öffnen.',
+            inputSchema: {type: 'object', properties: {page: {type: 'string', enum: ['start', 'preise', 'demo', 'registrieren', 'kontakt', 'ueber-uns', 'impressum', 'datenschutz']}}, required: ['page']},
+            execute: function (a) {
+                var map = {start: '/', preise: '/#pricing', demo: '/demo', registrieren: '/register', kontakt: '/kontakt', 'ueber-uns': '/ueber-uns', impressum: '/impressum', datenschutz: '/datenschutz'};
+                var url = map[(a && a.page) || 'start'] || '/';
+                window.location.href = url;
+                return {content: [{type: 'text', text: 'Öffne ' + url}]};
+            }});
+    } catch (e) { /* Browser ohne vollständige WebMCP-Unterstützung */ }
+})();
+</script>
 </body>
 </html>

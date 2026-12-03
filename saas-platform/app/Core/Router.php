@@ -20,6 +20,11 @@ class Router
         $this->routes[] = ['POST', $path, $handler];
     }
 
+    public function options(string $path, array|callable $handler): void
+    {
+        $this->routes[] = ['OPTIONS', $path, $handler];
+    }
+
     public function loadRoutes(string $file): void
     {
         $router = $this;

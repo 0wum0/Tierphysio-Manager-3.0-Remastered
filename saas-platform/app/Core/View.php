@@ -96,6 +96,11 @@ class View
         return $this->twig->render($template, $data);
     }
 
+    public function addFunction(string $name, callable $fn, array $options = []): void
+    {
+        $this->twig->addFunction(new TwigFunction($name, $fn, $options));
+    }
+
     public function addGlobal(string $key, mixed $value): void
     {
         $this->twig->addGlobal($key, $value);

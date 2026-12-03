@@ -1,0 +1,38 @@
+{% extends 'layouts/landing.twig' %}
+
+{% block title %}Über TheraPano – Praxis-Software aus der Praxis{% endblock %}
+{% block meta_description %}Wer hinter TheraPano steht und warum es die Praxis-Software für Tierphysiotherapeuten, Tierheilpraktiker und Hundeschulen gibt.{% endblock %}
+
+{% block content %}
+<section class="py-5">
+    <div class="container" style="max-width:860px;">
+        <h1 class="section-title mb-4">Über TheraPano</h1>
+
+        <p style="font-size:1.05rem;">TheraPano ist eine Praxis-Software für Tierphysiotherapeuten, Tierheilpraktiker, mobile Praxen und Hundeschulen. Sie entsteht in enger Zusammenarbeit mit Praxen aus dem Alltag &ndash; jede Funktion soll Zeit sparen, damit mehr Zeit für das Tier bleibt.</p>
+
+        <h2 class="h4 mt-5 mb-3">Was TheraPano kann</h2>
+        <ul>
+            <li>Patientenakte mit Behandlungsverlauf, Befunden, Fotos und Dokumenten</li>
+            <li>Terminplanung mit Kalender-Synchronisation</li>
+            <li>GoBD-konforme Rechnungen, Storno und Mahnwesen</li>
+            <li>Therapieverlauf (TCP) mit Schmerz- und Beweglichkeitswerten</li>
+            <li>3D-Schmerzanalyse für Hund, Katze und Pferd</li>
+            <li>Online-Anmeldung mit Anamnesebogen und Befund-Upload</li>
+            <li>Besitzerportal mit Hausaufgaben und Terminen</li>
+            <li>Kurs- und Gruppenverwaltung für Hundeschulen</li>
+        </ul>
+
+        <h2 class="h4 mt-5 mb-3">Sicherheit &amp; Datenschutz</h2>
+        <p>Alle Daten liegen auf Servern in der EU. Jede Praxis hat einen eigenen, getrennten Datenbereich. Die Verbindung ist durchgehend SSL-verschlüsselt, ein Auftragsverarbeitungsvertrag (AVV) ist für alle Kunden verfügbar.</p>
+
+        <h2 class="h4 mt-5 mb-3">Wer steht dahinter?</h2>
+        <p>{{ company.name }}{% if company.owner %} &ndash; verantwortlich: {{ company.owner }}{% endif %}{% if company.city %}, {{ company.city }}{% endif %}.</p>
+        <p>Fragen? <a href="/kontakt">Schreib uns</a> oder direkt an <a href="mailto:{{ company.email }}">{{ company.email }}</a>.</p>
+
+        <p class="mt-5">
+            <a href="/register" class="btn-nav-primary">Kostenlos testen</a>
+            <a href="/demo" class="btn-nav-outline ms-2">Live-Demo</a>
+        </p>
+    </div>
+</section>
+{% endblock %}
