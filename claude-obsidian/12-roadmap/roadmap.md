@@ -22,7 +22,7 @@ Produktidee → Entscheidung → Implementierung → Brain-Update.
 
 ## Priorisierte Roadmap
 
-**Zuletzt aktualisiert:** 2026-05-12  
+**Zuletzt aktualisiert:** 2026-12-03  
 **Quelle:** [[00-start/open-items]] + Feature-Detailseiten.
 
 | Prioritaet | Thema | Status | Referenz |
@@ -47,6 +47,33 @@ Produktidee → Entscheidung → Implementierung → Brain-Update.
 | P0 | Veterinary Anatomy Engine: Status-Korrektur "blocked" → "implemented", Marketing/Vertrieb informieren | released 2026-07-01 (Doku-Fix) | [[07-features/veterinary-anatomy-engine]] |
 | P2 | Portal-Checkliste: Backend-Controller identifizieren und Funktionsumfang dokumentieren | open, aus Vollaudit 2026-07-01 | [[07-features/portal-checkliste]] |
 | P2 | Weiterer Vollaudit-Sweep: restliche `plugins/*` und `app/Controllers/*` systematisch gegen 07-features abgleichen (bisher nur Stichprobe der auffaelligsten Luecken) | open | [[07-features/README]] |
+
+## Roadmap Dezember 2026 (Entscheidung Florian, 03.12.2026)
+
+Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapano-vs-theratap]], Rückmeldungen Praxis Wenzel.
+
+### In Arbeit (beauftragt)
+| Prio | Thema | Status | Notiz |
+|---|---|---|---|
+| P0 | Automatisches Einspielen (GitHub → Hostinger) + automatische Tests + Live-Prüfung nach Deploy | in_progress | Anlass: Live-Stand hing tagelang beim 02.12. |
+| P1 | Befund-Upload im Anamnesebogen (Röntgen/Befunde durch Tierhalter) | in_progress | Offener Wunsch Praxis Wenzel |
+| P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | in_progress | |
+| P1 | Diktat per Sprache → KI füllt Befund/Notiz | in_progress | KI-Anbindung (Groq/Gemini) vorhanden, Spracherkennung fehlt |
+| P1 | Tourenplanung Hausbesuche (Karte + optimierte Route) | in_progress | TheraTap hat das |
+| P1 | Online-Zahlung im Besitzerportal (Zahllink PayPal/Stripe der Praxis + Zahlungs-QR auf Rechnung) | in_progress | ersetzt alten P1-Punkt „Zahlung im Portal" |
+
+### Geplant (noch nicht beauftragt)
+| Prio | Thema | Status | Warum |
+|---|---|---|---|
+| P0 | Zuverlässiger E-Mail-Versanddienst (EU-Anbieter, z. B. Brevo/Postmark/Mailjet) mit Zustellnachweis | planned | Free-Hostinger-Postfach lehnte am 03.12. einmal ab („data not accepted"); Support-/Erinnerungs-Mails hängen daran |
+| P0 | Datensicherung pro Praxis (täglich) + geprobte Wiederherstellung | planned | Datenverlust nach DB-Rücksprung Oktober 2026 (Wenzel, Nella Delago) |
+| P1 | Zwei-Faktor-Anmeldung (TOTP) für Praxis-Nutzer und SaaS-Admin | planned | nicht vorhanden (Code geprüft 03.12.) |
+| P1 | Terminerinnerung per SMS/WhatsApp an Tierhalter | planned | weniger Ausfälle; bisher nur E-Mail, kein SMS-Code vorhanden |
+| P2 | Online-Buchung als einbettbares Website-Widget + Selbst-Absage durch Kunden | planned | TheraTap ausgereifter |
+| P2 | Stempel-/Zehnerkarten für alle Behandlungsarten (automatisch bei Terminabschluss) | planned | bisher nur Hundeschul-Pakete |
+| P2 | Praxis-Auswertungen: Auslastung, Stammkunden, Einzugsgebiet-Karte, Heatmap | planned | |
+| P2 | Mehrere Therapeuten: eigener Kalender je Therapeut + Team-Vergleich | planned | |
+| P3 | E-Rechnung (XRechnung) | planned | nur nötig bei Rechnungen an Firmen/Behörden, nicht an private Tierhalter |
 
 ## TODOs
 - Nach jedem Fix Status in dieser Tabelle und in [[00-start/open-items]] synchronisieren.
