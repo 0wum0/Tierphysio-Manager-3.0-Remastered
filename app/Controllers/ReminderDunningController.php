@@ -85,7 +85,16 @@ class ReminderDunningController extends Controller
             'created_by' => (int)$this->session->get('user_id'),
         ];
 
-        $reminderId = $this->repo->createReminder($data);
+        try {
+            $reminderId = $this->repo->createReminder($data);
+        } catch (\Throwable $e) {
+            error_log('[Mahnwesen] Erinnerung anlegen (Rechnung #' . $invoiceId . '): ' . $e->getMessage());
+            $msg = 'Die Erinnerung konnte nicht gespeichert werden (' . mb_substr($e->getMessage(), 0, 160) . ')';
+            if ($this->isAjax()) { $this->json(['ok' => false, 'message' => $msg]); }
+            $this->session->flash('error', $msg);
+            $this->redirect('/rechnungen');
+            return;
+        }
 
         /* Immediately send if owner has email */
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;
@@ -230,7 +239,14 @@ class ReminderDunningController extends Controller
             'created_by' => (int)$this->session->get('user_id'),
         ];
 
-        $dunningId = $this->repo->createDunning($data);
+        try {
+            $dunningId = $this->repo->createDunning($data);
+        } catch (\Throwable $e) {
+            error_log('[Mahnwesen] Mahnung anlegen (Rechnung #' . $invoiceId . '): ' . $e->getMessage());
+            $this->session->flash('error', 'Die Mahnung konnte nicht gespeichert werden (' . mb_substr($e->getMessage(), 0, 160) . ')');
+            $this->redirect('/rechnungen');
+            return;
+        }
 
         /* Immediately send if owner has email */
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;

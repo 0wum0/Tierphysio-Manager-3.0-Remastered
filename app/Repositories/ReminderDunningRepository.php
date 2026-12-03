@@ -15,6 +15,24 @@ class ReminderDunningRepository
         return $this->db->prefix($table);
     }
 
+    /**
+     * created_by hat einen Fremdschlüssel auf die Benutzertabelle der Praxis (Migration 023).
+     * Gibt es die Benutzer-ID dort nicht (0/leer, Login über den Admin, Daten nach dem
+     * Datenbank-Rücksprung), lehnt MySQL das INSERT ab → früher Fehler 500 beim Anlegen.
+     * Dann wird der Eintrag ohne Ersteller gespeichert (NULL ist erlaubt).
+     */
+    private function safeCreatedBy(mixed $userId): ?int
+    {
+        $id = (int)($userId ?? 0);
+        if ($id <= 0) { return null; }
+        try {
+            $row = $this->db->fetch('SELECT id FROM `' . $this->t('users') . '` WHERE id = ? LIMIT 1', [$id]);
+            return $row ? $id : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /* ══════════════════════════════════════════════════════════
        REMINDERS
     ══════════════════════════════════════════════════════════ */
@@ -58,7 +76,7 @@ class ReminderDunningRepository
                 $data['due_date'] ?? null,
                 (float)($data['fee'] ?? 0),
                 $data['notes'] ?? null,
-                isset($data['created_by']) ? (int)$data['created_by'] : null,
+                $this->safeCreatedBy($data['created_by'] ?? null),
             ]
         );
         return (int)$this->db->lastInsertId();
@@ -170,7 +188,7 @@ class ReminderDunningRepository
                 $data['due_date'] ?? null,
                 (float)($data['fee'] ?? 5.00),
                 $data['notes'] ?? null,
-                isset($data['created_by']) ? (int)$data['created_by'] : null,
+                $this->safeCreatedBy($data['created_by'] ?? null),
             ]
         );
         return (int)$this->db->lastInsertId();

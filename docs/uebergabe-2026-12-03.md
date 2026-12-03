@@ -35,4 +35,5 @@ Dies ist der Gedächtnis-Ersatz für den langen Chat. Zuerst lesen: `CLAUDE.md`,
 7. Telefontermin Donnerstag mit Eileen (Einführung, Bildschirm teilen) – Florian organisiert.
 8. Anamnesebogen: Datei-Upload (Röntgen/Befunde) noch nicht enthalten. Datenschutz-/DSGVO-Text der Praxis juristisch prüfen lassen (Einstellungen → Datenschutz).
 9. Optional: Web-Push ohne Push-Server (VAPID, eigener Abo-Speicher) – nur falls E-Mail nicht reicht.
-10. Hostinger-Plugin („Hostinger Connector") ist auf dem claude.ai-Konto aktiviert; Werkzeuge stehen erst in einer neuen Sitzung bereit (OAuth-Login im Browser nötig).
+10. Hostinger-Connector ist verbunden und funktioniert. **Auto-Deploy von GitHub greift nicht** (Live-Stand hing beim 02.12.) → nach jedem Push manuell deployen (`hosting_git_deploy-website-repository`, Details: Bug-Datei Nachtrag 14). Optional: Webhook aus hPanel → Git in GitHub → Settings → Webhooks eintragen.
+11. Fehler 500 beim Anlegen von Erinnerung/Mahnung: wahrscheinliche Ursache (Fremdschlüssel `created_by`) behoben, Nachtrag 14. Live-Test mit Praxis-Login steht aus.
