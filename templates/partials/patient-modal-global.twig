@@ -456,7 +456,7 @@
                                     <div class="pd-form-footer">
                                         <div class="pd-field" style="flex: 1; min-width: 0;">
                                             <label class="pd-label">Anhang</label>
-                                            <input type="file" name="attachment" id="pd-attachment" class="pd-file form-control form-control-sm" accept="image/*,video/*,application/pdf,.doc,.docx" multiple>
+                                            <input type="file" name="attachment" id="pd-attachment" data-multi-add class="pd-file form-control form-control-sm" accept="image/*,video/*,application/pdf,.doc,.docx" multiple>
                                         </div>
                                         <button type="submit" class="btn btn-primary btn-sm pd-submit-btn">
                                             <svg width="13" height="13" fill="none" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -660,7 +660,7 @@
                                         <option value="nachher">Nachher</option>
                                         <option value="verlauf" selected>Verlauf</option>
                                     </select>
-                                    <input type="file" name="media[]" class="form-control form-control-sm"
+                                    <input type="file" name="media[]" class="form-control form-control-sm" data-multi-add
                                            accept="image/*,video/*,audio/*" multiple required>
                                     <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">
                                         <svg width="11" height="11" fill="none" viewBox="0 0 24 24" style="vertical-align:-1px;"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>

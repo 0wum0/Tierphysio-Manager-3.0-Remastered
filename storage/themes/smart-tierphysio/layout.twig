@@ -30,6 +30,7 @@
     <link rel="stylesheet" media="screen, print" href="/assets/css/pro-design.css?v=20261201a">
     <link rel="stylesheet" media="screen, print" href="/assets/css/pro-areas.css?v=20261201a">
     <script src="/assets/js/pro-polish.js?v=20261201a" defer></script>
+    <script src="/assets/js/multi-file.js?v=20261203a" defer></script>
     <script src="/assets/js/pro-design.js?v=20261201a" defer></script>
 
     {# Per-user UI settings from DB — must be before saveloadscript.js #}
@@ -2496,8 +2497,8 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
                                     <div id="fb-message-err" class="text-danger mt-1" style="font-size:.8rem;display:none;">Pflichtfeld.</div>
                                 </div>
                                 <div class="mb-1">
-                                    <label class="form-label" for="fb-attachment">Screenshot <span class="text-muted">(optional, max. 5 MB)</span></label>
-                                    <input type="file" class="form-control form-control-sm" id="fb-attachment" name="attachment"
+                                    <label class="form-label" for="fb-attachment">Screenshots / Fotos <span class="text-muted">(optional, mehrere möglich)</span></label>
+                                    <input type="file" class="form-control form-control-sm" id="fb-attachment" name="attachment" data-multi-add multiple
                                            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
                                 </div>
                                 <div id="feedback-error" class="alert alert-danger py-2 px-3 mt-2" style="font-size:.82rem;display:none;"></div>
@@ -2540,7 +2541,7 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
                                 <div class="fb-err" id="fb-reply-err" role="alert"></div>
                                 <div class="fb-pending" id="fb-pending"><img id="fb-pending-img" alt="" style="display:none"><span id="fb-pending-ico" style="display:inline-flex"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="color:#53bdeb;flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></span><span id="fb-pending-name" class="text-truncate"></span><button type="button" id="fb-pending-x" aria-label="Anhang entfernen">&times;</button></div>
                                 <div class="fb-compose">
-                                    <input type="file" id="fb-reply-file" hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+                                    <input type="file" id="fb-reply-file" hidden multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
                                     <button type="button" class="fb-clip" id="fb-reply-clip" aria-label="Bild oder Dokument anhängen" title="Bild oder Dokument anhängen">
                                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
                                     </button>
@@ -2861,14 +2862,33 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
         btnSpinner.style.display = '';
         errBox.style.display  = 'none';
 
-        fetch('/feedback/submit', {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: new FormData(form),
+        var attEl = document.getElementById('fb-attachment');
+        var allFiles = attEl && attEl.files ? Array.prototype.slice.call(attEl.files) : [];
+        var shrinkFn = function (f) { return (window.TPFiles && window.TPFiles.shrink) ? window.TPFiles.shrink(f) : Promise.resolve(f); };
+        Promise.all(allFiles.map(shrinkFn)).then(function (files) {
+            var fdNew = new FormData(form);
+            fdNew.delete('attachment');
+            if (files[0]) fdNew.append('attachment', files[0], files[0].name);
+            return fetch('/feedback/submit', {
+                method: 'POST',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                body: fdNew,
+            })
+            .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
+            .then(function (res) { res.extraFiles = files.slice(1); return res; });
         })
-        .then(function(r){ return r.json().then(function(d){ return {ok:r.ok,data:d}; }); })
         .then(function(res) {
             if (res.ok && res.data.success) {
+                /* weitere Dateien als Folge-Nachrichten in dieselbe Anfrage */
+                if (res.extraFiles && res.extraFiles.length && res.data.feedback_id) {
+                    var csrfEl = form.querySelector('[name="_csrf_token"]'), csrfV = csrfEl ? csrfEl.value : '';
+                    res.extraFiles.reduce(function (p, f) {
+                        return p.then(function () {
+                            var fd2 = new FormData(); fd2.append('_csrf_token', csrfV); fd2.append('message', ''); fd2.append('file', f, f.name);
+                            return fetch('/feedback/' + res.data.feedback_id + '/reply', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': csrfV }, body: fd2 }).catch(function () {});
+                        });
+                    }, Promise.resolve());
+                }
                 fields.style.display  = 'none';
                 success.style.display = 'block';
                 footer.style.display  = 'none';
@@ -3231,17 +3251,29 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
         pend = document.getElementById('fb-pending'), pendImg = document.getElementById('fb-pending-img'),
         pendIco = document.getElementById('fb-pending-ico'), pendName = document.getElementById('fb-pending-name'),
         pendX = document.getElementById('fb-pending-x'), errEl = document.getElementById('fb-reply-err');
-    var pendingFile = null;
-    function setPending(f) {
-        pendingFile = f || null; errEl.style.display = 'none';
-        if (!f) { pend.classList.remove('on'); fileInput.value = ''; return; }
-        if (f.size > 10 * 1048576) { errEl.textContent = 'Datei zu groß (max. 10 MB).'; errEl.style.display = 'block'; pendingFile = null; fileInput.value = ''; return; }
-        pendName.textContent = f.name; pend.classList.add('on');
+    var pendingFiles = [];
+    var shrinkFile = function (f) { return (window.TPFiles && window.TPFiles.shrink) ? window.TPFiles.shrink(f) : Promise.resolve(f); };
+    function renderPending() {
+        errEl.style.display = 'none';
+        if (!pendingFiles.length) { pend.classList.remove('on'); fileInput.value = ''; return; }
+        var f = pendingFiles[0];
+        pendName.textContent = pendingFiles.length === 1 ? f.name : (pendingFiles.length + ' Dateien (' + f.name + ' …)');
+        pend.classList.add('on');
         if (/^image\//.test(f.type)) { pendImg.src = URL.createObjectURL(f); pendImg.style.display = ''; pendIco.style.display = 'none'; }
         else { pendImg.style.display = 'none'; pendIco.style.display = 'inline-flex'; }
     }
+    function addPending(files) {
+        Array.prototype.slice.call(files || []).forEach(function (f) {
+            if (!pendingFiles.some(function (x) { return x.name === f.name && x.size === f.size && x.lastModified === f.lastModified; })) pendingFiles.push(f);
+        });
+        if (pendingFiles.length > 10) { pendingFiles = pendingFiles.slice(0, 10); errEl.textContent = 'Maximal 10 Dateien auf einmal.'; errEl.style.display = 'block'; }
+        else { errEl.style.display = 'none'; }
+        renderPending();
+        if (pendingFiles.length > 10) errEl.style.display = 'block';
+    }
+    function setPending(f) { if (!f) { pendingFiles = []; renderPending(); } else { addPending([f]); } }
     clip && clip.addEventListener('click', function(){ fileInput.click(); });
-    fileInput && fileInput.addEventListener('change', function(){ setPending(fileInput.files[0]); });
+    fileInput && fileInput.addEventListener('change', function(){ addPending(fileInput.files); fileInput.value = ''; });
     pendX && pendX.addEventListener('click', function(){ setPending(null); });
     replyInput && replyInput.addEventListener('paste', function(e){
         var items = (e.clipboardData || {}).items || [];
@@ -3249,33 +3281,39 @@ html[data-bs-theme="light"] .fb-thread { --fbc-bg:#efeae2;--fbc-me:#d9fdd3;--fbc
     });
 
     /* ─── Send reply from practice ─── */
-    replySend && replySend.addEventListener('click', function () {
+    replySend && replySend.addEventListener('click', async function () {
         if (!currentFbId) return;
         var msg = replyInput.value.trim();
-        if (!msg && !pendingFile) return;
+        if (!msg && !pendingFiles.length) return;
 
         replySend.disabled = true;
-        var fd = new FormData();
-        fd.append('_csrf_token', CSRF); fd.append('message', msg);
-        if (pendingFile) fd.append('file', pendingFile);
-
-        fetch('/feedback/' + currentFbId + '/reply', {
-            method: 'POST',
-            headers: { 'X-Requested-With': 'XMLHttpRequest' },
-            body: fd,
-        })
-        .then(function(r){ return r.json().catch(function(){ return { error: 'Unerwartete Antwort.' }; }); })
-        .then(function(res){
-            replySend.disabled = false;
-            if (res.success && res.reply) {
-                replyInput.value = ''; setPending(null);
-                threadMsgs.insertAdjacentHTML('beforeend', renderBubble(res.reply));
-                threadMsgs.scrollTop = threadMsgs.scrollHeight;
-            } else {
-                errEl.textContent = res.error || 'Senden fehlgeschlagen.'; errEl.style.display = 'block';
+        var queue = pendingFiles.length ? pendingFiles.slice() : [null], sentCount = 0, fbId = currentFbId;
+        try {
+            for (var i = 0; i < queue.length; i++) {
+                var fd = new FormData();
+                fd.append('_csrf_token', CSRF); fd.append('message', i === 0 ? msg : '');
+                if (queue[i]) {
+                    var up = await shrinkFile(queue[i]);
+                    if (up.size > 10 * 1048576) throw new Error('„' + queue[i].name + '“ ist zu groß (max. 10 MB).');
+                    fd.append('file', up, up.name);
+                }
+                var r = await fetch('/feedback/' + fbId + '/reply', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: fd });
+                var res = await r.json().catch(function () { return { error: 'Unerwartete Antwort des Servers.' }; });
+                if (!(res.success && res.reply)) throw new Error(res.error || 'Senden fehlgeschlagen.');
+                sentCount++;
+                if (currentFbId === fbId) {
+                    threadMsgs.insertAdjacentHTML('beforeend', renderBubble(res.reply));
+                    threadMsgs.scrollTop = threadMsgs.scrollHeight;
+                }
+                if (queue[i]) { pendingFiles = pendingFiles.filter(function (f) { return f !== queue[i]; }); renderPending(); }
             }
-        })
-        .catch(function(){ replySend.disabled = false; errEl.textContent = 'Keine Verbindung.'; errEl.style.display = 'block'; });
+            replyInput.value = ''; setPending(null);
+        } catch (e) {
+            if (sentCount > 0) replyInput.value = '';
+            errEl.textContent = (e && e.message ? e.message : 'Senden fehlgeschlagen.') + (sentCount > 0 ? ' (' + sentCount + ' von ' + queue.length + ' gesendet)' : '');
+            errEl.style.display = 'block';
+        }
+        replySend.disabled = false;
     });
 
     replyInput && replyInput.addEventListener('keydown', function(e){
