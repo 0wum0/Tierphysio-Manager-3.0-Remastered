@@ -184,7 +184,7 @@ class IntakeController extends Controller
 
         $ownerData = $this->buildOwnerData();
         $dogs      = $this->collectDogs();
-        $errors    = array_merge($this->validateOwnerAndDogs($ownerData, $dogs), $answerErrors);
+        $errors    = array_merge($this->validateOwnerAndDogs($ownerData, $dogs), $answerErrors, $this->validateDocumentUploads());
 
         if (!empty($errors)) {
             header('Content-Type: application/json');
@@ -203,6 +203,8 @@ class IntakeController extends Controller
         $notes           = $this->sanitize($this->post('notes', ''));
         $ip              = $_SERVER['REMOTE_ADDR'] ?? '';
         $now             = date('Y-m-d H:i:s');
+
+        $documents = $this->storeDocumentUploads();
 
         $ids = [];
         foreach ($dogs as $idx => $dog) {
@@ -238,6 +240,9 @@ class IntakeController extends Controller
                 $row['form_key']     = $formDef['key'];
                 $row['form_title']   = mb_substr($formDef['title'], 0, 150);
                 $row['answers_json'] = json_encode($answers, JSON_UNESCAPED_UNICODE);
+            }
+            if ($documents) {
+                $row['documents_json'] = json_encode($documents, JSON_UNESCAPED_UNICODE);
             }
 
             $ids[] = $this->repo->create($row);
@@ -354,6 +359,7 @@ class IntakeController extends Controller
             'page_title'  => 'Anmeldung: ' . $submission['patient_name'],
             'submission'  => $submission,
             'answers'     => is_array($answers) ? $answers : [],
+            'documents'   => $this->submissionDocuments($submission),
         ]);
     }
 
@@ -467,6 +473,9 @@ class IntakeController extends Controller
                 $patientNotes,
             ]);
             $patientId = (int)$pdo->lastInsertId();
+
+            /* 3b. Befunde/Röntgenbilder als Dokument-Eintrag in den Verlauf übernehmen */
+            $this->copyDocumentsToPatient($submission, $patientId, $db, $pdo);
 
             /* 3. Mark submission as accepted */
             $this->repo->updateStatus((int)$params['id'], 'uebernommen', [
@@ -1153,6 +1162,227 @@ class IntakeController extends Controller
         }
 
         return '';
+    }
+
+    /* ─────────────────────────────────────────────────────────
+       Befunde / Röntgenbilder (Anamnesebogen)
+    ───────────────────────────────────────────────────────── */
+    private const DOC_MAX_FILES = 5;
+    private const DOC_MAX_BYTES = 15 * 1024 * 1024;
+    private const DOC_MIMES = [
+        'application/pdf' => 'pdf',
+        'image/jpeg'      => 'jpg',
+        'image/png'       => 'png',
+        'image/webp'      => 'webp',
+        'image/heic'      => 'heic',
+        'image/heif'      => 'heif',
+    ];
+
+    /** Normalisiert $_FILES['documents'] zu einer Liste [name,tmp,error,size]. */
+    private function documentUploadList(): array
+    {
+        $f = $_FILES['documents'] ?? null;
+        if (!is_array($f) || !isset($f['name'])) {
+            return [];
+        }
+        $names = (array)$f['name'];
+        $out = [];
+        foreach ($names as $i => $name) {
+            $err = (int)(((array)$f['error'])[$i] ?? UPLOAD_ERR_NO_FILE);
+            if ($err === UPLOAD_ERR_NO_FILE || (string)$name === '') {
+                continue;
+            }
+            $out[] = [
+                'name'  => (string)$name,
+                'tmp'   => (string)(((array)$f['tmp_name'])[$i] ?? ''),
+                'error' => $err,
+                'size'  => (int)(((array)$f['size'])[$i] ?? 0),
+            ];
+        }
+        return $out;
+    }
+
+    /** @return string[] Fehlermeldungen für den Halter (leer = alles in Ordnung) */
+    private function validateDocumentUploads(): array
+    {
+        $files = $this->documentUploadList();
+        if (!$files) {
+            return [];
+        }
+        if (count($files) > self::DOC_MAX_FILES) {
+            return ['Bitte höchstens ' . self::DOC_MAX_FILES . ' Befund-Dateien hochladen.'];
+        }
+        $errors = [];
+        $finfo  = new \finfo(FILEINFO_MIME_TYPE);
+        foreach ($files as $file) {
+            $label = '„' . mb_substr(basename($file['name']), 0, 80) . '“';
+            if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $file['size'] > self::DOC_MAX_BYTES) {
+                $errors[] = $label . ' ist zu groß (max. 15 MB).';
+                continue;
+            }
+            if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp'])) {
+                $errors[] = $label . ' konnte nicht hochgeladen werden. Bitte erneut versuchen.';
+                continue;
+            }
+            $mime = (string)($finfo->file($file['tmp']) ?: '');
+            if (!isset(self::DOC_MIMES[$mime])) {
+                $errors[] = $label . ': nur PDF oder Fotos (JPG, PNG, WEBP, HEIC) möglich.';
+            }
+        }
+        return $errors;
+    }
+
+    /**
+     * Speichert die (bereits geprüften) Befunde im Praxis-Ordner intake/docs.
+     * @return array<int,array{file:string,name:string,mime:string,size:int}>
+     */
+    private function storeDocumentUploads(): array
+    {
+        $files = array_slice($this->documentUploadList(), 0, self::DOC_MAX_FILES);
+        if (!$files) {
+            return [];
+        }
+        $dir = tenant_storage_path('intake/docs');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $finfo = new \finfo(FILEINFO_MIME_TYPE);
+        $saved = [];
+        foreach ($files as $file) {
+            if ($file['error'] !== UPLOAD_ERR_OK || $file['size'] > self::DOC_MAX_BYTES) {
+                continue;
+            }
+            $mime = (string)($finfo->file($file['tmp']) ?: '');
+            if (!isset(self::DOC_MIMES[$mime])) {
+                continue;
+            }
+            $stored = 'befund_' . bin2hex(random_bytes(16)) . '.' . self::DOC_MIMES[$mime];
+            if (!move_uploaded_file($file['tmp'], $dir . '/' . $stored)) {
+                error_log('[PatientIntake] Befund konnte nicht gespeichert werden: ' . $file['name']);
+                continue;
+            }
+            $saved[] = [
+                'file' => $stored,
+                'name' => self::cleanDocumentName($file['name'], self::DOC_MIMES[$mime]),
+                'mime' => $mime,
+                'size' => (int)$file['size'],
+            ];
+        }
+        return $saved;
+    }
+
+    /** Originalname für die Anzeige: ohne Pfad/Steuerzeichen, max. 120 Zeichen, mit passender Endung. */
+    public static function cleanDocumentName(string $name, string $ext): string
+    {
+        $name = basename(str_replace('\\', '/', $name));
+        $name = preg_replace('#[\x00-\x1F\x7F"<>/:*?|\\\\]+#u', '', $name) ?? '';
+        $name = trim($name, " .\t");
+        if ($name === '') {
+            $name = 'Befund.' . $ext;
+        }
+        return mb_substr($name, 0, 120);
+    }
+
+    /** Liste der Befunde einer Anmeldung (nur Einträge mit gültigem Dateinamen). */
+    private function submissionDocuments(array $submission): array
+    {
+        $list = json_decode((string)($submission['documents_json'] ?? ''), true);
+        if (!is_array($list)) {
+            return [];
+        }
+        $out = [];
+        foreach ($list as $i => $d) {
+            $file = (string)($d['file'] ?? '');
+            if (!preg_match('/^befund_[0-9a-f]{32}\.(pdf|jpg|png|webp|heic|heif)$/', $file)) {
+                continue;
+            }
+            $out[] = [
+                'index'    => $i,
+                'file'     => $file,
+                'name'     => (string)($d['name'] ?? $file),
+                'mime'     => (string)($d['mime'] ?? ''),
+                'size'     => (int)($d['size'] ?? 0),
+                'is_image' => str_starts_with((string)($d['mime'] ?? ''), 'image/') && !in_array($d['mime'] ?? '', ['image/heic', 'image/heif'], true),
+                'exists'   => is_file(tenant_storage_path('intake/docs/' . $file)),
+            ];
+        }
+        return $out;
+    }
+
+    /** Kopiert die Befunde in den Verlauf des neuen Patienten (ein Dokument-Eintrag). Fehler brechen die Übernahme nicht ab. */
+    private function copyDocumentsToPatient(array $submission, int $patientId, Database $db, \PDO $pdo): void
+    {
+        $docs = $this->submissionDocuments($submission);
+        if (!$docs || $patientId <= 0) {
+            return;
+        }
+        try {
+            $dstDir = tenant_storage_path('patients/' . $patientId . '/timeline');
+            if (!is_dir($dstDir)) {
+                mkdir($dstDir, 0755, true);
+            }
+            $files = []; $names = [];
+            foreach ($docs as $d) {
+                $src = tenant_storage_path('intake/docs/' . $d['file']);
+                if (!is_file($src)) {
+                    continue;
+                }
+                $ext = pathinfo($d['file'], PATHINFO_EXTENSION);
+                $dst = bin2hex(random_bytes(16)) . '.' . $ext;
+                if (@copy($src, $dstDir . '/' . $dst)) {
+                    $files[] = $dst;
+                    $names[] = $d['name'];
+                }
+            }
+            if (!$files) {
+                return;
+            }
+            $userId = (int)($this->session->get('user_id') ?? 0);
+            $stmt = $pdo->prepare(
+                "INSERT INTO `{$db->prefix('patient_timeline')}` (patient_id, type, title, content, attachment, entry_date, user_id, created_at)
+                 VALUES (?, 'document', ?, ?, ?, NOW(), ?, NOW())"
+            );
+            $stmt->execute([
+                $patientId,
+                'Befunde aus der Online-Anmeldung',
+                "Vom Halter im Anamnesebogen hochgeladen:\n- " . implode("\n- ", $names),
+                count($files) === 1 ? $files[0] : json_encode($files, JSON_UNESCAPED_UNICODE),
+                $userId > 0 ? $userId : null,
+            ]);
+        } catch (\Throwable $e) {
+            error_log('[PatientIntake] Befunde übernehmen fehlgeschlagen: ' . $e->getMessage());
+        }
+    }
+
+    /** Admin: einzelnen Befund einer Anmeldung anzeigen/herunterladen. */
+    public function serveDocument(array $params = []): void
+    {
+        $submission = $this->repo->findById((int)($params['id'] ?? 0));
+        if (!$submission) {
+            $this->abort(404);
+        }
+        $idx = (int)($params['idx'] ?? -1);
+        $doc = null;
+        foreach ($this->submissionDocuments($submission) as $d) {
+            if ($d['index'] === $idx) { $doc = $d; break; }
+        }
+        $path = $doc ? tenant_storage_path('intake/docs/' . $doc['file']) : '';
+        if (!$doc || !is_file($path)) {
+            $this->abort(404);
+        }
+        $mime = (string)((new \finfo(FILEINFO_MIME_TYPE))->file($path) ?: 'application/octet-stream');
+        if (!isset(self::DOC_MIMES[$mime])) {
+            $this->abort(403);
+        }
+        $inline = in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], true) && empty($_GET['download']);
+        $ascii  = preg_replace('/[^A-Za-z0-9._-]+/', '_', $doc['name']) ?: 'befund';
+        header('Content-Type: ' . $mime);
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode($doc['name']));
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, max-age=3600, no-transform');
+        readfile($path);
+        exit;
     }
 
     public function servePhoto(array $params = []): void

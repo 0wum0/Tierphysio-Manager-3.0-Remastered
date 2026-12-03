@@ -124,6 +124,34 @@ $tests['Health: /healthz.php liefert gültiges JSON mit Commit'] = function () u
     }
 };
 
+/* ── Anamnesebogen: Befund-Uploads (Dateinamen säubern, nur gültige Einträge, kein Pfad-Ausbruch) ── */
+$tests['Anamnesebogen: Befund-Dateien werden sicher benannt und gefiltert'] = function () use ($root, $tmp): void {
+    require_once $root . '/plugins/patient-intake/IntakeController.php';
+    $c = \Plugins\PatientIntake\IntakeController::class;
+    check($c::cleanDocumentName('../../etc/Röntgen Hüfte.jpg', 'jpg') === 'Röntgen Hüfte.jpg', 'Pfad muss entfernt werden');
+    check($c::cleanDocumentName('C:\\Users\\x\\OP<Bericht>.pdf', 'pdf') === 'OPBericht.pdf', 'Windows-Pfad/Sonderzeichen');
+    check($c::cleanDocumentName("  ..  ", 'pdf') === 'Befund.pdf', 'leerer Name → Befund.pdf');
+    check(mb_strlen($c::cleanDocumentName(str_repeat('a', 300) . '.pdf', 'pdf')) === 120, 'max. 120 Zeichen');
+
+    $ref = new ReflectionClass($c);
+    $obj = $ref->newInstanceWithoutConstructor();
+    $m   = $ref->getMethod('submissionDocuments');
+    $m->setAccessible(true);
+    @mkdir($tmp . '/intake/docs', 0777, true);
+    $good = 'befund_' . str_repeat('ab', 16) . '.pdf';
+    file_put_contents($tmp . '/intake/docs/' . $good, '%PDF');
+    $list = $m->invoke($obj, ['documents_json' => json_encode([
+        ['file' => $good, 'name' => 'Röntgen.pdf', 'mime' => 'application/pdf', 'size' => 4],
+        ['file' => '../../config/app.php', 'name' => 'x'],
+        ['file' => 'befund_zz.php', 'name' => 'y'],
+        ['file' => 'befund_' . str_repeat('cd', 16) . '.jpg', 'name' => 'fehlt.jpg', 'mime' => 'image/jpeg'],
+    ])]);
+    check(count($list) === 2, 'nur gültige Dateinamen dürfen durch: ' . count($list));
+    check($list[0]['exists'] === true && $list[0]['index'] === 0, 'vorhandene Datei erkannt');
+    check($list[1]['exists'] === false && $list[1]['index'] === 3 && $list[1]['is_image'] === true, 'fehlende Datei markiert, Index bleibt stabil');
+    check($m->invoke($obj, ['documents_json' => null]) === [], 'ohne Befunde → leere Liste');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {

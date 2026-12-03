@@ -81,6 +81,7 @@ class ServiceProvider
 
         /* Photo serving (intake photos) */
         $router->get('/intake/foto/{file}', [IntakeController::class, 'servePhoto'], ['auth']);
+        $router->get('/eingangsmeldungen/{id}/befund/{idx}', [IntakeController::class, 'serveDocument'], ['auth']);
     }
 
     public function dashboardWidget(array $context): array

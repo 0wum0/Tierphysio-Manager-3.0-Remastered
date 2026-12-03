@@ -170,6 +170,33 @@
         </div>
     </div>
 
+    {# ── Befunde / Röntgenbilder vom Halter ── #}
+    {% if documents is defined and documents %}
+    <div class="lg-card" style="grid-column:span 2;">
+        <div class="card-body" style="font-size:0.88rem;">
+            <div style="font-size:0.78rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);margin-bottom:0.8rem;">
+                Befunde / Röntgenbilder ({{ documents|length }})
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:.75rem;">
+            {% for d in documents %}
+                {% set url = '/eingangsmeldungen/' ~ submission.id ~ '/befund/' ~ d.index %}
+                <a href="{{ d.exists ? url : '#' }}" target="_blank" rel="noopener"
+                   style="display:flex;flex-direction:column;align-items:center;gap:.35rem;width:130px;padding:.6rem;border:1px solid var(--glass-border);border-radius:12px;text-decoration:none;color:inherit;{% if not d.exists %}opacity:.5;pointer-events:none;{% endif %}">
+                    {% if d.is_image and d.exists %}
+                        <img src="{{ url }}" alt="" loading="lazy" style="width:110px;height:80px;object-fit:cover;border-radius:8px;">
+                    {% else %}
+                        <div style="width:110px;height:80px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:var(--glass-bg, rgba(127,127,127,.08));border-radius:8px;">{{ d.mime == 'application/pdf' ? '📄' : '🖼️' }}</div>
+                    {% endif %}
+                    <span style="font-size:.75rem;text-align:center;word-break:break-word;line-height:1.3;">{{ d.name }}</span>
+                    <span style="font-size:.7rem;color:var(--text-muted);">{{ d.exists ? ((d.size / 1048576)|number_format(1, ',', '.') ~ ' MB') : 'Datei fehlt' }}</span>
+                </a>
+            {% endfor %}
+            </div>
+            <div style="font-size:.78rem;color:var(--text-muted);margin-top:.7rem;">Beim Übernehmen werden die Dateien automatisch als Dokument in den Verlauf des Patienten kopiert.</div>
+        </div>
+    </div>
+    {% endif %}
+
     {# ── Anamnesebogen (Schema-Bögen) ── #}
     {% if answers is defined and answers %}
     <div class="lg-card" style="grid-column:span 2;">
