@@ -132,7 +132,7 @@ class AiService
      * ausgewichen (sofern konfiguriert). Gibt `null` zurück, wenn kein
      * Provider verfügbar ist oder der Aufruf fehlschlägt — wirft nie.
      */
-    public function generateText(string $systemPrompt, string $userPrompt, ?string $provider = null): ?string
+    public function generateText(string $systemPrompt, string $userPrompt, ?string $provider = null, float $temperature = 0.4): ?string
     {
         $provider = $provider ?? $this->defaultProvider;
 
@@ -146,8 +146,8 @@ class AiService
 
         try {
             $result = match ($provider) {
-                'groq'   => $this->callGroq($systemPrompt, $userPrompt),
-                'gemini' => $this->callGemini($systemPrompt, $userPrompt),
+                'groq'   => $this->callGroq($systemPrompt, $userPrompt, $temperature),
+                'gemini' => $this->callGemini($systemPrompt, $userPrompt, $temperature),
                 default  => null,
             };
         } catch (\Throwable $e) {
@@ -158,7 +158,7 @@ class AiService
         return $result !== null ? trim($result) : null;
     }
 
-    private function callGroq(string $systemPrompt, string $userPrompt): ?string
+    private function callGroq(string $systemPrompt, string $userPrompt, float $temperature = 0.4): ?string
     {
         $payload = [
             'model'       => $this->groqModel,
@@ -166,7 +166,7 @@ class AiService
                 ['role' => 'system', 'content' => $systemPrompt],
                 ['role' => 'user', 'content' => $userPrompt],
             ],
-            'temperature' => 0.4,
+            'temperature' => $temperature,
         ];
 
         $ch = curl_init(self::GROQ_API_URL);
@@ -199,7 +199,7 @@ class AiService
         return is_string($text) ? $text : null;
     }
 
-    private function callGemini(string $systemPrompt, string $userPrompt): ?string
+    private function callGemini(string $systemPrompt, string $userPrompt, float $temperature = 0.4): ?string
     {
         $url = sprintf(self::GEMINI_API_URL_TEMPLATE, $this->geminiModel, $this->geminiApiKey);
 
@@ -210,7 +210,7 @@ class AiService
             'contents' => [
                 ['role' => 'user', 'parts' => [['text' => $userPrompt]]],
             ],
-            'generationConfig' => ['temperature' => 0.4],
+            'generationConfig' => ['temperature' => $temperature],
         ];
 
         $ch = curl_init($url);
@@ -238,5 +238,181 @@ class AiService
         $data = json_decode((string)$raw, true);
         $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
         return is_string($text) ? $text : null;
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+     *  DIKTAT: Sprache → Text
+     *  Stufe 1: Spracherkennung (Groq Whisper large-v3, Fallback Gemini)
+     *  Stufe 2: Korrektur (Rechtschreibung, Zeichensetzung, Fachbegriffe)
+     * ══════════════════════════════════════════════════════════════════ */
+
+    private const GROQ_TRANSCRIBE_URL = 'https://api.groq.com/openai/v1/audio/transcriptions';
+    public const  TRANSCRIBE_MODEL    = 'whisper-large-v3';
+
+    /** Fachbegriffe Tierphysiotherapie/-heilkunde – helfen der Erkennung und der Korrektur. */
+    public const DICTATION_GLOSSARY = [
+        'Tierphysiotherapie', 'Befund', 'Anamnese', 'Palpation', 'Druckdolenz', 'Lahmheit', 'Lahmheitsgrad',
+        'Vorhand', 'Hinterhand', 'vorne links', 'hinten rechts', 'HWS', 'BWS', 'LWS', 'ISG', 'Iliosakralgelenk',
+        'Hüftdysplasie', 'HD', 'Ellbogendysplasie', 'ED', 'Patellaluxation', 'Kreuzbandriss', 'TPLO', 'FHO',
+        'Spondylose', 'Spondylarthrose', 'Arthrose', 'Cauda equina', 'Bandscheibenvorfall', 'Diskopathie',
+        'Myogelose', 'Triggerpunkt', 'Faszien', 'Muskelatrophie', 'Muskeltonus', 'Hypertonus', 'Kontraktur',
+        'M. iliopsoas', 'M. longissimus', 'M. biceps femoris', 'M. trapezius', 'M. brachiocephalicus',
+        'Bindegewebsmassage', 'BGM', 'Akupunktur', 'Laserakupunktur', 'Lasertherapie', 'Elektrotherapie',
+        'TENS', 'Unterwasserlaufband', 'UWL', 'Manuelle Therapie', 'Lymphdrainage', 'Dorn-Therapie',
+        'Kinesiotape', 'Cavaletti', 'Propriozeption', 'Koordination', 'passives Bewegen', 'Dehnung',
+        'Wärmetherapie', 'Kältetherapie', 'Magnetfeldtherapie', 'Stoßwelle', 'Blutbild', 'Röntgen', 'CT', 'MRT',
+        'Tierarzt', 'Tierärztin', 'Galgo Español', 'Chihuahua', 'Labrador', 'Schäferhund',
+    ];
+
+    public function isTranscriptionAvailable(): bool
+    {
+        return $this->groqApiKey !== '' || $this->geminiApiKey !== '';
+    }
+
+    /**
+     * Schreibt eine Audiodatei wörtlich ab. $hints = zusätzliche Wörter
+     * (Patientenname, Halter, Behandlungsarten). Gibt null bei Fehler zurück.
+     */
+    public function transcribeAudio(string $filePath, string $mime, array $hints = []): ?string
+    {
+        if (!is_file($filePath)) {
+            return null;
+        }
+        $terms  = array_values(array_unique(array_filter(array_map('trim', array_merge($hints, self::DICTATION_GLOSSARY)))));
+        // Whisper-Prompt: kurzer, korrekt geschriebener deutscher Kontext (max. ~224 Tokens)
+        $prompt = 'Diktat einer Tierphysiotherapeutin für die Patientenakte. Fachbegriffe: ' . implode(', ', $terms) . '.';
+        $prompt = mb_substr($prompt, 0, 850);
+
+        try {
+            if ($this->groqApiKey !== '') {
+                $text = $this->transcribeGroq($filePath, $mime, $prompt);
+                if ($text !== null) {
+                    return $text;
+                }
+            }
+            if ($this->geminiApiKey !== '') {
+                return $this->transcribeGemini($filePath, $mime, $terms);
+            }
+        } catch (\Throwable $e) {
+            error_log('[AiService transcribeAudio] ' . $e->getMessage());
+        }
+        return null;
+    }
+
+    private function transcribeGroq(string $filePath, string $mime, string $prompt): ?string
+    {
+        $ext = match (true) {
+            str_contains($mime, 'webm') => 'webm',
+            str_contains($mime, 'ogg')  => 'ogg',
+            str_contains($mime, 'mp4'), str_contains($mime, 'm4a'), str_contains($mime, 'aac') => 'm4a',
+            str_contains($mime, 'mpeg'), str_contains($mime, 'mp3') => 'mp3',
+            str_contains($mime, 'wav')  => 'wav',
+            default => 'webm',
+        };
+        $ch = curl_init(self::GROQ_TRANSCRIBE_URL);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['Authorization: Bearer ' . $this->groqApiKey],
+            CURLOPT_POSTFIELDS     => [
+                'file'            => new \CURLFile($filePath, $mime, 'diktat.' . $ext),
+                'model'           => self::TRANSCRIBE_MODEL,
+                'language'        => 'de',
+                'response_format' => 'json',
+                'temperature'     => '0',
+                'prompt'          => $prompt,
+            ],
+            CURLOPT_TIMEOUT        => 120,
+        ]);
+        $raw    = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err    = curl_error($ch);
+        curl_close($ch);
+
+        if ($raw === false || $err !== '') {
+            error_log('[AiService transcribeGroq] cURL: ' . $err);
+            return null;
+        }
+        if ($status < 200 || $status >= 300) {
+            error_log('[AiService transcribeGroq] HTTP ' . $status . ': ' . substr((string)$raw, 0, 500));
+            return null;
+        }
+        $data = json_decode((string)$raw, true);
+        $text = $data['text'] ?? null;
+        return is_string($text) ? trim($text) : null;
+    }
+
+    private function transcribeGemini(string $filePath, string $mime, array $terms): ?string
+    {
+        $bytes = file_get_contents($filePath);
+        if ($bytes === false || strlen($bytes) > 18 * 1024 * 1024) {
+            return null;
+        }
+        $url = sprintf(self::GEMINI_API_URL_TEMPLATE, $this->geminiModel, $this->geminiApiKey);
+        $payload = [
+            'contents' => [[
+                'role'  => 'user',
+                'parts' => [
+                    ['text' => 'Schreibe diese deutsche Sprachaufnahme wortwörtlich ab. Gib NUR den gesprochenen Text aus, ohne Kommentar. '
+                             . 'Mögliche Fachbegriffe: ' . implode(', ', array_slice($terms, 0, 120)) . '.'],
+                    ['inline_data' => ['mime_type' => preg_replace('/;.*$/', '', $mime) ?: 'audio/webm', 'data' => base64_encode($bytes)]],
+                ],
+            ]],
+            'generationConfig' => ['temperature' => 0],
+        ];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POST           => true,
+            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_POSTFIELDS     => json_encode($payload),
+            CURLOPT_TIMEOUT        => 120,
+        ]);
+        $raw    = curl_exec($ch);
+        $status = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($raw === false || $status < 200 || $status >= 300) {
+            error_log('[AiService transcribeGemini] HTTP ' . $status . ': ' . substr((string)$raw, 0, 500));
+            return null;
+        }
+        $data = json_decode((string)$raw, true);
+        $text = $data['candidates'][0]['content']['parts'][0]['text'] ?? null;
+        return is_string($text) ? trim($text) : null;
+    }
+
+    /**
+     * Stufe 2: korrigiert die Rohtranskription (Rechtschreibung, Grammatik,
+     * Zeichensetzung, falsch erkannte Fachbegriffe, gesprochene Befehle wie
+     * „Punkt“, „Komma“, „neuer Absatz“). Erfindet nichts. Fällt bei Problemen
+     * auf den Rohtext zurück.
+     */
+    public function polishTranscript(string $raw, array $hints = []): string
+    {
+        $raw = trim($raw);
+        if ($raw === '' || !$this->isConfigured()) {
+            return $raw;
+        }
+        $terms = array_values(array_unique(array_filter(array_map('trim', array_merge($hints, self::DICTATION_GLOSSARY)))));
+        $system = 'Du bist Korrektor für diktierte Einträge in der Patientenakte einer Tierphysiotherapie-Praxis. '
+            . 'Du bekommst eine automatische Spracherkennung. Aufgabe: '
+            . '1) Rechtschreibung, Grammatik, Groß-/Kleinschreibung und Zeichensetzung korrigieren (neue deutsche Rechtschreibung). '
+            . '2) Falsch erkannte Wörter durch den gemeinten Fachbegriff ersetzen, wenn es eindeutig ist (Liste unten). '
+            . '3) Gesprochene Befehle umsetzen: „Punkt“ → ., „Komma“ → ,, „Doppelpunkt“ → :, „Fragezeichen“ → ?, „neue Zeile“/„neuer Absatz“ → Zeilenumbruch, „Spiegelstrich“ → Aufzählung mit „- “. '
+            . '4) Füllwörter wie „äh“, „ähm“ und Wortwiederholungen durch Versprecher entfernen. '
+            . 'Strikt verboten: Inhalte hinzufügen, weglassen, umformulieren, zusammenfassen, Diagnosen ergänzen oder Zahlen/Seiten/Körperstellen ändern. '
+            . 'Behalte die Wortwahl und Reihenfolge der Sprecherin bei. '
+            . 'Gib AUSSCHLIESSLICH den korrigierten Text aus – keine Anführungszeichen, keine Erklärung. '
+            . 'Fachbegriffe und Namen: ' . implode(', ', $terms) . '.';
+        $out = $this->generateText($system, $raw, 'groq', 0.1);
+        if ($out === null) {
+            return $raw;
+        }
+        $out = trim($out, " \t\n\r\0\x0B\"„“");
+        // Sicherheitsnetz: weicht die Länge stark ab, hat das Modell vermutlich umformuliert
+        $ratio = mb_strlen($out) / max(1, mb_strlen($raw));
+        if ($out === '' || $ratio < 0.6 || $ratio > 1.5) {
+            return $raw;
+        }
+        return $out;
     }
 }

@@ -449,8 +449,12 @@
                                         <input type="text" name="title" class="pd-input form-control form-control-sm" placeholder="Kurzer Titel...">
                                     </div>
                                     <div class="pd-field">
-                                        <label class="pd-label">Inhalt</label>
+                                        <div class="d-flex justify-content-between align-items-center" style="gap:.5rem;">
+                                            <label class="pd-label mb-0">Inhalt</label>
+                                            <button type="button" id="pd-dictate-btn" class="btn btn-secondary btn-sm tp-dict-btn" title="Eintrag diktieren – wird automatisch abgeschrieben und korrigiert">🎙 Diktieren</button>
+                                        </div>
                                         <div id="pd-quill-editor"></div>
+                                        <div id="pd-dictate-status" class="tp-dict-status"></div>
                                         <input type="hidden" name="content" id="pd-content-input">
                                     </div>
                                     <div class="pd-form-footer">
@@ -834,8 +838,12 @@
                 <input type="text" id="te-title" class="form-control form-control-sm" placeholder="Kurzer Titel...">
             </div>
             <div class="pd-field">
-                <label class="pd-label">Inhalt</label>
+                <div class="d-flex justify-content-between align-items-center" style="gap:.5rem;">
+                    <label class="pd-label mb-0">Inhalt</label>
+                    <button type="button" id="te-dictate-btn" class="btn btn-secondary btn-sm tp-dict-btn" title="Diktieren – wird automatisch abgeschrieben und korrigiert">🎙 Diktieren</button>
+                </div>
                 <div id="te-quill-editor"></div>
+                <div id="te-dictate-status" class="tp-dict-status"></div>
                 <input type="hidden" id="te-content" value="">
             </div>
         </div>
@@ -1407,6 +1415,29 @@ var videoExts = ['mp4','webm','ogg','mov','avi','mkv','m4v'];
 var currentPatientData = null;
 var quillEditor = null;
 var teQuill = null;
+
+/* ── Diktat (Sprache → Text) ── */
+function pdInitDictation() {
+    if (!window.TPDictation) return;
+    var pid = function () { return (typeof currentPatientData !== 'undefined' && currentPatientData && currentPatientData.patient) ? currentPatientData.patient.id : ((document.getElementById('pd-timeline-form') || {dataset:{}}).dataset.patientId || ''); };
+    TPDictation.attach(document.getElementById('pd-dictate-btn'), {
+        statusEl: document.getElementById('pd-dictate-status'),
+        getPatientId: pid,
+        insert: function (t) { if (quillEditor) TPDictation.insertIntoQuill(quillEditor, t); }
+    });
+    TPDictation.attach(document.getElementById('te-dictate-btn'), {
+        statusEl: document.getElementById('te-dictate-status'),
+        getPatientId: function () { return (document.getElementById('te-patient-id') || {}).value || pid(); },
+        insert: function (t) { if (teQuill) TPDictation.insertIntoQuill(teQuill, t); }
+    });
+}
+(function () {
+    if (window.TPDictation) { pdInitDictation(); return; }
+    var sc = document.createElement('script');
+    sc.src = '/assets/js/tp-dictation.js?v=20261203a';
+    sc.onload = pdInitDictation;
+    document.head.appendChild(sc);
+})();
 
 /* ═══════════════════════════════════════════════════════
    MOBILE MENU TOGGLE

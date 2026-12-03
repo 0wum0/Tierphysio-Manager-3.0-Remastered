@@ -212,6 +212,38 @@ $tests['Rechnung aus Terminen: Abfrage + Verknüpfung nur für unberechnete Term
     check($repo->linkAppointments(42, [], 8) === 0, 'leere Auswahl → nichts');
 };
 
+/* ── Diktat: nur echte Audiodateien, Korrektur darf nichts erfinden ── */
+$tests['Diktat: Audioformat-Prüfung und Korrektur-Sicherheitsnetz'] = function (): void {
+    $dir = sys_get_temp_dir();
+    $webm = tempnam($dir, 'dk'); file_put_contents($webm, "\x1A\x45\xDF\xA3" . str_repeat("\0", 900));
+    $txt  = tempnam($dir, 'dk'); file_put_contents($txt, '<?php echo 1; ?>' . str_repeat(' ', 900));
+    $m4a  = tempnam($dir, 'dk'); file_put_contents($m4a, "\0\0\0\x20ftypM4A " . str_repeat("\0", 900));
+    $N = [\App\Controllers\DictationController::class, 'normalizeMime'];
+    check($N('audio/webm;codecs=opus', $webm) === 'audio/webm', 'WebM erkannt');
+    check($N('application/octet-stream', $webm) === 'audio/webm', 'WebM per Signatur');
+    check(in_array($N('application/octet-stream', $m4a), ['audio/mp4', 'audio/x-m4a'], true), 'Safari-M4A erkannt');
+    check($N('application/octet-stream', $txt) === null, 'PHP-Datei abgelehnt');
+    check($N('text/plain', $txt) === null, 'Text abgelehnt');
+    @unlink($webm); @unlink($txt); @unlink($m4a);
+
+    // Korrektur: weicht die Länge stark ab → Rohtext bleibt
+    $ai = new class extends \App\Services\AiService {
+        public ?string $answer = null;
+        public function __construct() {}
+        public function isConfigured(): bool { return true; }
+        public function generateText(string $s, string $u, ?string $p = null, float $t = 0.4): ?string { return $this->answer; }
+    };
+    $raw = 'druckdolenz bws punkt heute bgm und akupunktur komma lief gut';
+    $ai->answer = 'Druckdolenz BWS. Heute BGM und Akupunktur, lief gut.';
+    check($ai->polishTranscript($raw) === 'Druckdolenz BWS. Heute BGM und Akupunktur, lief gut.', 'Korrektur übernommen');
+    $ai->answer = 'Der Hund zeigt eine deutliche Druckdolenz im Bereich der Brustwirbelsäule. Es wurde heute eine Bindegewebsmassage sowie eine Akupunktur durchgeführt, die Behandlung verlief insgesamt sehr gut und der Patient war entspannt.';
+    check($ai->polishTranscript($raw) === $raw, 'stark umformuliert → Rohtext');
+    $ai->answer = null;
+    check($ai->polishTranscript($raw) === $raw, 'KI nicht erreichbar → Rohtext');
+    $ai->answer = '„Druckdolenz BWS. Heute BGM und Akupunktur, lief gut.“';
+    check($ai->polishTranscript($raw) === 'Druckdolenz BWS. Heute BGM und Akupunktur, lief gut.', 'Anführungszeichen entfernt');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {
