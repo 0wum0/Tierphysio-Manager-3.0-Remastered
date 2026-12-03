@@ -80,9 +80,104 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
             _patientId    = int.tryParse(pf['patientId'].toString());
             _patientLabel = pf['patientName'] as String?;
           }
+          // Aufruf aus dem Termin-Sheet (snake_case)
+          if (pf['owner_id'] != null && _ownerId == null) {
+            _ownerId = int.tryParse(pf['owner_id'].toString());
+            final o = _allOwners.cast<Map?>().firstWhere((x) => x?['id']?.toString() == _ownerId.toString(), orElse: () => null);
+            if (o != null) _ownerLabel = '${o['first_name'] ?? ''} ${o['last_name'] ?? ''}'.trim();
+          }
+          if (pf['patient_id'] != null && _patientId == null) {
+            _patientId = int.tryParse(pf['patient_id'].toString());
+            final p = _allPatients.cast<Map?>().firstWhere((x) => x?['id']?.toString() == _patientId.toString(), orElse: () => null);
+            if (p != null) {
+              _patientLabel = '${p['name']}';
+              if (_ownerId == null && p['owner_id'] != null) _ownerId = int.tryParse(p['owner_id'].toString());
+            }
+          }
         });
+        if (pf['from_appointments'] == true && _patientId != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => _importAppointments());
+        }
       }
     } catch (_) { setState(() => _dataReady = true); }
+  }
+
+  /// Noch nicht abgerechnete Termine des Patienten als Positionen übernehmen.
+  Future<void> _importAppointments() async {
+    final pid = _patientId;
+    if (pid == null) return;
+    List<dynamic> apts;
+    try {
+      apts = await _api.unbilledAppointments(pid);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      return;
+    }
+    if (!mounted) return;
+    final already = _positions.map((p) => p.appointmentId).whereType<int>().toSet();
+    apts = apts.where((a) => !already.contains(int.tryParse('${(a as Map)['id']}'))).toList();
+    if (apts.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Keine offenen Termine für diesen Patienten gefunden.')));
+      return;
+    }
+    final selected = <int>{for (final a in apts) int.parse('${(a as Map)['id']}')};
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheet) => StatefulBuilder(builder: (sheet, setS) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Text('Noch nicht abgerechnete Termine', style: Theme.of(sheet).textTheme.titleLarge),
+            ),
+            Flexible(
+              child: ListView(shrinkWrap: true, children: [
+                for (final a in apts)
+                  CheckboxListTile(
+                    value: selected.contains(int.parse('${a['id']}')),
+                    onChanged: (v) => setS(() => v == true ? selected.add(int.parse('${a['id']}')) : selected.remove(int.parse('${a['id']}'))),
+                    title: Text('${a['treatment_name'] ?? a['title'] ?? 'Behandlung'}'),
+                    subtitle: Text(_aptDate(a['start_at'])),
+                    secondary: Text(a['treatment_price'] != null ? _eur(double.tryParse('${a['treatment_price']}') ?? 0) : '–',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+              ]),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: FilledButton(
+                onPressed: () => Navigator.pop(sheet, true),
+                child: Text('${selected.length} übernehmen'),
+              ),
+            ),
+          ]),
+        );
+      }),
+    );
+    if (ok != true || selected.isEmpty || !mounted) return;
+    setState(() {
+      // leere Start-Position entfernen
+      _positions.removeWhere((p) => p.description.isEmpty && p.unitPrice == 0 && p.appointmentId == null);
+      for (final a in apts) {
+        final id = int.parse('${a['id']}');
+        if (!selected.contains(id)) continue;
+        final tt = _treatmentTypes.cast<Map?>().firstWhere((t) => '${t?['id']}' == '${a['treatment_type_id']}', orElse: () => null);
+        _positions.add(_Position()
+          ..description = '${a['treatment_name'] ?? a['title'] ?? 'Behandlung'} am ${_aptDate(a['start_at'])}'
+          ..unitPrice = double.tryParse('${a['treatment_price'] ?? tt?['price'] ?? 0}') ?? 0
+          ..treatmentTypeId = int.tryParse('${a['treatment_type_id'] ?? ''}')
+          ..appointmentId = id);
+      }
+      if (_positions.isEmpty) _positions.add(_Position());
+    });
+  }
+
+  static String _aptDate(dynamic v) {
+    final d = DateTime.tryParse('${v ?? ''}'.replaceFirst(' ', 'T'));
+    return d == null ? '' : DateFormat('dd.MM.yyyy').format(d);
   }
 
   double get _totalGross => _positions.fold(0.0, (s, p) => s + p.total);
@@ -122,6 +217,8 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
         'payment_method': _payMethod,
         'notes':          _notesCtrl.text.trim(),
         'positions':      _positions.where((p) => p.description.isNotEmpty).map((p) => p.toMap()).toList(),
+        if (_patientId != null && _positions.any((p) => p.appointmentId != null))
+          'appointment_ids': _positions.where((p) => p.appointmentId != null && p.description.isNotEmpty).map((p) => p.appointmentId).toList(),
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -306,9 +403,17 @@ class _InvoiceFormScreenState extends State<InvoiceFormScreen> {
 
                     _SectionHeader(icon: Icons.list_alt_rounded, title: 'Positionen', color: AppTheme.tertiary),
                     const SizedBox(height: 12),
+                    if (_patientId != null) ...[
+                      FilledButton.tonalIcon(
+                        onPressed: _importAppointments,
+                        icon: const Icon(Icons.event_note_rounded),
+                        label: const Text('Aus Terminen übernehmen'),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
                     ..._positions.asMap().entries.map((e) => _PositionRow(
-                      key: ValueKey(e.key),
+                      key: ObjectKey(e.value),
                       position: e.value,
                       index: e.key,
                       canRemove: _positions.length > 1,
@@ -498,6 +603,8 @@ class _Position {
   double unitPrice         = 0.0;
   double taxRate           = 0.0;
   int?   treatmentTypeId;
+  /// Termin, aus dem die Position stammt (wird beim Speichern verknüpft).
+  int?   appointmentId;
 
   double get total => quantity * unitPrice;
 

@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
 
+import '../ui/dictation.dart';
+
 /// A full-screen HTML rich-text editor pushed via Navigator.
 /// Returns the HTML string when saved.
 class HtmlEditorScreen extends StatefulWidget {
   final String initialHtml;
   final String title;
 
+  /// Optional: verbessert die Namenserkennung beim Diktat.
+  final int? patientId;
+
   const HtmlEditorScreen({
     super.key,
     required this.title,
     this.initialHtml = '',
+    this.patientId,
   });
 
   @override
@@ -141,6 +147,7 @@ class _HtmlEditorScreenState extends State<HtmlEditorScreen> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          DictationButton(controller: _ctrl, patientId: widget.patientId),
           TextButton.icon(
             icon: const Icon(Icons.check_rounded),
             label: const Text('Speichern'),

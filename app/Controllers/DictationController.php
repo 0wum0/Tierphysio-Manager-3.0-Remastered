@@ -45,54 +45,53 @@ class DictationController extends Controller
             $this->json(['ok' => false, 'error' => 'Sitzung abgelaufen – bitte Seite neu laden.'], 403);
             return;
         }
+        [$status, $payload] = $this->processUpload($_FILES['audio'] ?? null, (int)($_POST['patient_id'] ?? 0), ($_POST['polish'] ?? '1') !== '0');
+        $this->json($payload, $status);
+    }
+
+    /**
+     * Gemeinsame Verarbeitung für Web und App (POST /api/mobile/diktat).
+     * @return array{0:int,1:array} HTTP-Status und Antwort
+     */
+    public function processUpload(mixed $f, int $patientId, bool $polish = true): array
+    {
         /* Nur Ultra-Tarif (Feature ki_assistance, required_plan = ultra) */
         if (!$this->featureGate->isEnabled('ki_assistance')) {
-            $this->json(['ok' => false, 'error' => 'Das Diktat ist im Ultra-Tarif enthalten.'], 403);
-            return;
+            return [403, ['ok' => false, 'error' => 'Das Diktat ist im Ultra-Tarif enthalten.']];
         }
         if (!$this->aiService->isTranscriptionAvailable()) {
-            $this->json(['ok' => false, 'error' => 'Spracherkennung ist nicht eingerichtet (KI-Schlüssel im SaaS-Admin fehlt).'], 503);
-            return;
+            return [503, ['ok' => false, 'error' => 'Spracherkennung ist nicht eingerichtet (KI-Schlüssel im SaaS-Admin fehlt).']];
         }
-
-        $f = $_FILES['audio'] ?? null;
         if (!$f || !is_array($f) || ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string)$f['tmp_name'])) {
-            $this->json(['ok' => false, 'error' => 'Keine Aufnahme empfangen.'], 400);
-            return;
+            return [400, ['ok' => false, 'error' => 'Keine Aufnahme empfangen.']];
         }
         if ((int)$f['size'] < 800) {
-            $this->json(['ok' => false, 'error' => 'Die Aufnahme ist zu kurz.'], 400);
-            return;
+            return [400, ['ok' => false, 'error' => 'Die Aufnahme ist zu kurz.']];
         }
         if ((int)$f['size'] > self::MAX_BYTES) {
-            $this->json(['ok' => false, 'error' => 'Die Aufnahme ist zu lang (max. ca. 20 Minuten).'], 413);
-            return;
+            return [413, ['ok' => false, 'error' => 'Die Aufnahme ist zu lang (max. ca. 20 Minuten).']];
         }
         $mime = self::normalizeMime((string)($f['type'] ?? ''), (string)$f['tmp_name']);
         if ($mime === null) {
-            $this->json(['ok' => false, 'error' => 'Audioformat wird nicht unterstützt.'], 415);
-            return;
+            @unlink((string)$f['tmp_name']);
+            return [415, ['ok' => false, 'error' => 'Audioformat wird nicht unterstützt.']];
         }
 
-        $hints = $this->hintsForPatient((int)($_POST['patient_id'] ?? 0));
+        $hints = $this->hintsForPatient($patientId);
 
         @set_time_limit(180);
         $raw = $this->aiService->transcribeAudio((string)$f['tmp_name'], $mime, $hints);
         @unlink((string)$f['tmp_name']);
 
         if ($raw === null) {
-            $this->json(['ok' => false, 'error' => 'Die Spracherkennung ist gerade nicht erreichbar. Bitte noch einmal versuchen.'], 502);
-            return;
+            return [502, ['ok' => false, 'error' => 'Die Spracherkennung ist gerade nicht erreichbar. Bitte noch einmal versuchen.']];
         }
         if (trim($raw) === '') {
-            $this->json(['ok' => false, 'error' => 'Es wurde keine Sprache erkannt.'], 422);
-            return;
+            return [422, ['ok' => false, 'error' => 'Es wurde keine Sprache erkannt.']];
         }
 
-        $polish = ($_POST['polish'] ?? '1') !== '0';
-        $text   = $polish ? $this->aiService->polishTranscript($raw, $hints) : $raw;
-
-        $this->json(['ok' => true, 'text' => $text, 'raw' => $raw, 'polished' => $polish && $text !== $raw]);
+        $text = $polish ? $this->aiService->polishTranscript($raw, $hints) : $raw;
+        return [200, ['ok' => true, 'text' => $text, 'raw' => $raw, 'polished' => $polish && $text !== $raw]];
     }
 
     /** Erlaubt nur Audio; prüft zusätzlich die echte Dateisignatur. */

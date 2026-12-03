@@ -1620,9 +1620,97 @@ class MobileApiController
             ], $i);
         }
 
+        /* Optional: Termine dieser Rechnung zuordnen (Rechnung aus Terminen) */
+        $linked = 0;
+        if (!empty($data['appointment_ids']) && is_array($data['appointment_ids']) && !empty($data['patient_id'])) {
+            try {
+                $linked = $this->invoices->linkAppointments((int)$id, array_map('intval', $data['appointment_ids']), (int)$data['patient_id']);
+            } catch (\Throwable $e) {
+                error_log('[Mobile invoiceCreate] linkAppointments: ' . $e->getMessage());
+            }
+        }
+
         $invoice = $this->invoices->findById((int)$id);
         $invoice['positions'] = $this->invoices->getPositions((int)$id);
+        if ($linked > 0) $invoice['linked_appointments'] = $linked;
         $this->json($invoice, 201);
+    }
+
+    /* ══════════════════════════════════════════════════════════════════
+     *  App-Erweiterungen (neue Endpunkte, ändern keine bestehenden)
+     * ══════════════════════════════════════════════════════════════════ */
+
+    private function service(string $class): object
+    {
+        return \App\Core\Application::getInstance()->getContainer()->get($class);
+    }
+
+    /** GET /api/mobile/features – freigeschaltete Funktionen des Tarifs. */
+    public function features(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $flags = [];
+        $gate  = null;
+        try {
+            $gate  = $this->service(\App\Services\FeatureGateService::class);
+            $flags = $gate->all();
+        } catch (\Throwable) {}
+        $ki = false;
+        try { $ki = $gate ? $gate->isEnabled('ki_assistance') : false; } catch (\Throwable) {}
+        $trainer = false;
+        try { $trainer = $gate ? $gate->isTrainerTenant() : false; } catch (\Throwable) {}
+        $transcription = false;
+        try { $transcription = $ki && (new AiService())->isTranscriptionAvailable(); } catch (\Throwable) {}
+        $this->json([
+            'features'      => (object)$flags,
+            'ki_assistance' => $ki,
+            'dictation'     => $transcription,
+            'is_trainer'    => $trainer,
+            'tours'         => !$trainer,
+        ]);
+    }
+
+    /** POST /api/mobile/diktat (multipart: audio, patient_id?, polish=1) – nur Ultra. */
+    public function dictation(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $ctrl = $this->service(DictationController::class);
+        [$status, $payload] = $ctrl->processUpload($_FILES['audio'] ?? null, (int)($_POST['patient_id'] ?? 0), ($_POST['polish'] ?? '1') !== '0');
+        $this->json($payload, $status);
+    }
+
+    /** GET /api/mobile/touren?datum=YYYY-MM-DD&start=1&ohne=1,2 */
+    public function tours(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $date = TourController::validDate((string)($_GET['datum'] ?? '')) ?? date('Y-m-d');
+        $fromPractice = ($_GET['start'] ?? '1') !== '0';
+        $exclude = array_values(array_filter(array_map('intval', explode(',', (string)($_GET['ohne'] ?? '')))));
+        @set_time_limit(90);
+        try {
+            $this->json(['ok' => true] + $this->service(\App\Services\TourService::class)->planDay($date, $fromPractice, $exclude));
+        } catch (\Throwable $e) {
+            error_log('[Mobile tours] ' . $e->getMessage());
+            $this->error('Tour konnte nicht berechnet werden.', 500);
+        }
+    }
+
+    /** GET /api/mobile/patients/{id}/unberechnete-termine */
+    public function unbilledAppointments(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $id = (int)($params['id'] ?? 0);
+        if ($id <= 0) $this->error('Ungültige Patienten-ID.', 422);
+        try {
+            $this->json(['appointments' => $this->invoices->findUnbilledAppointments($id)]);
+        } catch (\Throwable $e) {
+            error_log('[Mobile unbilled] ' . $e->getMessage());
+            $this->json(['appointments' => []]);
+        }
     }
 
     public function invoiceUpdateStatus(array $params = []): void

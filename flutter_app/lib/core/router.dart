@@ -1,25 +1,29 @@
 import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
-import '../screens/login_screen.dart';
-import '../screens/shell_screen.dart';
-import '../screens/dashboard_screen.dart';
-import '../screens/patients/patients_screen.dart';
+import '../app/app_shell.dart';
+import '../app/screens/agenda_screen.dart';
+import '../app/screens/dictation_note_screen.dart';
+import '../app/screens/invoice_list_screen.dart';
+import '../app/screens/login_view.dart';
+import '../app/screens/more_screen.dart';
+import '../app/screens/patient_list_screen.dart';
+import '../app/screens/patient_record_screen.dart';
+import '../app/screens/search_screen.dart';
+import '../app/screens/today_screen.dart';
+import '../app/screens/tours_screen.dart';
 import '../screens/patients/patient_detail_screen.dart';
 import '../screens/patients/patient_form_screen.dart';
 import '../screens/owners/owners_screen.dart';
 import '../screens/owners/owner_detail_screen.dart';
 import '../screens/owners/owner_form_screen.dart';
-import '../screens/invoices/invoices_screen.dart';
 import '../screens/invoices/invoice_detail_screen.dart';
 import '../screens/invoices/invoice_form_screen.dart';
-import '../screens/calendar/calendar_screen.dart';
 import '../screens/messages/messages_screen.dart';
 import '../screens/messages/message_thread_screen.dart';
 import '../screens/waitlist/waitlist_screen.dart';
 import '../screens/dunnings/dunnings_screen.dart';
 import '../screens/behandlungsarten/behandlungsarten_screen.dart';
 import '../screens/profile/profile_screen.dart';
-import '../screens/search/search_screen.dart';
 import '../screens/portal_admin/portal_admin_screen.dart';
 import '../screens/portal_admin/portal_user_detail_screen.dart';
 import '../screens/portal_admin/homework_plan_detail_screen.dart';
@@ -68,18 +72,34 @@ class AppRouter {
       return null;
     },
     routes: [
-      GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
+      GoRoute(path: '/login', builder: (_, __) => const LoginView()),
       ShellRoute(
-        builder: (context, state, child) => ShellScreen(child: child),
+        builder: (context, state, child) => AppShell(child: child),
         routes: [
-          GoRoute(path: '/dashboard', builder: (_, __) => const DashboardScreen()),
+          GoRoute(path: '/dashboard', builder: (_, __) => const TodayScreen()),
+          GoRoute(path: '/mehr',      builder: (_, __) => const MoreScreen()),
+          GoRoute(
+            path: '/touren',
+            builder: (_, s) => ToursScreen(date: s.extra is Map ? (s.extra as Map)['date'] as String? : null),
+          ),
+          GoRoute(
+            path: '/diktat',
+            builder: (_, s) {
+              final e = s.extra is Map ? s.extra as Map : const {};
+              return DictationNoteScreen(
+                patientId: e['patient_id'] is int ? e['patient_id'] as int : int.tryParse('${e['patient_id'] ?? ''}'),
+                patientName: e['patient_name']?.toString(),
+              );
+            },
+          ),
 
           GoRoute(
             path: '/patienten',
-            builder: (_, __) => const PatientsScreen(),
+            builder: (_, __) => const PatientListScreen(),
             routes: [
               GoRoute(path: 'neu',      builder: (_, __) => const PatientFormScreen()),
-              GoRoute(path: ':id',      builder: (_, s)  => PatientDetailScreen(id: int.parse(s.pathParameters['id']!))),
+              GoRoute(path: ':id',      builder: (_, s)  => PatientRecordScreen(id: int.parse(s.pathParameters['id']!))),
+              GoRoute(path: ':id/module/:tab', builder: (_, s) => PatientDetailScreen(id: int.parse(s.pathParameters['id']!), initialTab: int.tryParse(s.pathParameters['tab'] ?? '') ?? 0)),
               GoRoute(path: ':id/edit', builder: (_, s)  => PatientFormScreen(patientId: int.parse(s.pathParameters['id']!))),
             ],
           ),
@@ -96,7 +116,7 @@ class AppRouter {
 
           GoRoute(
             path: '/rechnungen',
-            builder: (_, __) => const InvoicesScreen(),
+            builder: (_, __) => const InvoiceListScreen(),
             routes: [
               GoRoute(
                 path: 'neu',
@@ -108,7 +128,7 @@ class AppRouter {
             ],
           ),
 
-          GoRoute(path: '/kalender', builder: (_, __) => const CalendarScreen()),
+          GoRoute(path: '/kalender', builder: (_, __) => const AgendaScreen()),
 
           GoRoute(
             path: '/nachrichten',
@@ -148,7 +168,7 @@ class AppRouter {
           GoRoute(path: '/behandlungsarten', builder: (_, __) => const BehandlungsartenScreen()),
           GoRoute(path: '/profil',           builder: (_, __) => const ProfileScreen()),
           GoRoute(path: '/einstellungen',    builder: (_, __) => const SettingsScreen()),
-          GoRoute(path: '/suche',            builder: (_, __) => const SearchScreen()),
+          GoRoute(path: '/suche',            builder: (_, __) => const GlobalSearchScreen()),
           GoRoute(path: '/tcp',              builder: (_, __) => const TcpScreen()),
           GoRoute(path: '/steuerexport',     builder: (_, __) => const TaxExportScreen()),
           GoRoute(path: '/mailbox',          builder: (_, __) => const MailboxScreen()),

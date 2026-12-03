@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:therapano/core/theme.dart';
-import 'package:therapano/screens/shell_screen.dart';
+import 'package:therapano/app/app_shell.dart';
 import 'package:therapano/services/auth_service.dart';
 import 'package:therapano/services/theme_service.dart';
 
@@ -23,7 +23,7 @@ void main() {
         routes: [
           ShellRoute(
             builder: (_, __, child) =>
-                ShellScreen(backgroundTasks: false, child: child),
+                AppShell(backgroundTasks: false, child: child),
             routes: [
               for (final route in [
                 '/dashboard',

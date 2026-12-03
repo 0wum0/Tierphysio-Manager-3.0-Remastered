@@ -19,7 +19,9 @@ import 'schmerzanalyse_3d_view.dart';
 
 class PatientDetailScreen extends StatefulWidget {
   final int id;
-  const PatientDetailScreen({super.key, required this.id});
+  /// Startreiter (aus der neuen Akte: direkt ins gewünschte Modul springen).
+  final int initialTab;
+  const PatientDetailScreen({super.key, required this.id, this.initialTab = 0});
 
   @override
   State<PatientDetailScreen> createState() => _PatientDetailScreenState();
@@ -87,9 +89,13 @@ class _PatientDetailScreenState extends State<PatientDetailScreen>
         _tabCtrl.removeListener(_onTabChanged);
         _tabCtrl.dispose();
       }
-      _tabCtrl = TabController(length: newLength, vsync: this);
+      final first = !_tabsReady;
+      _tabCtrl = TabController(length: newLength, vsync: this, initialIndex: first ? widget.initialTab.clamp(0, newLength - 1) : 0);
       _tabCtrl.addListener(_onTabChanged);
       _tabsReady = true;
+      if (first && widget.initialTab > 0) {
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) _onTabChanged(); });
+      }
     }
   }
 

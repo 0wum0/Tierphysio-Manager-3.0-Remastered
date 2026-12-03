@@ -10,7 +10,12 @@ Client-Regeln, Integrationsgrenzen und Spiegelpflicht zur Web-App festhalten.
 - `flutter_app/lib/services/api_service.dart`
 - `flutter_app/lib/core/router.dart`
 - `flutter_app/lib/core/terminology.dart`
-- `flutter_app/lib/screens/*`
+- `flutter_app/lib/app/*` (Shell, Schnellaktionen, neue Bildschirme – seit 2.0)
+- `flutter_app/lib/ui/*` (Baukasten, Diktat)
+- `flutter_app/lib/screens/*` (Fachmodule)
+
+## Stand 2.0 (03.12.2026)
+Neubau mit Designsystem „Ruhe & Klarheit“ – Details: [[07-features/android-app-v2]].
 
 ## Datenfluss
 UI Screen → `ApiService` → `/api/mobile/*` → JSON → State/UI Rendering.

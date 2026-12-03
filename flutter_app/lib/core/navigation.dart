@@ -61,15 +61,15 @@ List<NavSection> buildNavSections({
   NavBadges badges = const NavBadges(),
 }) {
   return [
-    const NavSection('Übersicht', [
-      NavItem(
+    NavSection('Übersicht', [
+      const NavItem(
         route: '/dashboard',
         icon: Icons.dashboard_outlined,
         selectedIcon: Icons.dashboard_rounded,
-        label: 'Dashboard',
+        label: 'Heute',
         primary: true,
       ),
-      NavItem(
+      const NavItem(
         route: '/kalender',
         icon: Icons.calendar_month_outlined,
         selectedIcon: Icons.calendar_month_rounded,
@@ -77,7 +77,22 @@ List<NavSection> buildNavSections({
         color: AppTheme.tertiary,
         primary: true,
       ),
-      NavItem(
+      if (!isTrainer)
+        const NavItem(
+          route: '/touren',
+          icon: Icons.route_outlined,
+          selectedIcon: Icons.route_rounded,
+          label: 'Tourenplanung',
+          color: AppTheme.success,
+        ),
+      const NavItem(
+        route: '/diktat',
+        icon: Icons.mic_none_rounded,
+        selectedIcon: Icons.mic_rounded,
+        label: 'Diktat',
+        color: AppTheme.danger,
+      ),
+      const NavItem(
         route: '/suche',
         icon: Icons.search_outlined,
         selectedIcon: Icons.search_rounded,

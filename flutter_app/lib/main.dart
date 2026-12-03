@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 
 import 'core/router.dart';
 import 'core/theme.dart';
@@ -10,6 +12,7 @@ import 'services/auth_service.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
 import 'services/theme_service.dart';
+import 'services/feature_service.dart';
 import 'services/offline_service.dart';
 import 'services/owner_portal_auth_service.dart';
 import 'screens/splash_screen.dart';
@@ -21,6 +24,8 @@ void main() async {
       'Inter',
     ], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
+  await initializeDateFormatting('de_DE');
+  Intl.defaultLocale = 'de_DE';
   await ApiService.init();
   await NotificationService.init();
   final themeService = ThemeService();
@@ -61,11 +66,13 @@ class TheraPanoApp extends StatefulWidget {
 
 class _TheraPanoAppState extends State<TheraPanoApp> {
   final _authService = AuthService();
+  final _features = FeatureService();
   late final _appRouter = AppRouter(_authService);
   @override
   void dispose() {
     _appRouter.router.dispose();
     _authService.dispose();
+    _features.dispose();
     super.dispose();
   }
 
@@ -74,6 +81,7 @@ class _TheraPanoAppState extends State<TheraPanoApp> {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _authService),
+        ChangeNotifierProvider.value(value: _features),
         ChangeNotifierProvider.value(value: widget.themeService),
         ChangeNotifierProvider.value(value: widget.offlineService),
         ChangeNotifierProvider.value(value: widget.portalAuth),

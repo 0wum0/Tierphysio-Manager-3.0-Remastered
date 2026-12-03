@@ -149,6 +149,12 @@ $router->post('/api/mobile/behandlungsarten',                 [MobileApiControll
 $router->post('/api/mobile/behandlungsarten/{id}/update',     [MobileApiController::class, 'treatmentTypeUpdate']);
 $router->post('/api/mobile/behandlungsarten/{id}/loeschen',   [MobileApiController::class, 'treatmentTypeDelete']);
 
+// App-Erweiterungen (Bearer auth)
+$router->get('/api/mobile/features',                          [MobileApiController::class, 'features']);
+$router->post('/api/mobile/diktat',                           [MobileApiController::class, 'dictation']);
+$router->get('/api/mobile/touren',                            [MobileApiController::class, 'tours']);
+$router->get('/api/mobile/patients/{id}/unberechnete-termine', [MobileApiController::class, 'unbilledAppointments']);
+
 // KI-Generierung (mobile — Bearer auth)
 $router->post('/api/mobile/ai/generate',                      [MobileApiController::class, 'aiGenerate']);
 

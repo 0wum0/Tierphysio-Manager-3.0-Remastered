@@ -57,6 +57,17 @@ Zu diesem Zeitpunkt ist `db->getPrefix()` auf den Tenant gesetzt → Gate liest 
 - Android (Frischinstall/kein Token) → `/login` ohne Bearer → kein Bypass → feature_disabled
 - Finaler Fix: `FeatureRouteMap` `/api/mobile => null`, kein Bypass-Workaround nötig
 
+## Neue Endpunkte (03.12.2026, App 2.0)
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/mobile/features` | `features`, `ki_assistance`, `dictation`, `is_trainer`, `tours` |
+| POST | `/api/mobile/diktat` | Multipart `audio`, optional `patient_id`, `polish=1` → Text (nur Ultra, nutzt `DictationController::processUpload`) |
+| GET | `/api/mobile/touren?date=&from_practice=&exclude=` | Tagestour über `TourService::planDay` |
+| GET | `/api/mobile/patients/{id}/unberechnete-termine` | `{appointments:[…]}` für Rechnung aus Terminen |
+| POST | `/api/mobile/invoices` | zusätzlich optional `appointment_ids` → Antwort ergänzt `linked_appointments` |
+
+Bestehende Antworten wurden nicht verändert.
+
 ## TODOs
 - Endpoint-Katalog in Teilbereiche splitten (Core, TCP, Mailbox, Portal-Admin).
 

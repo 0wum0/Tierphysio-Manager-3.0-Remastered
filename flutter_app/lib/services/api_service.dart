@@ -612,6 +612,44 @@ class ApiService {
     return <dynamic>[];
   }
 
+  /* ── App-Erweiterungen (Tarif, Diktat, Touren, Rechnung aus Terminen) ── */
+
+  Future<Map<String, dynamic>> features() async =>
+      Map<String, dynamic>.from(await get('/features'));
+
+  /// Sprachaufnahme → korrigierter Text (nur Ultra). Wirft [ApiException].
+  Future<Map<String, dynamic>> dictate(File audio, {int? patientId}) async {
+    final token = await getToken();
+    final req = http.MultipartRequest('POST', _uri('/diktat'))
+      ..headers.addAll(
+          {'Authorization': 'Bearer $token', 'Accept': 'application/json'})
+      ..fields['polish'] = '1'
+      ..files.add(await http.MultipartFile.fromPath('audio', audio.path,
+          filename: 'diktat.m4a'));
+    if (patientId != null && patientId > 0) {
+      req.fields['patient_id'] = patientId.toString();
+    }
+    final streamed = await req.send().timeout(const Duration(seconds: 180));
+    final res = await http.Response.fromStream(streamed);
+    return Map<String, dynamic>.from(_parse(res) as Map);
+  }
+
+  Future<Map<String, dynamic>> tours(String date,
+          {bool fromPractice = true, List<int> exclude = const []}) async =>
+      Map<String, dynamic>.from(await get('/touren', query: {
+        'datum': date,
+        'start': fromPractice ? '1' : '0',
+        if (exclude.isNotEmpty) 'ohne': exclude.join(','),
+      }));
+
+  Future<List<dynamic>> unbilledAppointments(int patientId) async {
+    final d = await get('/patients/$patientId/unberechnete-termine');
+    if (d is Map && d['appointments'] is List) {
+      return List<dynamic>.from(d['appointments'] as List);
+    }
+    return const [];
+  }
+
   Future<Map<String, dynamic>> notificationSummary() async =>
       Map<String, dynamic>.from(await get('/notifications'));
 
