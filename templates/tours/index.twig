@@ -1,0 +1,185 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block head %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+.tour-wrap{display:grid;grid-template-columns:minmax(320px,440px) 1fr;gap:1rem;align-items:start;}
+@media (max-width: 991px){.tour-wrap{grid-template-columns:1fr;}}
+#tour-map{height:68vh;min-height:380px;border-radius:12px;border:1px solid var(--bs-border-color);}
+.tour-stop{display:flex;gap:.7rem;padding:.6rem .7rem;border:1px solid var(--bs-border-color);border-radius:10px;margin-bottom:.5rem;background:var(--bs-body-bg);}
+.tour-num{flex:0 0 28px;height:28px;border-radius:50%;background:var(--bs-primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;}
+.tour-num.start{background:#198754;}
+.tour-leg{font-size:.75rem;color:var(--bs-secondary-color);margin:-.2rem 0 .45rem 2.6rem;}
+.tour-warn{font-size:.75rem;color:#b45309;background:rgba(245,158,11,.12);border-radius:6px;padding:.25rem .45rem;margin-top:.3rem;}
+.tour-kpi{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.75rem;}
+.tour-kpi div{flex:1;min-width:90px;border:1px solid var(--bs-border-color);border-radius:10px;padding:.45rem .6rem;}
+.tour-kpi b{display:block;font-size:1.05rem;}
+.tour-kpi span{font-size:.72rem;color:var(--bs-secondary-color);}
+.tour-off{opacity:.45;}
+.leaflet-marker-num{background:var(--bs-primary,#4f7cff);color:#fff;border-radius:50%;width:26px;height:26px;line-height:26px;text-align:center;font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4);}
+.leaflet-marker-num.start{background:#198754;}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h4 mb-0">Tourenplanung</h1>
+        <div class="text-muted" style="font-size:.85rem;">Hausbesuche des Tages auf der Karte – mit Fahrzeiten, Warnungen und optimierter Reihenfolge.</div>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <button type="button" class="btn btn-secondary btn-sm" id="tour-prev" title="Vorheriger Tag">‹</button>
+        <input type="date" id="tour-date" class="form-control form-control-sm" style="width:auto;" value="{{ date }}">
+        <button type="button" class="btn btn-secondary btn-sm" id="tour-next" title="Nächster Tag">›</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="tour-today">Heute</button>
+        <label class="d-flex align-items-center gap-1 ms-2" style="font-size:.82rem;">
+            <input type="checkbox" id="tour-from-practice" class="form-check-input m-0" checked> ab/bis Praxis
+        </label>
+    </div>
+</div>
+
+{% if not (practice.zip or practice.city) %}
+<div class="alert alert-warning py-2" style="font-size:.85rem;">Für Start und Rückfahrt bitte die Praxisadresse in den <a href="/einstellungen">Einstellungen</a> hinterlegen.</div>
+{% endif %}
+
+<div class="tour-wrap">
+    <div>
+        <div id="tour-loading" class="text-muted" style="padding:1rem;">Tour wird berechnet …</div>
+        <div id="tour-panel" style="display:none;">
+            <div class="tour-kpi">
+                <div><b id="tour-k-stops">0</b><span>Hausbesuche</span></div>
+                <div><b id="tour-k-km">0 km</b><span>Strecke</span></div>
+                <div><b id="tour-k-min">0 Min</b><span>Fahrzeit</span></div>
+            </div>
+            <div id="tour-warnings"></div>
+            <div id="tour-suggestion"></div>
+            <div id="tour-list"></div>
+            <div id="tour-noaddr"></div>
+            <div class="d-flex gap-2 mt-2 flex-wrap">
+                <a id="tour-maps" class="btn btn-primary btn-sm" target="_blank" rel="noopener" style="display:none;">🧭 In Google Maps navigieren</a>
+                <button type="button" id="tour-print" class="btn btn-secondary btn-sm">🖨 Tourliste drucken</button>
+            </div>
+            <div id="tour-source" class="text-muted mt-2" style="font-size:.72rem;"></div>
+        </div>
+    </div>
+    <div><div id="tour-map"></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+(function () {
+    var dateEl = document.getElementById('tour-date');
+    var fromEl = document.getElementById('tour-from-practice');
+    var excluded = {};
+    var map = null, layer = null;
+
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function localISO(d) { return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+    function fmtMin(m) { m = Math.max(0, m|0); return m >= 60 ? Math.floor(m/60) + ' Std ' + (m%60) + ' Min' : m + ' Min'; }
+    function shift(days) { var d = new Date(dateEl.value + 'T12:00:00'); d.setDate(d.getDate() + days); dateEl.value = localISO(d); excluded = {}; load(); }
+
+    function initMap() {
+        if (map || !window.L) return;
+        map = L.map('tour-map', { zoomControl: true }).setView([51.2, 10.4], 6);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap-Mitwirkende' }).addTo(map);
+        layer = L.layerGroup().addTo(map);
+    }
+    function numIcon(label, isStart) {
+        return L.divIcon({ className: '', html: '<div class="leaflet-marker-num' + (isStart ? ' start' : '') + '">' + label + '</div>', iconSize: [26, 26], iconAnchor: [13, 13] });
+    }
+
+    function load() {
+        var url = '/api/touren?datum=' + encodeURIComponent(dateEl.value) + '&start=' + (fromEl.checked ? '1' : '0') + '&ohne=' + Object.keys(excluded).join(',');
+        history.replaceState(null, '', '/touren?datum=' + encodeURIComponent(dateEl.value));
+        document.getElementById('tour-loading').style.display = '';
+        document.getElementById('tour-loading').textContent = 'Tour wird berechnet …';
+        fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+            .then(function (r) { return r.json(); })
+            .then(render)
+            .catch(function () { document.getElementById('tour-loading').textContent = 'Tour konnte nicht geladen werden.'; });
+    }
+
+    function render(d) {
+        if (!d || !d.ok) { document.getElementById('tour-loading').textContent = (d && d.error) || 'Fehler.'; return; }
+        document.getElementById('tour-loading').style.display = 'none';
+        document.getElementById('tour-panel').style.display = '';
+        document.getElementById('tour-k-stops').textContent = d.stops.length;
+        document.getElementById('tour-k-km').textContent = String(d.total_km).replace('.', ',') + ' km';
+        document.getElementById('tour-k-min').textContent = fmtMin(d.total_min);
+
+        var w = document.getElementById('tour-warnings');
+        w.innerHTML = d.warnings.length ? '<div class="alert alert-warning py-2" style="font-size:.8rem;"><b>Zeit wird knapp:</b><br>' + d.warnings.map(esc).join('<br>') + '</div>' : '';
+
+        var sg = document.getElementById('tour-suggestion');
+        if (d.suggestion) {
+            sg.innerHTML = '<div class="alert alert-info py-2" style="font-size:.8rem;"><b>Vorschlag: andere Reihenfolge spart ca. '
+                + fmtMin(d.suggestion.saving_min) + ' / ' + String(d.suggestion.saving_km).replace('.', ',') + ' km</b>'
+                + '<ol style="margin:.35rem 0 0 1.1rem;padding:0;">' + d.suggestion.labels.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>'
+                + '<div class="text-muted mt-1">Termine werden nicht automatisch verschoben – bei Bedarf im Kalender anpassen.</div></div>';
+        } else { sg.innerHTML = ''; }
+
+        var html = '';
+        if (d.start) {
+            html += '<div class="tour-stop"><div class="tour-num start">P</div><div><b>Start: ' + esc(d.start.label) + '</b><div style="font-size:.8rem;">' + esc(d.start.address) + '</div></div></div>';
+        }
+        d.stops.forEach(function (s, i) {
+            if (s.leg) html += '<div class="tour-leg">↓ ' + fmtMin(s.leg.duration_min) + ' · ' + String(s.leg.distance_km).replace('.', ',') + ' km</div>';
+            html += '<div class="tour-stop"><div class="tour-num">' + (i + 1) + '</div><div style="flex:1;min-width:0;">'
+                + '<div class="d-flex justify-content-between gap-2"><b>' + esc(s.start) + '–' + esc(s.end) + ' · ' + esc(s.patient || s.title) + '</b>'
+                + '<button type="button" class="btn btn-link btn-sm p-0 tour-skip" data-id="' + s.id + '" title="Aus der Tour nehmen" style="font-size:.75rem;">entfernen</button></div>'
+                + '<div style="font-size:.8rem;">' + esc(s.owner) + (s.phone ? ' · <a href="tel:' + esc(s.phone.replace(/[^0-9+]/g, '')) + '">' + esc(s.phone) + '</a>' : '') + '</div>'
+                + '<div style="font-size:.8rem;" class="text-muted">' + esc(s.address) + '</div>'
+                + (s.warning ? '<div class="tour-warn">⚠ ' + esc(s.warning) + '</div>' : '')
+                + '</div></div>';
+        });
+        if (d.return_leg) html += '<div class="tour-leg">↓ Rückfahrt ' + fmtMin(d.return_leg.duration_min) + ' · ' + String(d.return_leg.distance_km).replace('.', ',') + ' km</div>';
+        if (!d.stops.length) html += '<div class="text-muted" style="font-size:.85rem;padding:.5rem 0;">Keine Termine mit Adresse an diesem Tag.</div>';
+        document.getElementById('tour-list').innerHTML = html;
+
+        var na = document.getElementById('tour-noaddr');
+        var skipped = Object.keys(excluded);
+        na.innerHTML = (d.no_address.length ? '<div class="mt-2" style="font-size:.78rem;"><b>Ohne (gefundene) Adresse:</b> ' + d.no_address.map(function (s) { return esc(s.start + ' ' + (s.patient || s.title)); }).join(', ') + '<div class="text-muted">Adresse beim Tierhalter ergänzen, damit der Termin in der Tour erscheint.</div></div>' : '')
+            + (skipped.length ? '<div class="mt-1" style="font-size:.78rem;">' + skipped.length + ' Termin(e) ausgeblendet – <a href="#" id="tour-reset">alle wieder anzeigen</a></div>' : '');
+
+        var maps = document.getElementById('tour-maps');
+        if (d.maps_url) { maps.href = d.maps_url; maps.style.display = ''; } else { maps.style.display = 'none'; }
+        document.getElementById('tour-source').textContent = d.route_source === 'osrm'
+            ? 'Fahrzeiten: OpenStreetMap-Routing (OSRM). Karte: © OpenStreetMap-Mitwirkende.'
+            : (d.route_source === 'luftlinie' ? 'Fahrzeiten geschätzt (Luftlinie × 1,3) – Routing-Dienst gerade nicht erreichbar.' : '');
+
+        initMap();
+        if (!map) return;
+        layer.clearLayers();
+        var bounds = [];
+        if (d.start) { L.marker([d.start.lat, d.start.lng], { icon: numIcon('P', true) }).bindPopup('<b>' + esc(d.start.label) + '</b><br>' + esc(d.start.address)).addTo(layer); bounds.push([d.start.lat, d.start.lng]); }
+        d.stops.forEach(function (s, i) {
+            L.marker([s.lat, s.lng], { icon: numIcon(i + 1) }).bindPopup('<b>' + esc(s.start) + ' ' + esc(s.patient || s.title) + '</b><br>' + esc(s.owner) + '<br>' + esc(s.address)).addTo(layer);
+            bounds.push([s.lat, s.lng]);
+        });
+        if (d.geometry && d.geometry.length) {
+            L.polyline(d.geometry.map(function (c) { return [c[1], c[0]]; }), { color: '#4f7cff', weight: 4, opacity: .8 }).addTo(layer);
+        } else if (bounds.length > 1) {
+            var line = bounds.slice(); if (d.start && d.stops.length) line.push(bounds[0]);
+            L.polyline(line, { color: '#4f7cff', weight: 3, dashArray: '6 6' }).addTo(layer);
+        }
+        if (bounds.length) map.fitBounds(bounds, { padding: [30, 30], maxZoom: 14 });
+        setTimeout(function () { map.invalidateSize(); }, 50);
+    }
+
+    document.addEventListener('click', function (e) {
+        var b = e.target.closest('.tour-skip');
+        if (b) { excluded[b.dataset.id] = 1; load(); return; }
+        if (e.target.id === 'tour-reset') { e.preventDefault(); excluded = {}; load(); }
+    });
+    dateEl.addEventListener('change', function () { excluded = {}; load(); });
+    fromEl.addEventListener('change', load);
+    document.getElementById('tour-prev').addEventListener('click', function () { shift(-1); });
+    document.getElementById('tour-next').addEventListener('click', function () { shift(1); });
+    document.getElementById('tour-today').addEventListener('click', function () { dateEl.value = localISO(new Date()); excluded = {}; load(); });
+    document.getElementById('tour-print').addEventListener('click', function () { window.print(); });
+    load();
+})();
+</script>
+{% endblock %}

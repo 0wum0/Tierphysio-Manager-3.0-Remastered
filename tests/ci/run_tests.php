@@ -244,6 +244,46 @@ $tests['Diktat: Audioformat-Prüfung und Korrektur-Sicherheitsnetz'] = function 
     check($ai->polishTranscript($raw) === 'Druckdolenz BWS. Heute BGM und Akupunktur, lief gut.', 'Anführungszeichen entfernt');
 };
 
+/* ── Tourenplanung: Reihenfolge, Warnungen, Maps-Link ── */
+$tests['Tourenplanung: Optimierung, knappe Zeiten, Google-Maps-Link'] = function (): void {
+    $T = \App\Services\TourService::class;
+    $a = ['lat' => 52.1500, 'lng' => 10.3300]; $b = ['lat' => 52.2700, 'lng' => 10.5200];
+    $km = $T::haversineKm($a, $b);
+    check($km > 17 && $km < 19, 'Luftlinie Salzgitter–Braunschweig ≈ 18 km: ' . round($km, 1));
+    // Punkte auf einer Linie, absichtlich durcheinander: Start 0, dann 3,1,2 → optimal 0,1,2,3
+    $pts = [['lat' => 52.0, 'lng' => 10.0], ['lat' => 52.0, 'lng' => 10.3], ['lat' => 52.0, 'lng' => 10.1], ['lat' => 52.0, 'lng' => 10.2]];
+    $order = $T::optimizeOrder($pts, false);
+    check($order === [0, 2, 3, 1], 'offene Tour sortiert entlang der Linie: ' . json_encode($order));
+    check($T::optimizeOrder([$a, $b], true) === [0, 1], 'zwei Punkte bleiben');
+    $url = $T::googleMapsUrl(['Praxisweg 1, 38259 Salzgitter', 'A-Str. 2, 38100 Braunschweig', 'Praxisweg 1, 38259 Salzgitter']);
+    check(str_starts_with($url, 'https://www.google.com/maps/dir/?api=1&origin=') && str_contains($url, 'waypoints='), 'Maps-Link mit Zwischenstopp');
+    check(\App\Controllers\TourController::validDate('2026-02-30') === null && \App\Controllers\TourController::validDate('2026-12-03') === '2026-12-03', 'Datumsprüfung');
+
+    $svc = new class extends \App\Services\TourService {
+        public function __construct() {}
+        public function practiceAddress(): array { return ['name' => 'Praxis', 'street' => 'Praxisweg 1', 'zip' => '38259', 'city' => 'Salzgitter']; }
+        public function appointmentsForDay(string $date): array {
+            $r = fn($id, $s, $e, $city) => ['id' => $id, 'title' => 'T' . $id, 'start_at' => "$date $s:00", 'end_at' => "$date $e:00", 'status' => 'scheduled',
+                'patient_id' => $id, 'patient_name' => 'Tier' . $id, 'owner_id' => $id, 'first_name' => 'A', 'last_name' => 'B', 'phone' => '', 'street' => 'Weg ' . $id, 'zip' => $city ? '38000' : '', 'city' => $city];
+            return [$r(1, '09:00', '10:00', 'Nord'), $r(2, '10:05', '11:00', 'Süd'), $r(3, '13:00', '14:00', ''), $r(4, '15:00', '16:00', 'Nord2')];
+        }
+        public function geocodeMany(array $addresses): array {
+            $map = ['start' => ['lat' => 52.0, 'lng' => 10.0], 'a1' => ['lat' => 52.5, 'lng' => 10.0], 'a2' => ['lat' => 51.5, 'lng' => 10.0], 'a4' => ['lat' => 52.55, 'lng' => 10.0]];
+            $o = []; foreach ($addresses as $k => $_) $o[$k] = $map[$k] ?? null; return $o;
+        }
+        public function route(array $points): array {
+            $legs = []; for ($i = 1; $i < count($points); $i++) $legs[] = self::estimateLeg($points[$i - 1], $points[$i]);
+            return ['legs' => $legs, 'geometry' => null, 'source' => 'luftlinie'];
+        }
+    };
+    $plan = $svc->planDay('2026-12-03');
+    check(count($plan['stops']) === 3 && count($plan['no_address']) === 1, 'Termin ohne Adresse separat');
+    check($plan['start'] !== null && $plan['return_leg'] !== null, 'Start und Rückfahrt');
+    check(!empty($plan['stops'][1]['warning']) && count($plan['warnings']) === 1, '5 Min Pause bei ~100 km Fahrt → Warnung');
+    check($plan['suggestion'] !== null && $plan['suggestion']['order'][0] === 1 && $plan['suggestion']['order'][1] === 4, 'Vorschlag: Nord-Termine zusammen: ' . json_encode($plan['suggestion']['order'] ?? null));
+    check(count($svc->planDay('2026-12-03', true, [2])['stops']) === 2, 'Termin ausblenden');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {

@@ -518,6 +518,15 @@
                     </a>
                 </li>
 
+                {% if not (is_trainer ?? false) %}
+                <li class="{{ is_active('/touren') == 'active' ? 'active' : '' }}">
+                    <a href="/touren" data-filter-tags="touren tourenplanung hausbesuche route fahrt karte">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#map"></use></svg>
+                        <span class="nav-link-text">Tourenplanung</span>
+                    </a>
+                </li>
+                {% endif %}
+
                 <li class="{{ is_active('/rechnungen') == 'active' ? 'active' : '' }}">
                     <a href="/rechnungen" data-filter-tags="rechnungen faktura">
                         <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#file-text"></use></svg>

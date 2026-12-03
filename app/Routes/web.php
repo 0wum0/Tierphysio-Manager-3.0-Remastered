@@ -643,6 +643,8 @@ $router->delete('/api/patients/{patient_id}/plans/{plan_id}', [HomeworkControlle
 
 $router->get('/api/notifications', [NotificationController::class, 'index'], ['auth']);
 $router->get('/api/invoice-form-data', [InvoiceController::class, 'formData'], ['auth']);
+$router->get('/touren', [\App\Controllers\TourController::class, 'index'], ['auth']);
+$router->get('/api/touren', [\App\Controllers\TourController::class, 'plan'], ['auth']);
 $router->post('/api/diktat', [\App\Controllers\DictationController::class, 'transcribe'], ['auth']);
 $router->get('/api/patienten/{id}/unberechnete-termine', [InvoiceController::class, 'unbilledAppointments'], ['auth']);
 
