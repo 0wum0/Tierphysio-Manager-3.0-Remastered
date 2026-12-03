@@ -903,6 +903,7 @@
                                 <button type="button" class="btn btn-outline-secondary btn-sm cvr-tpl-btn" data-tpl="verlauf" style="font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:20px;">Verlaufsbericht</button>
                                 <button type="button" class="btn btn-outline-secondary btn-sm cvr-tpl-btn" data-tpl="hundeschule" style="font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:20px;">Hundetraining</button>
                                 {% if features.ki_assistance ?? false %}
+                                <button type="button" class="btn btn-outline-secondary btn-sm tp-dict-btn" id="cvr-dictate-btn" style="font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:20px;" title="Bericht diktieren – wird abgeschrieben und korrigiert">🎙 Diktieren</button>
                                 <button type="button" class="btn btn-outline-primary btn-sm" id="cvr-ai-draft-btn" style="font-size:0.75rem;padding:0.2rem 0.6rem;border-radius:20px;">
                                     <i class="bi bi-cpu"></i> KI-Entwurf
                                 </button>
@@ -910,6 +911,7 @@
                             </div>
                             {# ── Quill Rich-Text Editor ── #}
                             <div id="cvr-quill-editor" style="min-height:340px;font-size:0.93rem;line-height:1.7;background:var(--bs-body-bg, #fff);"></div>
+                            <div id="cvr-dictate-status" class="tp-dict-status"></div>
                             <div id="cvr-editor-empty-warn" style="display:none;color:#dc3545;font-size:0.8rem;margin-top:0.3rem;">Bitte Berichtsinhalt eingeben.</div>
                         </div>
                     </div>
@@ -1429,6 +1431,13 @@ function pdInitDictation() {
         getPatientId: pid,
         insert: function (t) { if (quillEditor) TPDictation.insertIntoQuill(quillEditor, t); }
     });
+    TPDictation.attach(document.getElementById('cvr-dictate-btn'), {
+        statusEl: document.getElementById('cvr-dictate-status'),
+        getPatientId: pid,
+        insert: function (t) { if (window.cvrQuill) TPDictation.insertIntoQuill(window.cvrQuill, t); }
+    });
+    /* Alle Textfelder in den Modals (Hausaufgaben, Befund, Ziele, Notizen …) */
+    TPDictation.autoAttach(document.body, { getPatientId: pid });
     TPDictation.attach(document.getElementById('te-dictate-btn'), {
         statusEl: document.getElementById('te-dictate-status'),
         getPatientId: function () { return (document.getElementById('te-patient-id') || {}).value || pid(); },
@@ -1436,9 +1445,10 @@ function pdInitDictation() {
     });
 }
 (function () {
+    if (!{{ (features.ki_assistance ?? false) ? 'true' : 'false' }}) return; /* Diktat nur im Ultra-Tarif */
     if (window.TPDictation) { pdInitDictation(); return; }
     var sc = document.createElement('script');
-    sc.src = '/assets/js/tp-dictation.js?v=20261203a';
+    sc.src = '/assets/js/tp-dictation.js?v=20261203b';
     sc.onload = pdInitDictation;
     document.head.appendChild(sc);
 })();

@@ -7,6 +7,8 @@ Patienten-Modal → „Neuer Akteneintrag“ (und „Eintrag bearbeiten“): Kno
 Klick → Aufnahme (roter, pulsierender Knopf mit Zeit) → Klick auf „⏹ Stopp“ → „Wird geschrieben…“ → Text wird an der Cursor-Position in den Editor eingefügt. Hinweis „bitte kurz gegenlesen“. Max. 15 Minuten pro Aufnahme.
 Sprachbefehle: „Punkt“, „Komma“, „Doppelpunkt“, „Fragezeichen“, „neue Zeile“/„neuer Absatz“, „Spiegelstrich“.
 
+**Seit 03.12. (2):** Zusätzlich **🎙 Diktieren** im Bericht-Editor (`#cvr-dictate-btn` → `window.cvrQuill`) und ein kleines 🎙 in **jedem Textfeld innerhalb eines Modals** (Hausaufgaben, Befund-Formular, Ziele, Notizen, Rechnungsnotizen …) per `TPDictation.autoAttach()` (MutationObserver, erfasst auch per JS erzeugte Felder). Ausnehmen: Attribut `data-no-dictate`. Das Script wird nur geladen, wenn `features.ki_assistance` aktiv ist.
+
 ## Qualität (zweistufig)
 1. **Spracherkennung**: Groq `whisper-large-v3`, `language=de`, `temperature=0`, Prompt mit Fachbegriff-Wörterbuch (`AiService::DICTATION_GLOSSARY`) + Patientenname, Rasse, Tierarzt, Halter, Behandlungsarten der Praxis. Fallback: Gemini (Audio inline).
 2. **Korrektur**: LLM (Groq, Temperatur 0.1) korrigiert Rechtschreibung, Zeichensetzung, Groß-/Kleinschreibung, falsch erkannte Fachbegriffe, setzt Sprachbefehle um, entfernt „äh“. Darf nichts hinzufügen/umformulieren. **Sicherheitsnetz**: Längenverhältnis < 0,6 oder > 1,5 → Rohtext wird verwendet. API liefert `text` und `raw`.
@@ -22,5 +24,5 @@ Sprachbefehle: „Punkt“, „Komma“, „Doppelpunkt“, „Fragezeichen“, 
 Audio geht an Groq (USA) bzw. Google zur Verarbeitung (wie die übrigen KI-Funktionen). In AVV/Datenschutzerklärung erwähnen.
 
 ## TODO
-- [ ] Diktat auch in Berichten (cvrQuill), Befund-Notizen, Hausaufgaben.
+- [x] Diktat auch in Berichten (cvrQuill), Befund-Notizen, Hausaufgaben (03.12.).
 - [ ] Optionaler Schalter „Rohtext anzeigen“.
