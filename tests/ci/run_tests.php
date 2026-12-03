@@ -284,6 +284,56 @@ $tests['Tourenplanung: Optimierung, knappe Zeiten, Google-Maps-Link'] = function
     check(count($svc->planDay('2026-12-03', true, [2])['stops']) === 2, 'Termin ausblenden');
 };
 
+/* ── Online-Zahlung: GiroCode, IBAN, Stripe-Bestätigung nur bei passendem Betrag ── */
+$tests['Online-Zahlung: GiroCode, IBAN-Prüfung, Stripe-Bestätigung abgesichert'] = function (): void {
+    $P = \App\Services\OnlinePaymentService::class;
+    check($P::validIban('DE89 3704 0044 0532 0130 00') && !$P::validIban('DE89370400440532013001'), 'IBAN-Prüfsumme');
+    check($P::validStripeKey('sk_live_' . str_repeat('a', 24)) && $P::validStripeKey('rk_test_' . str_repeat('B', 24)) && !$P::validStripeKey('pk_live_abc'), 'nur geheime/eingeschränkte Stripe-Schlüssel');
+    check($P::cleanPaypalMe('https://www.paypal.me/Praxis.W/') === 'Praxis.W' && $P::cleanPaypalMe('<script>') === '', 'PayPal.me bereinigt');
+    $epc = $P::epcPayload('Praxis', 'DE89370400440532013000', 'COBADEFFXXX', 95, 'Rechnung R-1');
+    $l = explode("\n", $epc);
+    check($l[0] === 'BCD' && $l[3] === 'SCT' && $l[6] === 'DE89370400440532013000' && $l[7] === 'EUR95.00' && $l[10] === 'Rechnung R-1', 'EPC-Format');
+    check(str_starts_with($P::qrSvg($epc), '<svg'), 'QR als SVG');
+    check($P::isPayable(['status' => 'open', 'total_gross' => 10]) && !$P::isPayable(['status' => 'paid', 'total_gross' => 10]) && !$P::isPayable(['status' => 'open', 'total_gross' => 10, 'invoice_type' => 'cancellation']), 'nur offene Rechnungen');
+
+    $db = new class extends \App\Core\Database {
+        public array $q = []; public $row = false;
+        public function __construct() {}
+        public function prefix(string $t): string { return 't_demo_' . $t; }
+        public function fetch(string $sql, array $p = []): array|false { return $this->row; }
+        public function fetchAll(string $sql, array $p = []): array { return []; }
+        public function query(string $sql, array $p = []): \PDOStatement { $this->q[] = [$sql, $p]; return new \PDOStatement(); }
+    };
+    $settings = new class extends \App\Repositories\SettingsRepository {
+        public function __construct() {}
+        public function all(): array { return ['online_pay_stripe_enabled' => '1', 'online_pay_stripe_secret' => 'sk_test_' . str_repeat('x', 24), 'bank_iban' => 'DE89370400440532013000', 'company_name' => 'Praxis']; }
+    };
+    $inv = new class extends \App\Services\InvoiceService {
+        public array $updates = [];
+        public function __construct() {}
+        public function findById(int $id): array|false { return ['id' => $id, 'status' => 'open', 'patient_id' => 5, 'invoice_number' => 'R-1', 'total_gross' => 95]; }
+        public function updateStatus(int $id, string $status, ?string $paidAt = null, ?string $c = null): void { $this->updates[] = [$id, $status]; }
+    };
+    $svc = new class($db, $settings, $inv) extends \App\Services\OnlinePaymentService {
+        public ?array $fake = null;
+        protected function stripe(string $method, string $path, array $fields = []): ?array { return $this->fake; }
+    };
+    check($svc->config()['stripe'] === true && $svc->config()['transfer'] === true, 'Konfiguration erkannt');
+    check($svc->verifyStripeSession('evil') === 'unknown', 'ungültige Session-ID');
+    $db->row = false;
+    check($svc->verifyStripeSession('cs_test_abc') === 'unknown', 'fremde Session (nicht in dieser Praxis) → unbekannt');
+    $db->row = ['id' => 1, 'invoice_id' => 7, 'amount' => '95.00', 'status' => 'pending', 'session_id' => 'cs_test_abc'];
+    check($svc->verifyStripeSession('cs_test_abc', 8) === 'unknown', 'Session gehört zu anderer Rechnung');
+    $svc->fake = ['payment_status' => 'paid', 'amount_total' => 100, 'currency' => 'eur', 'metadata' => ['invoice_id' => '7']];
+    check($svc->verifyStripeSession('cs_test_abc', 7) === 'pending' && !$inv->updates, 'falscher Betrag → nicht bezahlt');
+    $svc->fake = ['payment_status' => 'unpaid', 'amount_total' => 9500, 'currency' => 'eur', 'metadata' => ['invoice_id' => '7']];
+    check($svc->verifyStripeSession('cs_test_abc', 7) === 'pending' && !$inv->updates, 'unbezahlt → offen');
+    $svc->fake = ['payment_status' => 'paid', 'amount_total' => 9500, 'currency' => 'eur', 'metadata' => ['invoice_id' => '7']];
+    check($svc->verifyStripeSession('cs_test_abc', 7) === 'paid' && $inv->updates === [[7, 'paid']], 'bezahlt → Rechnung auf bezahlt');
+    $tl = array_values(array_filter($db->q, fn($x) => str_contains($x[0], 't_demo_patient_timeline')));
+    check(count($tl) === 1 && $tl[0][1][0] === 5, 'Verlaufseintrag beim Patienten');
+};
+
 /* ── Ausführen ── */
 $failed = 0;
 foreach ($tests as $name => $fn) {

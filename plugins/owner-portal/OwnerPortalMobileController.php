@@ -525,6 +525,21 @@ class OwnerPortalMobileController extends Controller
         $amount    = round((float)($invoice['total_gross'] ?? 0), 2);
         $reference = 'Rechnung ' . ($invoice['invoice_number'] ?? '');
 
+        /* Online-Zahlung (zusätzliche Felder – bestehende bleiben unverändert) */
+        $online = ['enabled' => false, 'pay_url' => null, 'paypal_url' => null, 'card' => false, 'girocode' => null];
+        try {
+            $pay = \App\Core\Application::getInstance()->getContainer()->get(\App\Services\OnlinePaymentService::class);
+            $cfg = $pay->config();
+            $payable = in_array((string)($invoice['status'] ?? ''), ['open', 'overdue'], true) && $amount > 0;
+            if ($payable && $pay->anyEnabled()) {
+                $online['enabled']    = true;
+                $online['pay_url']    = 'https://portal.therapano.de/portal/rechnungen/' . (int)$invoice['id'] . '/bezahlen';
+                $online['card']       = (bool)$cfg['stripe'];
+                $online['paypal_url'] = $cfg['paypal'] ? $pay::paypalUrl($cfg['paypal'], $amount) : null;
+                $online['girocode']   = $cfg['transfer'] ? $pay::epcPayload($cfg['recipient'], $cfg['iban'], $cfg['bic'], $amount, $reference) : null;
+            }
+        } catch (\Throwable) {}
+
         $this->json([
             'iban'      => $iban,
             'bic'       => $bic,
@@ -532,6 +547,7 @@ class OwnerPortalMobileController extends Controller
             'amount'    => $amount,
             'reference' => $reference,
             'status'    => $invoice['status'] ?? '',
+            'online'    => $online,
         ]);
     }
 

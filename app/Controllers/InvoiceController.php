@@ -42,6 +42,11 @@ class InvoiceController extends Controller
 
     public function index(array $params = []): void
     {
+        /* Online-Zahlungen (Stripe) aus dem Besitzerportal nachprüfen → ggf. automatisch „bezahlt“ */
+        try {
+            \App\Core\Application::getInstance()->getContainer()->get(\App\Services\OnlinePaymentService::class)->syncPending(10);
+        } catch (\Throwable) {}
+
         /* Trainer-Tenants haben eine eigene Hundeschul-Rechnungsübersicht
          * (/hundeschule/rechnungen) mit Kurs-/Paket-Filter. Die Praxis-Rechnungs-
          * liste zeigt zwar ebenfalls alle Rechnungen, verlinkt in ihren Spalten

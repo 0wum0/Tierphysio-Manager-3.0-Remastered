@@ -81,6 +81,9 @@ class ServiceProvider
         $router->get('/portal/tiere/{id}/uebungen',       [OwnerPortalController::class,      'exercises'],      []);
         $router->get('/portal/rechnungen',               [OwnerPortalController::class,      'invoices'],       []);
         $router->get('/portal/rechnungen/{id}/pdf',      [OwnerPortalController::class,      'invoicePdf'],     []);
+        $router->get('/portal/rechnungen/{id}/bezahlen',        [OwnerPortalController::class, 'invoicePay'],       []);
+        $router->post('/portal/rechnungen/{id}/bezahlen/karte', [OwnerPortalController::class, 'invoicePayStripe'], []);
+        $router->get('/portal/rechnungen/{id}/bezahlt',         [OwnerPortalController::class, 'invoicePaid'],      []);
         $router->get('/portal/termine',                  [OwnerPortalController::class,      'appointments'],   []);
 
         /* ── Hundeschul-Portal: Kurse + Pakete buchen (nur für Trainer-Tenants) ──

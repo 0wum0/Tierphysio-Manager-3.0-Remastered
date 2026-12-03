@@ -391,10 +391,96 @@ class OwnerPortalController extends Controller
         $ownerId  = (int)$user['owner_id'];
         $invoices = $this->repo->getInvoicesByOwnerId($ownerId);
 
+        $pay = $this->payments();
         $this->render('@owner-portal/owner_invoices.twig', array_merge($this->portalBase($user), [
-            'page_title' => 'Meine Rechnungen',
-            'invoices'   => $invoices,
+            'page_title'   => 'Meine Rechnungen',
+            'invoices'     => $invoices,
+            'pay_enabled'  => $pay ? $pay->anyEnabled() : false,
         ]));
+    }
+
+    /* ══ Online-Zahlung ══════════════════════════════════════════════════ */
+
+    private function payments(): ?\App\Services\OnlinePaymentService
+    {
+        try {
+            return \App\Core\Application::getInstance()->getContainer()->get(\App\Services\OnlinePaymentService::class);
+        } catch (\Throwable $e) {
+            error_log('[Portal payments] ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /** Basis-URL für Rücksprünge – nur bekannte Domains (kein Host-Header-Vertrauen). */
+    private function portalBaseUrl(): string
+    {
+        $host = strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
+        return in_array($host, ['portal.therapano.de', 'app.therapano.de'], true) ? 'https://' . $host : 'https://portal.therapano.de';
+    }
+
+    /* ── GET /portal/rechnungen/{id}/bezahlen ── */
+    public function invoicePay(array $params = []): void
+    {
+        $user    = $this->requireOwnerAuth();
+        $invoice = $this->repo->getInvoiceByIdAndOwner((int)($params['id'] ?? 0), (int)$user['owner_id']);
+        if (!$invoice) { $this->abort(404); return; }
+        $pay = $this->payments();
+        if (!$pay) { $this->abort(500); return; }
+
+        $cfg     = $pay->config();
+        $amount  = round((float)$invoice['total_gross'], 2);
+        $ref     = 'Rechnung ' . $invoice['invoice_number'];
+        $qr      = $cfg['transfer'] ? $pay::qrSvg($pay::epcPayload($cfg['recipient'], $cfg['iban'], $cfg['bic'], $amount, $ref)) : '';
+
+        $this->render('@owner-portal/owner_invoice_pay.twig', array_merge($this->portalBase($user), [
+            'page_title' => 'Rechnung bezahlen',
+            'invoice'    => $invoice,
+            'payable'    => $pay::isPayable($invoice),
+            'cfg'        => $cfg,
+            'amount'     => $amount,
+            'reference'  => $ref,
+            'qr_svg'     => $qr,
+            'paypal_url' => $cfg['paypal'] ? $pay::paypalUrl($cfg['paypal'], $amount) : null,
+            'iban_fmt'   => trim(chunk_split($cfg['iban'], 4, ' ')),
+            'result'     => (string)($_GET['ergebnis'] ?? ''),
+        ]));
+    }
+
+    /* ── POST /portal/rechnungen/{id}/bezahlen/karte ── */
+    public function invoicePayStripe(array $params = []): void
+    {
+        $user = $this->requireOwnerAuth();
+        $this->validateCsrf();
+        $id      = (int)($params['id'] ?? 0);
+        $invoice = $this->repo->getInvoiceByIdAndOwner($id, (int)$user['owner_id']);
+        $pay     = $this->payments();
+        if (!$invoice || !$pay) { $this->abort(404); return; }
+
+        $base = $this->portalBaseUrl();
+        $url  = $pay->createStripeCheckout(
+            $invoice,
+            (string)($user['email'] ?? ''),
+            $base . '/portal/rechnungen/' . $id . '/bezahlt?session_id={CHECKOUT_SESSION_ID}',
+            $base . '/portal/rechnungen/' . $id . '/bezahlen?ergebnis=abgebrochen'
+        );
+        if (!$url) {
+            $this->redirect('/portal/rechnungen/' . $id . '/bezahlen?ergebnis=fehler');
+            return;
+        }
+        header('Location: ' . $url, true, 303);
+        exit;
+    }
+
+    /* ── GET /portal/rechnungen/{id}/bezahlt?session_id= ── */
+    public function invoicePaid(array $params = []): void
+    {
+        $user    = $this->requireOwnerAuth();
+        $id      = (int)($params['id'] ?? 0);
+        $invoice = $this->repo->getInvoiceByIdAndOwner($id, (int)$user['owner_id']);
+        $pay     = $this->payments();
+        if (!$invoice || !$pay) { $this->abort(404); return; }
+        $state = $pay->verifyStripeSession((string)($_GET['session_id'] ?? ''), $id);
+        $this->redirect('/portal/rechnungen/' . $id . '/bezahlen?ergebnis=' . ($state === 'paid' ? 'bezahlt' : 'pruefung'));
     }
 
     /* ── GET /portal/rechnungen/{id}/pdf ── */

@@ -37,7 +37,10 @@
                         <span class="badge-status badge-draft">{{ inv.status }}</span>
                     {% endif %}
                 </td>
-                <td data-label="PDF">
+                <td data-label="PDF" style="white-space:nowrap;">
+                    {% if pay_enabled and inv.status in ['open', 'overdue'] and inv.total_gross > 0 and (inv.invoice_type ?? 'normal') != 'cancellation' %}
+                    <a href="/portal/rechnungen/{{ inv.id }}/bezahlen" class="portal-btn portal-btn-primary portal-btn-sm">💳 Bezahlen</a>
+                    {% endif %}
                     <a href="/portal/rechnungen/{{ inv.id }}/pdf"
                        class="portal-btn portal-btn-secondary portal-btn-sm"
                        target="_blank">

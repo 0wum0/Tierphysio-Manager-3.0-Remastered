@@ -60,7 +60,7 @@ Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapa
 | P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | done (03.12.) | [[rechnung-aus-terminen]] |
 | P1 | Diktat per Sprache → KI füllt Befund/Notiz | done (03.12., Akteneintrag + Bearbeiten) | [[diktat]] – nächster Schritt: Berichte/Befund-Felder |
 | P1 | Tourenplanung Hausbesuche (Karte + optimierte Route) | done (03.12.) | [[tourenplanung]] |
-| P1 | Online-Zahlung im Besitzerportal (Zahllink PayPal/Stripe der Praxis + Zahlungs-QR auf Rechnung) | in_progress | ersetzt alten P1-Punkt „Zahlung im Portal" |
+| P1 | Online-Zahlung im Besitzerportal (Zahllink PayPal/Stripe der Praxis + Zahlungs-QR auf Rechnung) | done (03.12., Portal + Mobile-API) | [[online-zahlung-portal]] – offen: QR auch aufs Rechnungs-PDF |
 
 ### Geplant (noch nicht beauftragt)
 | Prio | Thema | Status | Warum |

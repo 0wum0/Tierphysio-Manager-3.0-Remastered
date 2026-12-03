@@ -176,6 +176,30 @@
                 </div>
 
                 <div class="glass-card">
+                    <h3 class="section-title">Online-Zahlung im Besitzerportal</h3>
+                    <p class="text-sm text-muted mb-3">Tierhalter können offene Rechnungen im Portal direkt bezahlen. Das Geld geht immer direkt an deine Praxis.</p>
+                    <label class="flex items-center gap-2 mb-3" style="cursor:pointer;">
+                        <input type="hidden" name="online_pay_transfer" value="0">
+                        <input type="checkbox" name="online_pay_transfer" value="1" {{ (settings.online_pay_transfer ?? '1') == '1' ? 'checked' : '' }} style="width:16px;height:16px;accent-color:var(--accent);">
+                        <span class="text-sm"><strong>Überweisung mit QR-Code (GiroCode)</strong> – nutzt die IBAN oben, kostenlos, Banking-App füllt alles aus</span>
+                    </label>
+                    <div class="form-group mb-3">
+                        <label class="form-label">PayPal.me-Name (optional)</label>
+                        <input type="text" name="online_pay_paypal_me" class="form-control" value="{{ settings.online_pay_paypal_me ?? '' }}" placeholder="z. B. PraxisMustermann (aus paypal.me/PraxisMustermann)">
+                    </div>
+                    <label class="flex items-center gap-2 mb-2" style="cursor:pointer;">
+                        <input type="hidden" name="online_pay_stripe_enabled" value="0">
+                        <input type="checkbox" name="online_pay_stripe_enabled" value="1" {{ (settings.online_pay_stripe_enabled ?? '0') == '1' ? 'checked' : '' }} style="width:16px;height:16px;accent-color:var(--accent);">
+                        <span class="text-sm"><strong>Karte, Apple/Google Pay, Lastschrift über Stripe</strong> – Rechnung wird automatisch als bezahlt markiert</span>
+                    </label>
+                    <div class="form-group">
+                        <label class="form-label">Stripe Secret Key {% if settings.online_pay_stripe_secret ?? '' %}<span style="color:#16a34a;">✓ hinterlegt</span>{% endif %}</label>
+                        <input type="password" name="online_pay_stripe_secret" class="form-control" value="" autocomplete="new-password" placeholder="{{ (settings.online_pay_stripe_secret ?? '') ? 'leer lassen = unverändert' : 'sk_live_… oder rk_live_…' }}">
+                        <div class="text-xs text-muted mt-1">Aus deinem eigenen Stripe-Konto (Entwickler → API-Schlüssel). Empfohlen: eingeschränkter Schlüssel mit Schreibrecht nur für „Checkout Sessions“. Zum Entfernen „löschen“ eintragen.</div>
+                    </div>
+                </div>
+
+                <div class="glass-card">
                     <h3 class="section-title">{{ t('settings.tax') }}</h3>
                     <div class="form-grid form-grid-2">
                         <div class="form-group">

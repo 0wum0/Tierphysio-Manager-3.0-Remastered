@@ -1,0 +1,80 @@
+{% extends '@owner-portal/portal_layout.twig' %}
+{% set active_nav = 'rechnungen' %}
+{% block content %}
+
+<a href="/portal/rechnungen" class="portal-btn portal-btn-secondary portal-btn-sm mb-3">‹ Zurück zu den Rechnungen</a>
+<h1 class="portal-page-title">💳 Rechnung bezahlen</h1>
+
+{% if result == 'bezahlt' %}
+<div class="alert alert-success">✅ Vielen Dank! Die Zahlung ist eingegangen, die Rechnung ist als bezahlt markiert.</div>
+{% elseif result == 'pruefung' %}
+<div class="alert alert-info">Die Zahlung wird noch bestätigt. Das kann bei Lastschrift einige Tage dauern – die Rechnung wird danach automatisch als bezahlt markiert.</div>
+{% elseif result == 'abgebrochen' %}
+<div class="alert alert-warning">Die Zahlung wurde abgebrochen. Du kannst es jederzeit erneut versuchen.</div>
+{% elseif result == 'fehler' %}
+<div class="alert alert-danger">Die Online-Zahlung ist gerade nicht möglich. Bitte nutze die Überweisung oder versuche es später erneut.</div>
+{% endif %}
+
+<div class="card mb-3"><div class="card-body">
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+        <div>
+            <div style="font-weight:600;">Rechnung {{ invoice.invoice_number }}</div>
+            <div class="text-secondary" style="font-size:.9rem;">vom {{ invoice.issue_date|date('d.m.Y') }}{% if invoice.patient_name %} · {{ invoice.patient_name }}{% endif %}</div>
+        </div>
+        <div style="font-size:1.4rem;font-weight:700;">{{ amount|number_format(2, ',', '.') }} €</div>
+    </div>
+    <a href="/portal/rechnungen/{{ invoice.id }}/pdf" target="_blank" class="portal-btn portal-btn-secondary portal-btn-sm mt-2">Rechnung als PDF</a>
+</div></div>
+
+{% if invoice.status == 'paid' %}
+<div class="alert alert-success">Diese Rechnung ist bereits bezahlt. Danke!</div>
+{% elseif not payable %}
+<div class="alert alert-secondary">Für diese Rechnung ist keine Online-Zahlung möglich.</div>
+{% elseif not (cfg.transfer or cfg.paypal or cfg.stripe) %}
+<div class="alert alert-secondary">Die Praxis bietet noch keine Online-Zahlung an. Bitte überweise den Betrag wie auf der Rechnung angegeben.</div>
+{% else %}
+
+{% if cfg.stripe %}
+<div class="card mb-3"><div class="card-body">
+    <h2 style="font-size:1.05rem;font-weight:700;">Sofort online bezahlen</h2>
+    <p class="text-secondary mb-3" style="font-size:.9rem;">Karte, Apple Pay, Google Pay oder Lastschrift – sicher über Stripe. Die Rechnung wird danach automatisch als bezahlt markiert.</p>
+    <form method="POST" action="/portal/rechnungen/{{ invoice.id }}/bezahlen/karte">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="portal-btn portal-btn-primary">Jetzt {{ amount|number_format(2, ',', '.') }} € bezahlen</button>
+    </form>
+</div></div>
+{% endif %}
+
+{% if cfg.paypal %}
+<div class="card mb-3"><div class="card-body">
+    <h2 style="font-size:1.05rem;font-weight:700;">PayPal</h2>
+    <p class="text-secondary mb-3" style="font-size:.9rem;">Der Betrag ist vorausgefüllt. Bitte gib als Nachricht <strong>{{ reference }}</strong> an.</p>
+    <a href="{{ paypal_url }}" target="_blank" rel="noopener" class="portal-btn portal-btn-secondary">Mit PayPal bezahlen</a>
+</div></div>
+{% endif %}
+
+{% if cfg.transfer %}
+<div class="card mb-3"><div class="card-body">
+    <h2 style="font-size:1.05rem;font-weight:700;">Überweisung</h2>
+    <div class="d-flex gap-4 flex-wrap align-items-start">
+        {% if qr_svg %}
+        <div style="text-align:center;">
+            <div style="background:#fff;padding:6px;border-radius:8px;display:inline-block;max-width:220px;">{{ qr_svg|raw }}</div>
+            <div class="text-secondary" style="font-size:.8rem;max-width:220px;">Mit der Banking-App scannen (GiroCode) – alle Angaben sind vorausgefüllt.</div>
+        </div>
+        {% endif %}
+        <table style="font-size:.92rem;">
+            <tr><td class="text-secondary pe-3">Empfänger</td><td>{{ cfg.recipient }}</td></tr>
+            <tr><td class="text-secondary pe-3">IBAN</td><td style="font-family:monospace;">{{ iban_fmt }}</td></tr>
+            {% if cfg.bic %}<tr><td class="text-secondary pe-3">BIC</td><td style="font-family:monospace;">{{ cfg.bic }}</td></tr>{% endif %}
+            {% if cfg.bank %}<tr><td class="text-secondary pe-3">Bank</td><td>{{ cfg.bank }}</td></tr>{% endif %}
+            <tr><td class="text-secondary pe-3">Betrag</td><td>{{ amount|number_format(2, ',', '.') }} €</td></tr>
+            <tr><td class="text-secondary pe-3">Verwendungszweck</td><td><strong>{{ reference }}</strong></td></tr>
+        </table>
+    </div>
+    <p class="text-secondary mt-2 mb-0" style="font-size:.8rem;">Überweisungen werden von der Praxis nach Zahlungseingang als bezahlt markiert.</p>
+</div></div>
+{% endif %}
+
+{% endif %}
+{% endblock %}

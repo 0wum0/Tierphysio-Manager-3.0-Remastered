@@ -151,6 +151,7 @@ class SettingsController extends Controller
             'company_name', 'company_street', 'company_zip', 'company_city',
             'company_phone', 'company_email', 'company_website',
             'bank_name', 'bank_iban', 'bank_bic',
+            'online_pay_transfer', 'online_pay_paypal_me', 'online_pay_stripe_enabled', 'online_pay_stripe_secret',
             'payment_terms', 'invoice_prefix', 'invoice_start_number',
             'tax_number', 'vat_number', 'default_tax_rate', 'kleinunternehmer',
             'smtp_host', 'smtp_port', 'smtp_username', 'smtp_password',
@@ -187,6 +188,25 @@ class SettingsController extends Controller
                 $data[$key] = $this->sanitize($_POST[$key]);
             }
         }
+        /* Online-Zahlung: Stripe-Schlüssel nur überschreiben, wenn ein neuer eingegeben wurde */
+        if (array_key_exists('online_pay_stripe_secret', $data)) {
+            $k = trim((string)($_POST['online_pay_stripe_secret'] ?? ''));
+            if ($k === '') {
+                unset($data['online_pay_stripe_secret']);
+            } elseif (mb_strtolower($k) === 'löschen' || mb_strtolower($k) === 'loeschen') {
+                $data['online_pay_stripe_secret'] = '';
+                $data['online_pay_stripe_enabled'] = '0';
+            } elseif (\App\Services\OnlinePaymentService::validStripeKey($k)) {
+                $data['online_pay_stripe_secret'] = $k;
+            } else {
+                unset($data['online_pay_stripe_secret']);
+                $this->session->flash('error', 'Der Stripe-Schlüssel hat ein ungültiges Format (erwartet sk_… oder rk_…). Er wurde nicht gespeichert.');
+            }
+        }
+        if (isset($data['online_pay_paypal_me'])) {
+            $data['online_pay_paypal_me'] = \App\Services\OnlinePaymentService::cleanPaypalMe((string)$_POST['online_pay_paypal_me']);
+        }
+
         /* Checkboxes: explicitly write '0' when unchecked (not present in POST) */
         foreach (['birthday_mail_enabled'] as $cbKey) {
             if (!isset($data[$cbKey])) {
