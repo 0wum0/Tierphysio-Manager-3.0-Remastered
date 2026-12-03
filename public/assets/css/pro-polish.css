@@ -19,17 +19,8 @@ body {
 .table, .card-body .fw-bold, .fw-800, .fw-700 { font-variant-numeric: tabular-nums; }
 ::selection { background: color-mix(in srgb, var(--accent, #4f7cff) 35%, transparent); }
 
-/* ── Flüssige Seitenwechsel (Chrome/Edge/Safari 18+, sonst unverändert) ───
-   Sidebar + Kopfzeile bleiben stehen, nur der Inhalt blendet weich über. */
-@view-transition { navigation: auto; }
-.app-sidebar { view-transition-name: pp-sidebar; }
-/* Kein view-transition-name auf dem Header: erzeugt einen Stacking-Context, Dropdowns (Nachrichten, Benachrichtigungen,
-   Profil) wurden dadurch hinter den Seiteninhalt gesetzt. */
-::view-transition-old(root),
-::view-transition-new(root) {
-    animation-duration: 150ms;
-    animation-timing-function: var(--pp-ease);
-}
+/* Seitenübergänge (View Transitions) sind ABSICHTLICH entfernt: Sie können auf manchen Rechnern/Edge die Seite beim
+   Laden einfrieren (Eingaben und Klicks blockiert) und erzeugen Stacking-Contexts (Dropdowns/Modale verschwinden). */
 
 /* ── Interaktionen: weiche, kurze Übergänge ───────────────────────────── */
 .btn, .form-control, .form-select, .dropdown-item, .nav-link, .list-group-item {
@@ -184,7 +175,6 @@ body {
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
 
 /* ── Dashboard mobil/Tablet: feste Reihenfolge, kein Verschieben ───────────

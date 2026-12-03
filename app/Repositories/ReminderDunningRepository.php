@@ -254,13 +254,16 @@ class ReminderDunningRepository
                     o.email AS owner_email,
                     p.name AS patient_name,
                     DATEDIFF(CURDATE(), COALESCE(i.due_date, i.issue_date)) AS overdue_days,
+                    DATEDIFF(CURDATE(), COALESCE(i.due_date, i.issue_date)) AS days_open,
                     (SELECT COUNT(*) FROM `{$this->t('invoice_reminders')}` r WHERE r.invoice_id = i.id) AS reminder_count,
                     (SELECT COUNT(*) FROM `{$this->t('invoice_dunnings')}` d WHERE d.invoice_id = i.id) AS dunning_count
              FROM `{$this->t('invoices')}` i
              LEFT JOIN `{$this->t('owners')}` o ON o.id = i.owner_id
              LEFT JOIN `{$this->t('patients')}` p ON p.id = i.patient_id
              WHERE i.status IN ('open', 'overdue')
-               AND i.issue_date <= DATE_SUB(CURDATE(), INTERVAL 7 DAY)
+               AND COALESCE(i.due_date, i.issue_date) < CURDATE()
+               AND NOT EXISTS (SELECT 1 FROM `{$this->t('invoice_reminders')}` r2 WHERE r2.invoice_id = i.id AND r2.created_at > DATE_SUB(NOW(), INTERVAL 7 DAY))
+               AND NOT EXISTS (SELECT 1 FROM `{$this->t('invoice_dunnings')}` d2 WHERE d2.invoice_id = i.id AND d2.created_at > DATE_SUB(NOW(), INTERVAL 7 DAY))
              ORDER BY overdue_days DESC
              LIMIT 50"
         );

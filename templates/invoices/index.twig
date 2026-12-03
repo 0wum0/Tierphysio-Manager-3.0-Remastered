@@ -1111,16 +1111,16 @@
         invoices.forEach(function (inv) {
             var reminderCount = parseInt(inv.reminder_count || 0);
             var dunningCount  = parseInt(inv.dunning_count  || 0);
-            var daysOpen      = parseInt(inv.days_open      || 0);
-            var isOverdue     = inv.status === 'overdue';
+            var daysOpen      = parseInt(inv.overdue_days !== undefined ? inv.overdue_days : (inv.days_open || 0), 10) || 0;
+            var isOverdue     = inv.status === 'overdue' || daysOpen > 0;
 
             var statusBadge = isOverdue
                 ? '<span class="badge" style="background:#ef4444;color:#fff;">Überfällig</span>'
                 : '<span class="badge" style="background:#f59e0b;color:#fff;">Offen</span>';
 
-            var daysLabel = daysOpen === 1
-                ? '1 Tag'
-                : daysOpen + ' Tage';
+            var daysLabel = daysOpen > 0
+                ? (daysOpen === 1 ? '1 Tag überfällig' : daysOpen + ' Tage überfällig')
+                : (daysOpen === 0 ? 'heute fällig' : 'fällig in ' + Math.abs(daysOpen) + (Math.abs(daysOpen) === 1 ? ' Tag' : ' Tagen'));
 
             var reminderBadge = reminderCount > 0
                 ? '<span class="badge bg-info-subtle text-info ms-1">' + reminderCount + 'x Erinnerung</span>'
@@ -1157,7 +1157,7 @@
                 + (inv.patient_name ? ' &bull; ' + inv.patient_name : '')
                 + '</div>'
                 + '<div class="text-muted small">' + parseFloat(inv.total_gross).toFixed(2).replace('.', ',') + ' €</div>'
-                + '<div class="small" style="color:' + (isOverdue ? '#ef4444' : '#f59e0b') + ';">seit ' + daysLabel + '</div>'
+                + '<div class="small" style="color:' + (isOverdue ? '#ef4444' : '#f59e0b') + ';">' + daysLabel + '</div>'
                 + reminderBadge + dunningBadge
                 + actionBtn
                 + '</div>'
@@ -1189,14 +1189,30 @@
                     body: fd
                 })
                 .then(function (r) {
+                    /* Antwort des Servers wirklich auswerten (früher: immer „gesendet", auch bei Fehler 500) */
+                    return r.json().then(function (j) { j.httpOk = r.ok; return j; }, function () { return { ok: false, httpOk: r.ok, message: 'Serverfehler (' + r.status + '). Die Erinnerung wurde NICHT versendet.' }; });
+                })
+                .then(function (res) {
                     var row = document.getElementById('alert-row-' + invoiceId);
-                    if (row) {
-                        row.innerHTML = '<div class="px-3 py-2 text-success small">✅ Zahlungserinnerung für <strong>' + invoiceNumber + '</strong> gesendet.</div>';
+                    var esc = function (t) { var d = document.createElement('div'); d.textContent = t || ''; return d.innerHTML; };
+                    if (res && res.ok && res.sent) {
+                        if (row) row.innerHTML = '<div class="px-3 py-2 text-success small">✅ Zahlungserinnerung für <strong>' + esc(invoiceNumber) + '</strong> gesendet. Du findest sie unter Mahnwesen → Erinnerungen.</div>';
+                    } else if (res && res.ok) {
+                        if (row) row.innerHTML = '<div class="px-3 py-2 small" style="color:#f59e0b;">⚠ Erinnerung für <strong>' + esc(invoiceNumber) + '</strong> angelegt, aber NICHT per E-Mail verschickt: ' + esc(res.message) + '</div>';
+                    } else {
+                        btn.disabled = false;
+                        btn.textContent = 'Erinnerung senden';
+                        var warn = document.createElement('div');
+                        warn.className = 'small mt-1'; warn.style.color = '#ef4444'; warn.textContent = '⚠ Nicht gesendet: ' + ((res && res.message) || 'unbekannter Fehler');
+                        btn.parentNode.appendChild(warn);
                     }
                 })
                 .catch(function () {
                     btn.disabled = false;
                     btn.textContent = 'Erinnerung senden';
+                    var warn = document.createElement('div');
+                    warn.className = 'small mt-1'; warn.style.color = '#ef4444'; warn.textContent = '⚠ Keine Verbindung zum Server – nicht gesendet.';
+                    btn.parentNode.appendChild(warn);
                 });
             });
         });
@@ -1215,7 +1231,14 @@
     }
 
     /* Theme-Wechsel: Charts neu rendern wenn Nutzer Theme wechselt */
+    var _lastTheme = document.documentElement.getAttribute('data-bs-theme');
     var observer = new MutationObserver(function () {
+        /* Nur neu laden, wenn sich das Theme WIRKLICH geändert hat. Früher lud jedes erneute Setzen des
+           Attributs (auch mit gleichem Wert, z. B. durch das Theme-Skript beim Laden) die Seite neu →
+           Neulade-Schleife, Seite „hängt". */
+        var now = document.documentElement.getAttribute('data-bs-theme');
+        if (now === _lastTheme) return;
+        _lastTheme = now;
         location.reload();
     });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-bs-theme'] });

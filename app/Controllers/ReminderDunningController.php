@@ -91,32 +91,18 @@ class ReminderDunningController extends Controller
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;
         $patient = $invoice['patient_id'] ? $this->patientService->findById((int)$invoice['patient_id']) : null;
 
-        $sent    = false;
-        $sentMsg = '';
-
-        if ($owner && !empty($owner['email'])) {
-            $reminder = $this->repo->findReminderById($reminderId);
-            $pdf      = $this->pdfService->generateReminderPdf($invoice, $reminder, $owner, $patient);
-            $sent     = $this->mailService->sendInvoiceReminder($invoice, $reminder, $owner, $pdf);
-
-            if ($sent) {
-                $this->repo->markReminderSent($reminderId, $owner['email']);
-                $sentMsg = 'Zahlungserinnerung erstellt und per E-Mail gesendet an ' . $owner['email'] . '.';
-                $this->session->flash('success', $sentMsg);
-            } else {
-                $err     = $this->mailService->getLastError();
-                $sentMsg = 'Erinnerung erstellt, aber E-Mail-Versand fehlgeschlagen' . ($err ? ': ' . $err : '') . '.';
-                $this->session->flash('error', $sentMsg);
-            }
-        } else {
-            $sentMsg = 'Zahlungserinnerung erstellt (kein E-Mail-Versand — keine Adresse hinterlegt).';
-            $this->session->flash('success', $sentMsg);
-        }
+        $res     = $this->deliverReminder($invoice, $reminderId, $owner, $patient);
+        $sent    = $res['sent'];
+        $sentMsg = $sent
+            ? 'Zahlungserinnerung erstellt und per E-Mail gesendet an ' . $owner['email'] . '.'
+            : 'Erinnerung erstellt, aber NICHT per E-Mail verschickt: ' . $res['message'];
 
         if ($this->isAjax()) {
-            $this->json(['ok' => true, 'message' => $sentMsg, 'reminder_id' => $reminderId]);
+            /* ok = Erinnerung angelegt; sent = wirklich verschickt (die Seite zeigt beides ehrlich an) */
+            $this->json(['ok' => true, 'sent' => $sent, 'message' => $sent ? $sentMsg : $res['message'], 'reminder_id' => $reminderId]);
         }
 
+        $this->session->flash($sent ? 'success' : 'error', $sentMsg);
         $this->redirect('/rechnungen#reminder-' . $reminderId);
     }
 
@@ -148,15 +134,11 @@ class ReminderDunningController extends Controller
             return;
         }
 
-        $pdf  = $this->pdfService->generateReminderPdf($invoice, $reminder, $owner, $patient);
-        $sent = $this->mailService->sendInvoiceReminder($invoice, $reminder, $owner, $pdf);
-
-        if ($sent) {
-            $this->repo->markReminderSent((int)$params['id'], $owner['email']);
+        $res = $this->deliverReminder($invoice, (int)$params['id'], $owner, $patient);
+        if ($res['sent']) {
             $this->session->flash('success', 'Zahlungserinnerung erneut gesendet an ' . $owner['email'] . '.');
         } else {
-            $err = $this->mailService->getLastError();
-            $this->session->flash('error', 'E-Mail-Versand fehlgeschlagen' . ($err ? ': ' . $err : '') . '.');
+            $this->session->flash('error', 'E-Mail-Versand fehlgeschlagen: ' . $res['message']);
         }
 
         $this->redirect('/mahnwesen/erinnerungen');
@@ -254,23 +236,14 @@ class ReminderDunningController extends Controller
         $owner   = $invoice['owner_id'] ? $this->ownerService->findById((int)$invoice['owner_id']) : null;
         $patient = $invoice['patient_id'] ? $this->patientService->findById((int)$invoice['patient_id']) : null;
 
-        if ($owner && !empty($owner['email'])) {
-            $dunning = $this->repo->findDunningById($dunningId);
-            $pdf     = $this->pdfService->generateDunningPdf($invoice, $dunning, $owner, $patient);
-            $sent    = $this->mailService->sendInvoiceDunning($invoice, $dunning, $owner, $pdf);
-
-            if ($sent) {
-                $this->repo->markDunningSent($dunningId, $owner['email']);
-                $levelLabel = $this->dunningLevelLabel($nextLevel);
-                $this->session->flash('success', "{$levelLabel} erstellt und per E-Mail gesendet an " . $owner['email'] . '.');
-            } else {
-                $err = $this->mailService->getLastError();
-                $this->session->flash('error', 'Mahnung erstellt, aber E-Mail-Versand fehlgeschlagen' . ($err ? ': ' . $err : '') . '.');
-            }
-        } else {
-            $levelLabel = $this->dunningLevelLabel($nextLevel);
-            $this->session->flash('success', "{$levelLabel} erstellt (kein E-Mail-Versand — keine Adresse hinterlegt).");
-        }
+        $levelLabel = $this->dunningLevelLabel($nextLevel);
+        $res = $this->deliverDunning($invoice, $dunningId, $owner, $patient);
+        $this->session->flash(
+            $res['sent'] ? 'success' : 'error',
+            $res['sent']
+                ? "{$levelLabel} erstellt und per E-Mail gesendet an " . $owner['email'] . '.'
+                : "{$levelLabel} erstellt, aber NICHT per E-Mail verschickt: " . $res['message']
+        );
 
         $this->redirect('/rechnungen#dunning-' . $dunningId);
     }
@@ -303,15 +276,11 @@ class ReminderDunningController extends Controller
             return;
         }
 
-        $pdf  = $this->pdfService->generateDunningPdf($invoice, $dunning, $owner, $patient);
-        $sent = $this->mailService->sendInvoiceDunning($invoice, $dunning, $owner, $pdf);
-
-        if ($sent) {
-            $this->repo->markDunningSent((int)$params['id'], $owner['email']);
+        $res = $this->deliverDunning($invoice, (int)$params['id'], $owner, $patient);
+        if ($res['sent']) {
             $this->session->flash('success', 'Mahnung erneut gesendet an ' . $owner['email'] . '.');
         } else {
-            $err = $this->mailService->getLastError();
-            $this->session->flash('error', 'E-Mail-Versand fehlgeschlagen' . ($err ? ': ' . $err : '') . '.');
+            $this->session->flash('error', 'E-Mail-Versand fehlgeschlagen: ' . $res['message']);
         }
 
         $this->redirect('/mahnwesen/mahnungen');
@@ -376,6 +345,53 @@ class ReminderDunningController extends Controller
     }
 
     /* ── Helpers ── */
+
+    /**
+     * PDF erzeugen + per E-Mail senden — fängt JEDEN Fehler ab (früher: unbehandelte Ausnahme → Seite „500").
+     * @return array{sent:bool,message:string}
+     */
+    private function deliverReminder(array $invoice, int $reminderId, ?array $owner, ?array $patient): array
+    {
+        if (!$owner || empty($owner['email'])) {
+            return ['sent' => false, 'message' => 'Beim Tierhalter ist keine E-Mail-Adresse hinterlegt.'];
+        }
+        try {
+            $reminder = $this->repo->findReminderById($reminderId);
+            if (!$reminder) { throw new \RuntimeException('Die Erinnerung konnte nicht gelesen werden.'); }
+            $pdf  = $this->pdfService->generateReminderPdf($invoice, $reminder, $owner, $patient);
+            $sent = $this->mailService->sendInvoiceReminder($invoice, $reminder, $owner, $pdf);
+            if ($sent) {
+                $this->repo->markReminderSent($reminderId, $owner['email']);
+                return ['sent' => true, 'message' => ''];
+            }
+            return ['sent' => false, 'message' => $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.'];
+        } catch (\Throwable $e) {
+            error_log('[Mahnwesen] Erinnerung #' . $reminderId . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            return ['sent' => false, 'message' => 'Fehler beim Erstellen/Senden (' . mb_substr($e->getMessage(), 0, 160) . ')'];
+        }
+    }
+
+    /** @return array{sent:bool,message:string} */
+    private function deliverDunning(array $invoice, int $dunningId, ?array $owner, ?array $patient): array
+    {
+        if (!$owner || empty($owner['email'])) {
+            return ['sent' => false, 'message' => 'Beim Tierhalter ist keine E-Mail-Adresse hinterlegt.'];
+        }
+        try {
+            $dunning = $this->repo->findDunningById($dunningId);
+            if (!$dunning) { throw new \RuntimeException('Die Mahnung konnte nicht gelesen werden.'); }
+            $pdf  = $this->pdfService->generateDunningPdf($invoice, $dunning, $owner, $patient);
+            $sent = $this->mailService->sendInvoiceDunning($invoice, $dunning, $owner, $pdf);
+            if ($sent) {
+                $this->repo->markDunningSent($dunningId, $owner['email']);
+                return ['sent' => true, 'message' => ''];
+            }
+            return ['sent' => false, 'message' => $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.'];
+        } catch (\Throwable $e) {
+            error_log('[Mahnwesen] Mahnung #' . $dunningId . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+            return ['sent' => false, 'message' => 'Fehler beim Erstellen/Senden (' . mb_substr($e->getMessage(), 0, 160) . ')'];
+        }
+    }
 
     /** Nur offene oder überfällige Rechnungen dürfen erinnert/gemahnt werden (nie bezahlte, stornierte, Entwürfe). */
     private function isCollectable(array $invoice): bool
