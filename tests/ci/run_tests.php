@@ -167,6 +167,17 @@ $tests['Hausaufgaben: createPatientHomework liefert int (kein Fehler 500 nach de
         'frequency' => 'daily', 'duration_value' => 10, 'duration_unit' => 'minutes', 'start_date' => '2026-12-03', 'assigned_by' => 1,
     ]);
     check($id === 17, 'ID muss als int 17 kommen');
+    $del = new class extends \App\Core\Database {
+        public function __construct() {}
+        public function prefix(string $table): string { return 't_demo_' . $table; }
+        public function query(string $sql, array $params = []): \PDOStatement {
+            return new class extends \PDOStatement { public function rowCount(): int { return 1; } };
+        }
+    };
+    $repo2 = new \App\Repositories\HomeworkRepository($del);
+    check($repo2->deletePatientHomework(5) === true, 'Löschen muss true liefern (kein Fehler wegen fehlendem rowCount)');
+    check($repo2->deletePatientHomework(5, 8) === true, 'Löschen mit Patient');
+    check($repo2->updateStatus(5, 'completed') === true, 'Status setzen');
     check(str_contains($db->q[0][0], 't_demo_patient_homework'), 'Tabelle mit Praxis-Präfix');
 };
 

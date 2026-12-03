@@ -247,7 +247,8 @@ class HomeworkController
             echo json_encode(['success' => $success]);
             exit;
 
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            error_log('[Homework] Löschen fehlgeschlagen: ' . $e->getMessage());
             http_response_code(500);
             echo json_encode(['error' => 'Fehler beim Löschen der Hausaufgabe']);
             exit;

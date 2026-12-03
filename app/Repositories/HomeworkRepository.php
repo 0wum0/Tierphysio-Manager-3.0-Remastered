@@ -136,27 +136,26 @@ class HomeworkRepository
         $params[] = $id;
         $sql = "UPDATE `{$this->t('patient_homework')}` SET " . implode(', ', $fields) . " WHERE id = ?";
         
-        $this->db->query($sql, $params);
-        return $this->db->rowCount() > 0;
+        return $this->db->query($sql, $params)->rowCount() > 0;
     }
 
-    public function deletePatientHomework(int $id, int $patientId = null): bool
+    public function deletePatientHomework(int $id, ?int $patientId = null): bool
     {
+        /* Database hat kein rowCount() → früher Fehler 500 NACH dem Löschen; Zeilenzahl kommt vom Statement */
         if ($patientId) {
-            $this->db->query("DELETE FROM `{$this->t('patient_homework')}` WHERE id = ? AND patient_id = ?", [$id, $patientId]);
+            $stmt = $this->db->query("DELETE FROM `{$this->t('patient_homework')}` WHERE id = ? AND patient_id = ?", [$id, $patientId]);
         } else {
-            $this->db->query("DELETE FROM `{$this->t('patient_homework')}` WHERE id = ?", [$id]);
+            $stmt = $this->db->query("DELETE FROM `{$this->t('patient_homework')}` WHERE id = ?", [$id]);
         }
-        return $this->db->rowCount() > 0;
+        return $stmt->rowCount() > 0;
     }
 
     public function updateStatus(int $id, string $status): bool
     {
-        $this->db->query(
+        return $this->db->query(
             "UPDATE `{$this->t('patient_homework')}` SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             [$status, $id]
-        );
-        return $this->db->rowCount() > 0;
+        )->rowCount() > 0;
     }
 
     public function findHomeworkById(int $id): ?array
