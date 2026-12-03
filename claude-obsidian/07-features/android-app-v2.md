@@ -45,6 +45,12 @@ Alte Dateien `screens/shell_screen.dart`, `dashboard_screen.dart`, `login_screen
 ## Tests
 `flutter test`: 25/25 (inkl. `test/redesign_screens_test.dart`). `flutter analyze`: 0 Fehler.
 
+## Lokaler APK-Build (03.12.2026)
+- Mit **Flutter 3.47.6** bauen (wie CI). Flutter 3.50 verlangt Gradle ≥ 9.3.1 und passt nicht zur aktuellen Android-Konfiguration.
+- `pubspec.lock` muss mit 3.47.6 erzeugt sein, sonst scheitert `pub get --enforce-lockfile` in der CI.
+- `THERAPANO_PREVIEW=true` → Paket `de.tierphysio.manager.preview`, Name „TheraPano Vorschau“, Debug-signiert, installierbar neben der Store-App.
+- Bei Maven-Central-Drosselung (HTTP 429) half ein lokales Gradle-Init-Skript mit Googles Maven-Central-Spiegel (nicht im Repo).
+
 ## TODOs
 - [ ] Gerätetest auf echtem Android-Telefon (Diktat-Mikrofon, Karte, Uploads)
 - [ ] Halter-, Rechnungsdetail- und Einstellungs-Screens ebenfalls im neuen Stil neu bauen
