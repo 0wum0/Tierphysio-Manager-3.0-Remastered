@@ -55,3 +55,23 @@ Wunsch Praxis Wenzel (Eileen). Gilt für alle Anamnesebögen (Standard, ausführ
 - **Übernehmen**: Dateien werden nach `patients/{id}/timeline/` kopiert und als **ein Verlaufseintrag Typ `document`** „Befunde aus der Online-Anmeldung“ angelegt (Liste der Originalnamen im Text). Fehler hier brechen die Übernahme nicht ab (Log `[PatientIntake] Befunde übernehmen fehlgeschlagen`).
 - **Test**: `tests/ci/run_tests.php` (Namen säubern, Filter). Live getestet 03.12. in der Demo-Praxis: .txt abgelehnt, PDF+JPG hochgeladen, in Eingangsmeldung sichtbar/abrufbar, ohne Login → /login, Übernahme → Verlaufseintrag mit beiden Dateien (Testpatient „Befundtest Bello“, Halter „Claude Testanmeldung“).
 - Offen: HEIC wird im Browser nicht als Vorschau angezeigt (nur Download). Kein automatisches Löschen der Originale in `intake/docs` (Aufbewahrung wie Anmeldung).
+
+## Ein fester Anmeldebogen + Praxis-Datenschutz (seit 2026-12-04)
+Praxis-Wunsch: keine Bogen-Auswahl, ausführlicher Fragebogen und Datenschutz immer bei Neuanmeldung.
+- **Standardbogen:** `IntakeFormTemplates::defaultKey(practice_type)` → Therapie-Praxen `physio` (ausführlich), Hundeschulen `standard`.
+  Gilt, solange `intake_active_form` nicht gesetzt ist (vorher Standard = Kurzbogen).
+- **Seite `/anamnesebogen` („Anmeldebogen“):** zeigt Bestandteile jeder Neuanmeldung (Halter/Tier, Fragebogen, Behandlungsvertrag mit
+  Absagefrist/Ausfall-%, Datenschutz); Knöpfe „So sehen Kunden den Bogen“, „Fragen bearbeiten“, „Datenschutzerklärung ansehen/bearbeiten“.
+  Andere Bögen eingeklappt unter „Weitere Bögen“. „Fragen bearbeiten“ einer Vorlage = `/anamnesebogen/neu?kopie=KEY&aktiv=1`;
+  beim Speichern (`make_active`) wird die eigene Fassung automatisch aktiv. Warnung, wenn als Datenschutz noch der Software-Mustertext
+  hinterlegt ist (`IntakeFormTemplates::isSoftwarePrivacyText`: leer oder „cloudbasierte Softwarelösung“).
+- **Behandlungsvertrag einstellbar:** `POST /anamnesebogen/einstellungen` (`contract_cancellation_hours` 1–168, `contract_no_show_percent` 0–100).
+  Checkbox-Text nennt jetzt Absagefrist UND Ausfallhonorar-%.
+- **Datenschutz im Formular:** Link ging auf `/datenschutz` → ohne Login kein Tenant → leere Seite (live geprüft 04.12.).
+  Jetzt `GET /anmeldung/{slug}/datenschutz` (Praxis-Text `gdpr_text`, HTML-escaped, Markdown light, druckbar) + Aufklapper
+  „Datenschutzerklärung lesen“ über dem Pflicht-Haken. Software-Mustertext wird Kunden nicht gezeigt.
+- **Einladung schon benutzt:** `/einladung/{token}` zeigt bei Status `angenommen` „Bereits registriert“ statt „Link ungültig“.
+- Lokal getestet (Test-Tenant): ausführlicher Bogen als Standard, Datenschutz-Seite + Aufklapper, Bearbeiten → automatisch aktiv,
+  Absagefrist 48 h erscheint im Formular.
+- Offen: globales `/datenschutz` ohne Login bleibt leer; Kurzformular-Notnagel `patient-invite/templates/form.twig` verlinkt noch
+  `/datenschutz`; Default-`gdpr_text` in `SettingsController` ist ein Software-Text, keine Praxis-DSE.

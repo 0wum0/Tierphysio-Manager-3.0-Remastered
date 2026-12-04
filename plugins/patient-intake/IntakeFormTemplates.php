@@ -36,6 +36,43 @@ final class IntakeFormTemplates
         ];
     }
 
+    /**
+     * Fester Standardbogen, solange die Praxis nichts anderes eingestellt hat:
+     * Therapie-Praxen → ausführlicher Bogen (Wunsch Praxis: immer der ausführliche Bogen, ohne Auswahl),
+     * Hundeschulen → Kurzbogen (der ausführliche Bogen ist physiotherapeutisch).
+     */
+    public static function defaultKey(string $practiceType): string
+    {
+        return $practiceType === 'trainer' ? 'standard' : 'physio';
+    }
+
+    /** Erkennt den allgemeinen Mustertext der Software (keine Praxis-Datenschutzerklärung). */
+    public static function isSoftwarePrivacyText(string $text): bool
+    {
+        return trim($text) === '' || str_contains($text, 'cloudbasierte Softwarelösung');
+    }
+
+    /** Datenschutztext (Markdown light, wie Einstellungen → Datenschutz) sicher als HTML. */
+    public static function privacyHtml(string $text, array $vars): string
+    {
+        $text = str_replace(array_keys($vars), array_values($vars), $text);
+        $h = htmlspecialchars(str_replace("\r\n", "\n", $text), ENT_QUOTES, 'UTF-8');
+        $h = preg_replace('/^### (.*)$/m', '<h4>$1</h4>', $h);
+        $h = preg_replace('/^## (.*)$/m', '<h3>$1</h3>', $h);
+        $h = preg_replace('/^# (.*)$/m', '<h2>$1</h2>', $h);
+        $h = preg_replace('/^(?:-|\*|\d+\.) (.*)$/m', '<li>$1</li>', $h);
+        $h = preg_replace('/((?:<li>.*<\/li>\n?)+)/', "<ul>$1</ul>\n", $h);
+        $h = preg_replace('/^---+$/m', '<hr>', $h);
+        $h = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $h);
+        $out = '';
+        foreach (preg_split('/\n{2,}/', trim((string)$h)) as $block) {
+            $block = trim($block);
+            if ($block === '') { continue; }
+            $out .= preg_match('/^<(h[2-4]|ul|hr)/', $block) ? $block . "\n" : '<p>' . nl2br($block) . "</p>\n";
+        }
+        return $out;
+    }
+
     private static function yn(string $key, string $label, bool $req = false): array
     {
         return ['key' => $key, 'type' => 'radio', 'label' => $label, 'required' => $req, 'options' => ['Nein', 'Ja']];

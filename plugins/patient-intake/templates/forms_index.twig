@@ -1,26 +1,67 @@
 {% extends active_theme_layout ?? 'layouts/base.twig' %}
 
-{% block title %}Anamnesebögen{% endblock %}
+{% block title %}Anmeldebogen{% endblock %}
 
 {% block content %}
 <div class="page-header">
     <div>
-        <h1 class="page-title">Anamnesebögen</h1>
-        <p class="page-subtitle">Wähle, welchen Bogen neue Kunden bei der Online-Anmeldung und über Einladungen ausfüllen – oder erstelle deinen eigenen.</p>
+        <h1 class="page-title">Anmeldebogen</h1>
+        <p class="page-subtitle">Das füllen neue Kunden bei jeder Anmeldung aus, über Ihren Anmeldelink, den QR-Code und über Einladungen.</p>
     </div>
     <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
         <a href="/eingangsmeldungen" class="btn btn-secondary btn-sm">← Eingangsmeldungen</a>
-        <a href="/anamnesebogen/neu" class="btn btn-primary btn-sm">+ Eigenen Bogen erstellen</a>
     </div>
 </div>
 
 {% if success %}<div class="alert alert-success alert-dismissible fade show" role="alert">{{ success }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
 {% if error %}<div class="alert alert-danger alert-dismissible fade show" role="alert">{{ error }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>{% endif %}
 
-<div class="glass-card mb-3" style="font-size:.88rem;line-height:1.6;">
-    <strong>So funktioniert es:</strong> Der <strong>aktive Bogen</strong> gilt für deinen Anmeldelink und für alle Einladungen.
-    Halter- und Tierdaten, Datenschutz und Behandlungsvertrag sind in jedem Bogen enthalten. Die Antworten findest du unter
-    <em>Eingangsmeldungen</em> und – nach dem Übernehmen – in der Patientenakte.
+<div class="glass-card mb-3" style="border:2px solid var(--bs-primary, #6366f1);">
+    <div style="font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;opacity:.7;margin-bottom:.4rem;">Bei jeder Neuanmeldung enthalten – in dieser Reihenfolge</div>
+    <ol style="margin:0 0 1rem 1.1rem;padding:0;line-height:1.9;font-size:.95rem;">
+        <li><strong>Halter- und Tierdaten</strong> (Name, Anschrift, Telefon, E-Mail, Tier)</li>
+        <li><strong>Fragebogen:</strong> {{ active.title ?? '–' }}{% if active and active.questions %} <span class="text-muted">({{ active.questions }} Fragen)</span>{% endif %}</li>
+        <li><strong>Behandlungsvertrag:</strong> kostenfreie Absage bis {{ contract_hours }} Stunden vorher{% if contract_percent > 0 %}, danach bzw. bei Nichterscheinen ohne Absage Ausfallhonorar {{ contract_percent }}&nbsp;%{% else %}, kein Ausfallhonorar{% endif %} – Pflicht-Haken</li>
+        <li><strong>Datenschutzerklärung</strong> Ihrer Praxis – direkt im Formular lesbar, Pflicht-Haken</li>
+    </ol>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        {% if tenant_slug %}
+        <a href="/anmeldung/{{ tenant_slug }}" target="_blank" class="btn btn-primary btn-sm">So sehen Kunden den Bogen</a>
+        {% endif %}
+        {% if active and active.custom %}
+            <a href="/anamnesebogen/{{ active.id }}" class="btn btn-secondary btn-sm">Fragen bearbeiten</a>
+        {% elseif active and active.questions %}
+            <a href="/anamnesebogen/neu?kopie={{ active.key }}&amp;aktiv=1" class="btn btn-secondary btn-sm" title="Legt Ihre eigene Fassung an. Nach dem Speichern gilt sie automatisch für alle neuen Anmeldungen.">Fragen bearbeiten</a>
+        {% endif %}
+        {% if tenant_slug %}
+        <a href="/anmeldung/{{ tenant_slug }}/datenschutz" target="_blank" class="btn btn-secondary btn-sm">Datenschutzerklärung ansehen</a>
+        {% endif %}
+        <a href="/einstellungen#datenschutz" class="btn btn-secondary btn-sm">Datenschutzerklärung bearbeiten</a>
+    </div>
+    {% if not privacy_own %}
+    <div class="alert alert-warning" style="margin:1rem 0 0;font-size:.88rem;">
+        <strong>Ihre Datenschutzerklärung fehlt noch.</strong> Unter Einstellungen → Datenschutz steht noch der allgemeine Mustertext der Software
+        (der beschreibt die Software, nicht Ihre Praxis). Bitte fügen Sie dort Ihre eigene Datenschutzerklärung ein und speichern Sie.
+        Bis dahin öffnet der Link im Formular nur den Hinweis, dass die Praxis sie auf Wunsch zusendet.
+    </div>
+    {% endif %}
+</div>
+
+<div class="glass-card mb-3">
+    <h3 style="font-size:1rem;font-weight:700;margin:0 0 .6rem;">Behandlungsvertrag: Absage und Ausfallhonorar</h3>
+    <form method="POST" action="/anamnesebogen/einstellungen" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end;margin:0;">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <div>
+            <label class="form-label" style="font-size:.82rem;">Kostenfreie Absage bis (Stunden vorher)</label>
+            <input type="number" name="contract_cancellation_hours" class="form-control" min="1" max="168" value="{{ contract_hours }}" style="width:140px;">
+        </div>
+        <div>
+            <label class="form-label" style="font-size:.82rem;">Ausfallhonorar in % (0 = keins)</label>
+            <input type="number" name="contract_no_show_percent" class="form-control" min="0" max="100" value="{{ contract_percent }}" style="width:140px;">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Speichern</button>
+    </form>
+    <div class="text-muted" style="font-size:.8rem;margin-top:.6rem;">Gilt bei späterer Absage und bei Nichterscheinen ohne Absage. Der Vertragstext ist eine Vorlage – bitte rechtlich prüfen lassen.</div>
 </div>
 
 {% macro card(item, active_key, tenant_slug, app_url, csrf_token, custom) %}
@@ -40,7 +81,7 @@
             <form method="POST" action="/anamnesebogen/aktivieren" style="margin:0;">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="key" value="{{ item.key }}">
-                <button type="submit" class="btn btn-primary btn-sm">Als aktiven Bogen verwenden</button>
+                <button type="submit" class="btn btn-primary btn-sm">Stattdessen verwenden</button>
             </form>
             {% endif %}
             {% if tenant_slug %}
@@ -62,14 +103,14 @@
 </div>
 {% endmacro %}
 
-<h2 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin:1.2rem 0 .6rem;">Vorlagen</h2>
-{% for b in builtins %}{{ _self.card(b, active_key, tenant_slug, app_url, csrf_token, false) }}{% endfor %}
-
-<h2 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;opacity:.65;margin:1.6rem 0 .6rem;">Eigene Bögen</h2>
-{% for c in customs %}{{ _self.card(c, active_key, tenant_slug, app_url, csrf_token, true) }}
-{% else %}
-<div class="glass-card text-muted" style="font-size:.9rem;">Noch kein eigener Bogen. Mit „Eigenen Bogen erstellen" baust du deinen Fragebogen selbst – oder kopierst eine Vorlage und passt sie an.</div>
-{% endfor %}
+<details class="mb-3">
+    <summary style="cursor:pointer;font-size:.85rem;opacity:.75;">Weitere Bögen (nur nötig, wenn Sie einen anderen Fragebogen verwenden möchten)</summary>
+    <div style="margin-top:.8rem;">
+        <a href="/anamnesebogen/neu" class="btn btn-secondary btn-sm mb-3">+ Eigenen Bogen erstellen</a>
+        {% for c in customs %}{{ _self.card(c, active_key, tenant_slug, app_url, csrf_token, true) }}{% endfor %}
+        {% for b in builtins %}{{ _self.card(b, active_key, tenant_slug, app_url, csrf_token, false) }}{% endfor %}
+    </div>
+</details>
 
 <script>
 document.querySelectorAll('.js-copy').forEach(function (b) {

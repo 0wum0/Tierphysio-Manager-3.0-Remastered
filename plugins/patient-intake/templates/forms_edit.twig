@@ -21,6 +21,9 @@
     <a href="/anamnesebogen" class="btn btn-secondary btn-sm">← Zurück</a>
 </div>
 
+{% if make_active ?? false %}
+<div class="alert alert-info">Das ist Ihr <strong>Anmeldebogen</strong>. Nach dem Speichern bekommen ihn alle neuen Anmeldungen und Einladungen. Prüfen können Sie das Ergebnis danach mit „So sehen Kunden den Bogen“.</div>
+{% endif %}
 <div id="fb-error" class="alert alert-danger" style="display:none;"></div>
 
 <div class="glass-card mb-3">
@@ -119,6 +122,7 @@
         fd.append('_csrf_token', csrf); fd.append('id', formId);
         fd.append('title', document.getElementById('fb-title').value); fd.append('description', document.getElementById('fb-desc').value);
         fd.append('schema', JSON.stringify(state));
+        {% if make_active ?? false %}fd.append('make_active', '1');{% endif %}
         fetch('/anamnesebogen/speichern', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': csrf } })
           .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
           .then(function (res) {

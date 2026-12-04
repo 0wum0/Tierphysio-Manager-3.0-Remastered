@@ -60,6 +60,35 @@ class IntakeController extends Controller
         ];
     }
 
+    /** Datenschutzerklärung der Praxis (Einstellungen → Datenschutz) als HTML; leer, wenn keine eigene hinterlegt. */
+    public function privacyVars(): array
+    {
+        $text = (string)$this->settingsRepository->get('gdpr_text', '');
+        $vars = [];
+        foreach (['company_name', 'company_street', 'company_zip', 'company_city', 'company_email', 'company_phone'] as $k) {
+            $vars['{{' . $k . '}}'] = (string)$this->settingsRepository->get($k, '');
+        }
+        $own = !IntakeFormTemplates::isSoftwarePrivacyText($text);
+        return [
+            'privacy_html' => $own ? IntakeFormTemplates::privacyHtml($text, $vars) : '',
+            'privacy_own'  => $own,
+        ];
+    }
+
+    /** GET /anmeldung/{slug}/datenschutz — Datenschutzerklärung DIESER Praxis (öffentlich, zum Nachlesen). */
+    public function privacy(array $params = []): void
+    {
+        $slug = (string)($params['slug'] ?? '');
+        if ($slug === '' || !$this->applyTenantContextFromSlug($slug)) {
+            $this->renderPublic('@patient-intake/invalid_slug.twig', ['page_title' => 'Anmeldelink ungültig']);
+            return;
+        }
+        $this->renderPublic('@patient-intake/privacy.twig', array_merge([
+            'page_title'  => 'Datenschutzerklärung',
+            'intake_slug' => $slug,
+        ], $this->privacyVars()));
+    }
+
     public function form(array $params = []): void
     {
         $slug = (string)($params['slug'] ?? '');
@@ -108,7 +137,7 @@ class IntakeController extends Controller
             'form_key'       => $formDef['key'],
             'anamnese_title' => $formDef['title'],
             'anamnese_schema'=> $formDef['schema'],
-        ], $this->contractVars()));
+        ], $this->contractVars(), $this->privacyVars()));
     }
 
     public function submit(array $params = []): void
@@ -804,7 +833,8 @@ class IntakeController extends Controller
     private function resolveForm(string $requested = ''): array
     {
         $builtins = IntakeFormTemplates::builtins();
-        $key = $requested !== '' ? $requested : (string)$this->settingsRepository->get('intake_active_form', 'standard');
+        $default = IntakeFormTemplates::defaultKey((string)$this->settingsRepository->get('practice_type', 'therapeut'));
+        $key = $requested !== '' ? $requested : (string)$this->settingsRepository->get('intake_active_form', $default);
         if (isset($builtins[$key])) { return ['key' => $key] + $builtins[$key]; }
         if (preg_match('/^c(\d+)$/', $key, $m)) {
             $row = $this->forms->find((int)$m[1]);
@@ -813,7 +843,7 @@ class IntakeController extends Controller
                 return ['key' => $key, 'title' => (string)$row['title'], 'description' => (string)$row['description'], 'schema' => $schema];
             }
         }
-        return $requested !== '' ? $this->resolveForm('') : ['key' => 'standard'] + $builtins['standard'];
+        return $requested !== '' ? $this->resolveForm('') : ['key' => $default] + $builtins[$default];
     }
 
     /**

@@ -741,8 +741,10 @@
                                style="margin-top:3px; flex-shrink:0; width:20px; height:20px; cursor:pointer; accent-color: var(--bs-primary);" required>
                         <label for="contract_accepted" style="font-size:0.85rem; color:var(--bs-body-color); cursor:pointer; line-height:1.55;">
                             <strong>Behandlungsvertrag — Pflichtfeld <span class="req">*</span></strong><br>
-                            Ich habe den Behandlungsvertrag gelesen und stimme ihm zu, insbesondere der Regelung zu Terminabsagen
-                            ({{ contract_hours }} Stunden).
+                            Ich habe den Behandlungsvertrag gelesen und stimme ihm zu, insbesondere der Regelung zu Terminabsagen:
+                            kostenfreie Absage bis {{ contract_hours }} Stunden vorher{% if contract_percent > 0 %}; bei späterer Absage
+                            oder Nichterscheinen ohne Absage kann ein Ausfallhonorar von {{ contract_percent }}&nbsp;% der vereinbarten
+                            Vergütung berechnet werden{% endif %}.
                         </label>
                     </div>
                 </div>
@@ -752,13 +754,21 @@
                    (Validierung in IntakeController) absenden. Der Link führt
                    auf die öffentliche Datenschutzerklärung. #}
                 <div style="margin-top:1.75rem; padding:1rem 1.15rem; border:1px solid color-mix(in srgb, var(--bs-primary) 30%, transparent); background: color-mix(in srgb, var(--bs-primary) 6%, transparent); border-radius:12px;">
+                    {% if privacy_html ?? false %}
+                    <details style="margin-bottom:.9rem;">
+                        <summary style="cursor:pointer; font-weight:700; font-size:.88rem;">Datenschutzerklärung lesen</summary>
+                        <div class="privacy-text" style="font-size:.82rem; line-height:1.6; margin-top:.75rem; max-height:320px; overflow:auto; padding-right:.5rem;">
+                            {{ privacy_html|raw }}
+                        </div>
+                    </details>
+                    {% endif %}
                     <div class="form-group" style="flex-direction:row; align-items:flex-start; gap:0.85rem; margin-bottom:0;">
                         <input type="checkbox" id="consent" name="consent" value="1"
                                style="margin-top:3px; flex-shrink:0; width:20px; height:20px; cursor:pointer; accent-color: var(--bs-primary);" required>
                         <label for="consent" style="font-size:0.85rem; color:var(--bs-body-color); cursor:pointer; line-height:1.55;">
                             <strong>Datenschutz — Pflichtfeld <span class="req">*</span></strong><br>
                             Ich habe die
-                            <a href="/datenschutz" target="_blank" rel="noopener"
+                            <a href="/anmeldung/{{ intake_slug }}/datenschutz" target="_blank" rel="noopener"
                                style="color:var(--bs-primary); text-decoration:underline;">Datenschutzerklärung</a>
                             gelesen und zur Kenntnis genommen. Meine Daten werden zur Terminvereinbarung und zur
                             Durchführung der {% if is_trainer ?? false %}Betreuung meines Hundes{% else %}Behandlung meines Tieres{% endif %}

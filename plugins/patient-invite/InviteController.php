@@ -304,19 +304,19 @@ class InviteController extends Controller
         $this->applyTenantContextForToken($token);
         $invite = $this->repo->findByToken($token);
 
+        /* Bereits verwendet → freundliche Seite „Bereits registriert“ statt „Link ungültig“ */
+        if ($invite && ($invite['status'] ?? '') === 'angenommen') {
+            $this->renderPublic('@patient-invite/already_used.twig', [
+                'page_title' => 'Bereits registriert',
+            ]);
+            return;
+        }
+
         /* Expired or not found */
         if (!$invite || !$this->repo->isTokenValid($token)) {
             $this->renderPublic('@patient-invite/invalid.twig', [
                 'page_title' => 'Link ungültig',
                 'invite'     => $invite,
-            ]);
-            return;
-        }
-
-        /* Already used */
-        if ($invite['status'] === 'angenommen') {
-            $this->renderPublic('@patient-invite/already_used.twig', [
-                'page_title' => 'Bereits registriert',
             ]);
             return;
         }

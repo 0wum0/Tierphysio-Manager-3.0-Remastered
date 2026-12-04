@@ -28,12 +28,17 @@ class IntakeFormController extends Controller
         $this->forms = new IntakeFormRepository($db);
     }
 
+    private function defaultKey(): string
+    {
+        return IntakeFormTemplates::defaultKey((string)$this->settings->get('practice_type', 'therapeut'));
+    }
+
     private function activeKey(): string
     {
-        $key = (string)$this->settings->get('intake_active_form', 'standard');
+        $key = (string)$this->settings->get('intake_active_form', $this->defaultKey());
         $valid = isset(IntakeFormTemplates::builtins()[$key])
             || (preg_match('/^c(\d+)$/', $key, $m) && $this->forms->find((int)$m[1]) !== null);
-        return $valid ? $key : 'standard';
+        return $valid ? $key : $this->defaultKey();
     }
 
     public function index(array $params = []): void
@@ -49,17 +54,26 @@ class IntakeFormController extends Controller
             $n = 0; foreach (($b['schema']['sections'] ?? []) as $sec) { $n += count($sec['fields']); }
             $builtins[] = ['key' => $key, 'title' => $b['title'], 'description' => $b['description'], 'questions' => $b['schema'] ? $n : null];
         }
-        $slug = (new IntakeController(
+        $intake = new IntakeController(
             $this->view, $this->session, $this->config, $this->translator,
             \App\Core\Application::getInstance()->getContainer()->get(Database::class), $this->settings
-        ))->currentTenantSlug();
+        );
+        $slug   = $intake->currentTenantSlug();
         $appUrl = rtrim((string)($_ENV['APP_URL'] ?? ''), '/');
 
+        $activeKey = $this->activeKey();
+        $active = null;
+        foreach (array_merge($customs, $builtins) as $f) { if ($f['key'] === $activeKey) { $active = $f + ['custom' => isset($f['id'])]; } }
+
         $this->render('@patient-intake/forms_index.twig', [
-            'page_title' => 'Anamnesebögen',
+            'page_title' => 'Anmeldebogen',
+            'active'     => $active,
+            'privacy_own'=> $intake->privacyVars()['privacy_own'],
+            'contract_hours'   => max(1, (int)$this->settings->get('contract_cancellation_hours', '24')),
+            'contract_percent' => max(0, min(100, (int)$this->settings->get('contract_no_show_percent', '50'))),
             'builtins'   => $builtins,
             'customs'    => $customs,
-            'active_key' => $this->activeKey(),
+            'active_key' => $activeKey,
             'tenant_slug'=> $slug,
             'app_url'    => $appUrl,
             'csrf_token' => $this->session->generateCsrfToken(),
@@ -90,8 +104,12 @@ class IntakeFormController extends Controller
                 ['key' => 'anliegen', 'type' => 'textarea', 'label' => 'Warum kommen Sie zu uns?', 'required' => true, 'maps_to' => 'reason'],
             ]]]];
         }
+        /* „Bearbeiten“ des aktiven Bogens: die Kopie wird beim Speichern automatisch zum Anmeldebogen */
+        $makeActive = $id > 0 ? ($this->activeKey() === 'c' . $id) : !empty($_GET['aktiv']);
+        if (!empty($_GET['aktiv']) && $id === 0 && str_starts_with($title, 'Kopie von ')) { $title = substr($title, strlen('Kopie von ')); }
         $this->render('@patient-intake/forms_edit.twig', [
             'page_title'  => $id > 0 ? 'Anamnesebogen bearbeiten' : 'Neuer Anamnesebogen',
+            'make_active' => $makeActive,
             'form_id'     => $id,
             'form_title'  => $title,
             'form_desc'   => $desc,
@@ -121,6 +139,12 @@ class IntakeFormController extends Controller
             error_log('[IntakeForms] save: ' . $e->getMessage());
             $this->json(['ok' => false, 'error' => 'Speichern fehlgeschlagen. Bitte die Seite neu laden und erneut versuchen.'], 500); return;
         }
+        if (!empty($this->post('make_active', ''))) {
+            $this->settings->set('intake_active_form', 'c' . $id);
+            $this->session->flash('success', 'Anmeldebogen „' . $title . '“ gespeichert. Neue Anmeldungen und Einladungen verwenden ihn ab sofort.');
+            $this->json(['ok' => true, 'id' => $id, 'redirect' => '/anamnesebogen']);
+            return;
+        }
         $this->session->flash('success', 'Bogen „' . $title . '“ gespeichert.');
         $this->json(['ok' => true, 'id' => $id, 'redirect' => '/anamnesebogen']);
     }
@@ -137,13 +161,26 @@ class IntakeFormController extends Controller
         $this->redirect('/anamnesebogen');
     }
 
+    /** POST /anamnesebogen/einstellungen — Absagefrist und Ausfallhonorar im Behandlungsvertrag */
+    public function saveSettings(array $params = []): void
+    {
+        $this->validateCsrf();
+        $hours   = max(1, min(168, (int)$this->post('contract_cancellation_hours', 24)));
+        $percent = max(0, min(100, (int)$this->post('contract_no_show_percent', 50)));
+        $this->settings->set('contract_cancellation_hours', (string)$hours);
+        $this->settings->set('contract_no_show_percent', (string)$percent);
+        $this->session->flash('success', 'Behandlungsvertrag gespeichert: kostenfreie Absage bis ' . $hours . ' Stunden vorher'
+            . ($percent > 0 ? ', Ausfallhonorar ' . $percent . ' %.' : ', kein Ausfallhonorar.'));
+        $this->redirect('/anamnesebogen');
+    }
+
     /** POST /anamnesebogen/{id}/loeschen */
     public function delete(array $params = []): void
     {
         $this->validateCsrf();
         $id = (int)($params['id'] ?? 0);
         if ($id > 0 && $this->forms->find($id)) {
-            if ($this->activeKey() === 'c' . $id) { $this->settings->set('intake_active_form', 'standard'); }
+            if ($this->activeKey() === 'c' . $id) { $this->settings->set('intake_active_form', $this->defaultKey()); }
             $this->forms->delete($id);
             $this->session->flash('success', 'Bogen gelöscht. Bereits eingegangene Anmeldungen behalten ihre Antworten.');
         }

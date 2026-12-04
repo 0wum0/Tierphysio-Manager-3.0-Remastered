@@ -51,6 +51,7 @@ class ServiceProvider
          * Wichtig: `/anmeldung/{slug}/danke` MUSS vor `/anmeldung/{slug}` stehen,
          * sonst matcht der Router die Danke-Route auf den Slug-Parameter. */
         $router->get('/anmeldung/{slug}/danke', [IntakeController::class, 'thankYou'], []);
+        $router->get('/anmeldung/{slug}/datenschutz', [IntakeController::class, 'privacy'], []);
         $router->get('/anmeldung/{slug}',       [IntakeController::class, 'form'],     []);
         $router->post('/anmeldung/{slug}',      [IntakeController::class, 'submit'],   []);
 
@@ -73,6 +74,7 @@ class ServiceProvider
         $router->get('/anamnesebogen/neu',              [IntakeFormController::class, 'edit'],     ['admin']);
         $router->post('/anamnesebogen/speichern',       [IntakeFormController::class, 'save'],     ['admin']);
         $router->post('/anamnesebogen/aktivieren',      [IntakeFormController::class, 'activate'], ['admin']);
+        $router->post('/anamnesebogen/einstellungen',   [IntakeFormController::class, 'saveSettings'], ['admin']);
         $router->get('/anamnesebogen/{id}',             [IntakeFormController::class, 'edit'],     ['admin']);
         $router->post('/anamnesebogen/{id}/loeschen',   [IntakeFormController::class, 'delete'],   ['admin']);
 
