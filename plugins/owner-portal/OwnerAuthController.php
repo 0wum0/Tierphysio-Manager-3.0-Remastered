@@ -30,6 +30,16 @@ class OwnerAuthController extends Controller
         $this->repo = new OwnerPortalRepository($db);
     }
 
+    /** „noch 7 Minuten“ / „noch 40 Sekunden“ */
+    private static function waitText(int $seconds): string
+    {
+        if ($seconds < 60) {
+            return 'noch ' . $seconds . ' Sekunden';
+        }
+        $m = (int)ceil($seconds / 60);
+        return 'noch ' . $m . ($m === 1 ? ' Minute' : ' Minuten');
+    }
+
     /* ── GET /portal/login ── */
     public function showLogin(array $params = []): void
     {
@@ -50,6 +60,7 @@ class OwnerAuthController extends Controller
             'error'      => $this->session->getFlash('error'),
             'success'    => $this->session->getFlash('success'),
             'tid'        => $tid,
+            'lock_seconds' => max(0, (int)$this->session->get('portal_login_locked_until', 0) - time()),
         ]);
     }
 
@@ -92,21 +103,24 @@ class OwnerAuthController extends Controller
 
         try { $this->repo->cleanOldAttempts(); } catch (\Throwable) {}
 
-        try {
-            if ($this->repo->countRecentAttempts($email, $ip, 15) >= 5) {
-                $this->session->flash('error', 'Zu viele Anmeldeversuche. Bitte warte 15 Minuten.');
-                $this->redirect('/portal/login' . ($tid !== '' ? ('?tid=' . urlencode($tid)) : ''));
-                return;
-            }
-        } catch (\Throwable) {}
-
-        try { $this->repo->logLoginAttempt($email, $ip); } catch (\Throwable) {}
+        $wait = 0;
+        try { $wait = $this->repo->secondsUntilUnlocked($email, $ip, 15); } catch (\Throwable) {}
+        if ($wait > 0) {
+            $this->session->set('portal_login_locked_until', time() + $wait);
+            $this->redirect('/portal/login' . ($tid !== '' ? ('?tid=' . urlencode($tid)) : ''));
+            return;
+        }
+        $this->session->remove('portal_login_locked_until');
 
         if (!$user || !$user['is_active'] || !$user['password_hash'] || !password_verify($password, $user['password_hash'])) {
+            /* Nur Fehlversuche zählen */
+            try { $this->repo->logLoginAttempt($email, $ip); } catch (\Throwable) {}
             $this->session->flash('error', 'E-Mail oder Passwort ist falsch.');
             $this->redirect('/portal/login' . ($tid !== '' ? ('?tid=' . urlencode($tid)) : ''));
             return;
         }
+
+        try { $this->repo->clearAttempts($email); } catch (\Throwable) {}
 
         $this->repo->updateLastLogin((int)$user['id']);
         $this->session->set('owner_portal_user_id', (int)$user['id']);
@@ -143,17 +157,24 @@ class OwnerAuthController extends Controller
 
         try { $this->repo->cleanOldAttempts(); } catch (\Throwable) {}
 
-        try {
-            if ($this->repo->countRecentAttempts($email, $ip, 15) >= 5) {
-                $this->json(['error' => 'Zu viele Anmeldeversuche. Bitte warte 15 Minuten.'], 429); return;
-            }
-        } catch (\Throwable) {}
-
-        try { $this->repo->logLoginAttempt($email, $ip); } catch (\Throwable) {}
+        $wait = 0;
+        try { $wait = $this->repo->secondsUntilUnlocked($email, $ip, 15); } catch (\Throwable) {}
+        if ($wait > 0) {
+            header('Retry-After: ' . $wait);
+            $this->json([
+                'error'       => 'Zu viele Anmeldeversuche. Bitte warten Sie ' . self::waitText($wait) . '.',
+                'retry_after' => $wait,
+            ], 429);
+            return;
+        }
 
         if (!$user || !$user['is_active'] || !$user['password_hash'] || !password_verify($password, $user['password_hash'])) {
+            /* Nur Fehlversuche zählen */
+            try { $this->repo->logLoginAttempt($email, $ip); } catch (\Throwable) {}
             $this->json(['error' => 'E-Mail oder Passwort ist falsch.'], 401); return;
         }
+
+        try { $this->repo->clearAttempts($email); } catch (\Throwable) {}
 
         $token   = bin2hex(random_bytes(32));
         $expires = date('Y-m-d H:i:s', strtotime('+90 days'));

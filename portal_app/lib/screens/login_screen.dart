@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +11,10 @@ import '../ui/kit.dart';
 /// Anmeldung: oben der Markenverlauf mit geschwungener Kante, darunter das Formular.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  /// Uhr für die Sperr-Anzeige (in Tests austauschbar).
+  @visibleForTesting
+  static DateTime Function() now = DateTime.now;
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
@@ -20,16 +26,44 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   bool _loading = false;
   String? _error;
+  DateTime? _lockedUntil;
+  Timer? _ticker;
+
+  int get _lockLeft {
+    if (_lockedUntil == null) return 0;
+    final ms = _lockedUntil!.difference(LoginScreen.now()).inMilliseconds;
+    return ms <= 0 ? 0 : (ms + 999) ~/ 1000; // aufrunden: nie zu kurz anzeigen
+  }
+
+  static String _mmss(int s) => '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+
+  void _startLock(int seconds) {
+    _lockedUntil = LoginScreen.now().add(Duration(seconds: seconds));
+    _ticker?.cancel();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      if (_lockLeft <= 0) {
+        t.cancel();
+        setState(() {
+          _lockedUntil = null;
+          _error = null;
+        });
+      } else {
+        setState(() {});
+      }
+    });
+  }
 
   @override
   void dispose() {
+    _ticker?.cancel();
     _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
-    if (_loading || !(_form.currentState?.validate() ?? false)) return;
+    if (_loading || _lockLeft > 0 || !(_form.currentState?.validate() ?? false)) return;
     FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
@@ -41,6 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
       TextInput.finishAutofillContext();
       HapticFeedback.mediumImpact();
     }
+    if (!r.success && (r.retryAfter ?? 0) > 0) _startLock(r.retryAfter!);
     setState(() {
       _loading = false;
       _error = r.success ? null : r.message;
@@ -145,7 +180,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 220),
-                        child: _error == null
+                        child: _lockLeft > 0
+                            ? _LockBox(text: 'Zu viele Anmeldeversuche. Neuer Versuch möglich in', time: _mmss(_lockLeft))
+                            : _error == null
                             ? const SizedBox(width: double.infinity)
                             : Container(
                                 margin: const EdgeInsets.only(top: 14),
@@ -162,7 +199,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                       ),
                       const SizedBox(height: 22),
-                      SunsetButton(label: 'Anmelden', icon: Icons.arrow_forward_rounded, loading: _loading, onPressed: _submit),
+                      SunsetButton(
+                        label: _lockLeft > 0 ? 'Bitte warten · ${_mmss(_lockLeft)}' : 'Anmelden',
+                        icon: _lockLeft > 0 ? Icons.hourglass_top_rounded : Icons.arrow_forward_rounded,
+                        loading: _loading,
+                        onPressed: _lockLeft > 0 ? null : _submit,
+                      ),
                       const SizedBox(height: 22),
                       Container(
                         padding: const EdgeInsets.all(14),
@@ -201,6 +243,38 @@ class _LoginScreenState extends State<LoginScreen> {
         height: size,
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)),
       );
+}
+
+/// Hinweis während der Anmeldesperre mit herunterlaufender Zeit.
+class _LockBox extends StatelessWidget {
+  final String text;
+  final String time;
+  const _LockBox({required this.text, required this.time});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const ValueKey('login-lock'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: AppTheme.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+      child: Row(children: [
+        const Icon(Icons.timer_outlined, color: AppTheme.warning, size: 22),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text.rich(
+            TextSpan(children: [
+              TextSpan(text: '$text '),
+              TextSpan(text: time, style: const TextStyle(fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+              const TextSpan(text: ' Minuten.'),
+            ]),
+            style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class _WaveClipper extends CustomClipper<Path> {

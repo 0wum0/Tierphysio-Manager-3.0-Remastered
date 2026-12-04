@@ -4,6 +4,12 @@
 Besitzerportal für Tierhalter inkl. Nachrichten, Befunde, Rechnungen, Termine, Hausaufgaben.
 Web-Portal (session-basiert) + Flutter Mobile App (token-basiert, seit Commit 0133cb9).
 
+> **04.12.2026 – Anmeldesperre überarbeitet:** Nur noch *Fehl*versuche zählen; erfolgreiche Anmeldung löscht die Fehlversuche der E-Mail
+> (`OwnerPortalRepository::clearAttempts`). Sperre: ≥ 5 Fehlversuche je E-Mail **oder** ≥ 20 je IP in 15 Minuten (gleitendes Fenster;
+> vorher 5 je E-Mail-oder-IP → Mobilfunk-NAT sperrte Fremde). `secondsUntilUnlocked()` liefert die echte Restzeit:
+> Mobile-API antwortet `429 {error, retry_after}` + Header `Retry-After`; Web-Login zeigt einen Countdown und sperrt den Knopf;
+> Portal-App zählt herunter („Bitte warten · 4:32“) und gibt den Knopf selbst wieder frei.
+
 > **04.12.2026:** Eigenständige Portal-App `portal_app/` komplett neu gebaut (Version 2.0.0) – siehe [[07-features/portal-app-v2]]. API unverändert.
 
 ## Auth-Architektur (Commit 0133cb9)

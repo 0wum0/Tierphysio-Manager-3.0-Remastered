@@ -32,13 +32,16 @@ Alle bisherigen Funktionen bleiben erhalten; die Server-API (`/api/portal/mobile
 - Rechnungen: Summenkarte, Bezahl-Sheet (Karte/PayPal/QR, wenn die Praxis Online-Zahlung aktiviert hat; Überweisungsdaten mit Kopieren, IBAN in Vierergruppen).
 - Ich: Profil/Passwort, Rechnungen, Übungspläne, Befunde (nicht für Hundeschulen), Über die App, Abmelden.
 
+## Anmeldesperre
+Bei `429` zeigt der Login die Restzeit aus `retry_after` als Countdown (Fallback 15 Min bei alten Servern); Uhr in Tests über `LoginScreen.now` austauschbar.
+
 ## Build
 - Flutter 3.47.6 (wie CI). Gradle-Wrapper 8.14.3, AGP 8.11.1, Kotlin 2.2.20 (angeglichen an `flutter_app`, sonst bricht 3.47.6 mit „Gradle < 8.14“ ab).
 - Release ist mit dem Debug-Schlüssel signiert (wie bisher) → Update über eine ältere, anders signierte Version erfordert Deinstallation.
 
 ## Tests
-`portal_app/test/widget_test.dart` (11 Tests): Datenableitungen, Häkchen, Abmelden, alle Tabs ohne Überlauf bei 320 px/Schrift 1,8 und 412 px,
-Rechnungen + Bezahl-Sheet, Tierakte, Login bei großer Schrift, Splash.
+`portal_app/test/widget_test.dart` (12 Tests): Datenableitungen, Häkchen, Abmelden, alle Tabs ohne Überlauf bei 320 px/Schrift 1,8 und 412 px,
+Rechnungen + Bezahl-Sheet, Tierakte, Login bei großer Schrift, Sperr-Countdown, Splash.
 
 ## Offen
 - Gerätetest durch den Inhaber.

@@ -130,6 +130,42 @@ class OwnerPortalRepository
         return (int)$stmt->fetchColumn();
     }
 
+    /**
+     * Sekunden bis zur Entsperrung (0 = nicht gesperrt). Gleitendes Fenster:
+     * gesperrt, solange in den letzten $minutes Minuten mindestens $maxEmail
+     * Fehlversuche für diese E-Mail (oder $maxIp für diese IP) vorliegen.
+     * Entsperrt wird, sobald der älteste dieser Versuche aus dem Fenster fällt.
+     */
+    public function secondsUntilUnlocked(string $email, string $ip, int $minutes = 15, int $maxEmail = 5, int $maxIp = 20): int
+    {
+        $wait = 0;
+        foreach ([['email', $email, $maxEmail], ['ip', $ip, $maxIp]] as [$col, $val, $max]) {
+            $offset = max(0, (int)$max - 1);
+            $stmt = $this->db->query(
+                "SELECT TIMESTAMPDIFF(SECOND, NOW(), DATE_ADD(attempted_at, INTERVAL ? MINUTE))
+                   FROM `{$this->t('owner_portal_login_attempts')}`
+                  WHERE `{$col}` = ? AND attempted_at > DATE_SUB(NOW(), INTERVAL ? MINUTE)
+                  ORDER BY attempted_at DESC
+                  LIMIT 1 OFFSET {$offset}",
+                [$minutes, $val, $minutes]
+            );
+            $secs = $stmt->fetchColumn();
+            if ($secs !== false) {
+                $wait = max($wait, (int)$secs);
+            }
+        }
+        return max(0, $wait);
+    }
+
+    /** Nach erfolgreicher Anmeldung: Fehlversuche dieser E-Mail vergessen. */
+    public function clearAttempts(string $email): void
+    {
+        $this->db->execute(
+            "DELETE FROM `{$this->t('owner_portal_login_attempts')}` WHERE email = ?",
+            [$email]
+        );
+    }
+
     public function logLoginAttempt(string $email, string $ip): void
     {
         $this->db->execute(

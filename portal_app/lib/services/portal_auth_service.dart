@@ -85,6 +85,10 @@ class PortalAuthService extends ChangeNotifier {
     } on PortalApiException catch (e) {
       final msg = e.message.trim();
       final useful = msg.isNotEmpty && !msg.contains('<!') && msg.length < 200;
+      if (e.statusCode == 429) {
+        // Ältere Server liefern keine Restzeit – dann 15 Minuten annehmen.
+        return LoginResult.fail('Zu viele Anmeldeversuche.', retryAfter: (e.retryAfter ?? 0) > 0 ? e.retryAfter : 15 * 60);
+      }
       return LoginResult.fail(useful ? msg : 'E-Mail oder Passwort ist falsch.');
     } catch (e) {
       return LoginResult.fail('Verbindungsfehler: ${e.toString()}');
@@ -117,6 +121,8 @@ class PortalAuthService extends ChangeNotifier {
 class LoginResult {
   final bool success;
   final String? message;
-  const LoginResult.ok()           : success = true,  message = null;
-  const LoginResult.fail(this.message) : success = false;
+  /// Sekunden, bis eine neue Anmeldung möglich ist (Sperre nach Fehlversuchen).
+  final int? retryAfter;
+  const LoginResult.ok() : success = true, message = null, retryAfter = null;
+  const LoginResult.fail(this.message, {this.retryAfter}) : success = false;
 }

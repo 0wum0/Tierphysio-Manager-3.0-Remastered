@@ -103,6 +103,16 @@ class FakeApi extends PortalApiService {
 
 late PortalAuthService auth;
 
+/// Anmeldung, die wie der Server nach zu vielen Fehlversuchen sperrt.
+class LockedAuth extends PortalAuthService {
+  int calls = 0;
+  @override
+  Future<LoginResult> login(String email, String password) async {
+    calls++;
+    return const LoginResult.fail('Zu viele Anmeldeversuche.', retryAfter: 90);
+  }
+}
+
 Future<void> pumpApp(WidgetTester tester, Widget child, {PortalData? data, double textScale = 1}) async {
   await tester.pumpWidget(MultiProvider(
     providers: [
@@ -243,6 +253,42 @@ void main() {
       await tester.tap(find.text('Anmelden').last);
       await tester.pump();
       expect(find.text('Bitte eine gültige E-Mail eingeben'), findsOneWidget);
+    });
+
+    testWidgets('Sperre zählt herunter und gibt Anmelden wieder frei', (tester) async {
+      setSize(tester, const Size(360, 900));
+      var fake = DateTime(2026, 12, 4, 10);
+      LoginScreen.now = () => fake;
+      addTearDown(() => LoginScreen.now = DateTime.now);
+      Future<void> wait(int s) async {
+        fake = fake.add(Duration(seconds: s));
+        await tester.pump(Duration(seconds: s));
+      }
+
+      final locked = LockedAuth();
+      await locked.init();
+      auth = locked;
+      await pumpApp(tester, const LoginScreen());
+      await tester.enterText(find.byType(TextFormField).first, 'test@example.invalid');
+      await tester.enterText(find.byType(TextFormField).last, 'falsch');
+      await tester.tap(find.text('Anmelden').last);
+      await tester.pump();
+      expect(find.text('Bitte warten · 1:30'), findsOneWidget);
+      expect(find.byKey(const ValueKey('login-lock')), findsOneWidget);
+
+      await wait(1);
+      expect(find.text('Bitte warten · 1:29'), findsOneWidget);
+
+      // Während der Sperre wird nichts gesendet
+      await tester.tap(find.text('Bitte warten · 1:29'));
+      await tester.pump();
+      expect(locked.calls, 1);
+
+      for (var i = 0; i < 90; i++) {
+        await wait(1);
+      }
+      expect(find.byKey(const ValueKey('login-lock')), findsNothing);
+      expect(find.text('Anmelden'), findsNWidgets(2));
     });
 
     testWidgets('Splash läuft durch und meldet Ende', (tester) async {

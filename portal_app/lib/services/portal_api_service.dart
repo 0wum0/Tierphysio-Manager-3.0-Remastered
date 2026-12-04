@@ -7,7 +7,9 @@ const _baseUrl = 'https://app.therapano.de';
 class PortalApiException implements Exception {
   final int statusCode;
   final String message;
-  const PortalApiException(this.statusCode, this.message);
+  /// Wartezeit in Sekunden bei 429 (Anmeldesperre), sonst null.
+  final int? retryAfter;
+  const PortalApiException(this.statusCode, this.message, {this.retryAfter});
   @override
   String toString() => 'PortalApiException($statusCode): $message';
 }
@@ -58,7 +60,9 @@ class PortalApiService {
     try { data = jsonDecode(body); } catch (_) { data = body; }
     if (res.statusCode >= 200 && res.statusCode < 300) return data;
     final msg = data is Map ? (data['message'] ?? data['error'] ?? body) : body;
-    throw PortalApiException(res.statusCode, msg.toString());
+    final retry = int.tryParse('${data is Map ? (data['retry_after'] ?? '') : ''}') ??
+        int.tryParse(res.headers['retry-after'] ?? '');
+    throw PortalApiException(res.statusCode, msg.toString(), retryAfter: retry);
   }
 
   // ── URL builders ──────────────────────────────────────────────────────────
