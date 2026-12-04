@@ -1,3 +1,6 @@
+{# Flash-Meldungen liegen nach View::registerGlobals() in der Globalen „flash“ -#}
+{% set error = error ?? flash.error ?? null -%}
+{% set success = success ?? flash.success ?? null -%}
 <!DOCTYPE html>
 <html lang="de" data-bs-theme="dark">
 <head>

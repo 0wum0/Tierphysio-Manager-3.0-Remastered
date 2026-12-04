@@ -110,7 +110,7 @@
 <div class="card mt-4 border-secondary-subtle">
   <div class="card-body">
     <h2 class="h6 fw-semibold mb-1">🕊️ {{ pet.name }} ist verstorben?</h2>
-    <p class="small text-secondary mb-3">Es tut uns sehr leid. Wenn Sie es hier eintragen, wird Ihre Praxis benachrichtigt und es werden keine Erinnerungen mehr für {{ pet.name }} verschickt.</p>
+    <p class="small text-secondary mb-3">Es tut uns sehr leid. Wenn Sie es hier eintragen, wird Ihre Praxis benachrichtigt und kümmert sich um alles Weitere, zum Beispiel um offene Termine. Übungs-Erinnerungen für {{ pet.name }} werden beendet.</p>
     <details>
       <summary class="small fw-semibold" style="cursor:pointer;">Praxis informieren</summary>
       <form action="/portal/tiere/{{ pet.id }}/verstorben" method="POST" class="mt-3"

@@ -1,7 +1,7 @@
 name: therapano_portal
 description: TheraPano Besitzerportal – Ihr Tier, Ihre Daten, immer dabei.
 publish_to: 'none'
-version: 2.0.1+8
+version: 2.0.2+9
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -22,6 +22,7 @@ dependencies:
   cached_network_image: ^3.3.1
   shimmer: ^3.0.0
   package_info_plus: ^9.0.0
+  image_picker: ^1.1.2
 
 dev_dependencies:
   flutter_test:

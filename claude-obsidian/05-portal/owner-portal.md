@@ -58,7 +58,15 @@ Web-Portal (session-basiert) + Flutter Mobile App (token-basiert, seit Commit 01
 | `/api/portal/mobile/nachrichten/{id}` | GET | Thread + Nachrichten |
 | `/api/portal/mobile/nachrichten/{id}/antworten` | POST | Antwort senden |
 | `/api/portal/mobile/nachrichten/neu` | POST | Neuen Thread erstellen |
-| `/api/portal/mobile/profil` | GET | Profilinfos |
+| `/api/portal/mobile/profil` | GET | Profilinfos (+ `contact` mit Anschrift) |
+| `/api/portal/mobile/profil` | POST | Eigene Kontaktdaten ändern |
+| `/api/portal/mobile/profil/passwort` | POST | Passwort ändern |
+| `/api/portal/mobile/einwilligungen` | GET | Einwilligungen (DSGVO + Hundeschule) |
+| `/api/portal/mobile/tiere/{id}` | POST | Tierdaten ändern |
+| `/api/portal/mobile/tiere/{id}/foto` | POST | Tierfoto hochladen (multipart `photo`) |
+| `/api/portal/mobile/tiere/{id}/verstorben` | POST | Tier als verstorben melden |
+
+Details Selbstverwaltung: [[portal-selbstverwaltung]]
 
 ## Relevante Dateien
 - `plugins/owner-portal/OwnerAuthController.php` — mobileLogin/mobileLogout/requireMobileAuth
@@ -86,8 +94,9 @@ Nach `hidden.bs.modal` eines Sub-Modals: `body.modal-open` und Backdrop für das
 Details: `claude-obsidian/10-bugs/known-bugs.md`
 
 ## TODOs
-- Profil-Passwort-Änderung Backend-Endpoint implementieren
-- Tierfoto-Upload via API ergänzen
+- ~~Profil-Passwort-Änderung Backend-Endpoint implementieren~~ (vorhanden)
+- ~~Tierfoto-Upload via API ergänzen~~ (04.12., [[portal-selbstverwaltung]])
+- Praxis-App: sichtbarer Hinweis bei `pet_deceased`
 
 ## Verlinkungen
 - [[07-features/whatsapp-style-chat]]

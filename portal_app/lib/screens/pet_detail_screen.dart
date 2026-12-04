@@ -7,6 +7,7 @@ import '../ui/kit.dart';
 import '../ui/ticket.dart';
 import '../widgets/auth_image.dart';
 import 'media_viewer_screen.dart';
+import 'pet_edit_screen.dart';
 
 /// Tierakte: großes Foto, Steckbrief, Übungspläne, Übungen, Dokumente, Befunde.
 class PetDetailScreen extends StatefulWidget {
@@ -71,10 +72,23 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
     }
   }
 
+  Future<void> _edit(Map<String, dynamic> pet) async {
+    final data = context.read<PortalData>();
+    final r = await Navigator.of(context).push<PetEditResult>(MaterialPageRoute(builder: (_) => PetEditScreen(pet: pet)));
+    if (r == null || !mounted) return;
+    await _load();
+    data.load();
+    if (r == PetEditResult.deceased && mounted) {
+      toast(context, 'Ihre Praxis wurde informiert. Wir fühlen mit Ihnen.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final pet = _pet ?? widget.initial ?? const <String, dynamic>{};
+    final deceased = PortalData.isDeceased(pet);
+    final deceasedAt = Fmt.parse(pet['deceased_date']);
     final name = '${pet['name'] ?? ''}';
     final url = pet['photo_url'] as String?;
     final h = MediaQuery.sizeOf(context).height;
@@ -102,6 +116,16 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
               padding: const EdgeInsets.all(8),
               child: _GlassButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
             ),
+            actions: [
+              if (_pet != null)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: SizedBox(
+                    width: 40,
+                    child: _GlassButton(icon: Icons.edit_rounded, tooltip: 'Bearbeiten', onTap: () => _edit(_pet!)),
+                  ),
+                ),
+            ],
             flexibleSpace: LayoutBuilder(builder: (context, c) {
               final top = MediaQuery.paddingOf(context).top;
               final collapsed = c.maxHeight <= kToolbarHeight + top + 20;
@@ -148,6 +172,23 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
               ]),
             ),
           ),
+          if (deceased)
+            SliverToBoxAdapter(
+              child: PCard(
+                color: cs.surfaceContainer,
+                shadow: false,
+                child: Row(children: [
+                  Icon(Icons.local_florist_rounded, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      deceasedAt != null ? 'In liebevoller Erinnerung · verstorben am ${Fmt.date(deceasedAt)}' : 'In liebevoller Erinnerung',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
           SliverToBoxAdapter(child: _Facts(pet: pet)),
           if (_loading && _pet == null)
             const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 8), child: SkeletonList(count: 3, height: 110)))
@@ -203,15 +244,17 @@ class _PetDetailScreenState extends State<PetDetailScreen> {
 class _GlassButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
-  const _GlassButton({required this.icon, required this.onTap});
+  final String? tooltip;
+  const _GlassButton({required this.icon, required this.onTap, this.tooltip});
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Material(
+    final b = Material(
       color: cs.surface.withValues(alpha: 0.85),
       shape: const CircleBorder(),
       child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Icon(icon, color: cs.onSurface)),
     );
+    return tooltip == null ? b : Tooltip(message: tooltip!, child: b);
   }
 }
 

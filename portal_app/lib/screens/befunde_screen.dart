@@ -37,7 +37,7 @@ class _BefundeScreenState extends State<BefundeScreen> {
       body: RefreshIndicator(
         onRefresh: () async {
           final f = _load();
-          setState(() => _future = f);
+          setState(() { _future = f; });
           await f;
         },
         child: FutureBuilder<List<Map<String, dynamic>>>(
@@ -46,7 +46,10 @@ class _BefundeScreenState extends State<BefundeScreen> {
             if (snap.connectionState != ConnectionState.done) return const SkeletonList(count: 4, height: 80);
             if (snap.hasError) {
               return ListView(children: [
-                ErrorState(message: ErrorState.friendly(snap.error!), onRetry: () => setState(() => _future = _load())),
+                ErrorState(message: ErrorState.friendly(snap.error!), onRetry: () {
+                  final f = _load();
+                  setState(() { _future = f; });
+                }),
               ]);
             }
             final list = snap.data ?? const [];

@@ -3,8 +3,10 @@ import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
 import '../ui/kit.dart';
+import 'consents_screen.dart';
+import 'profile_edit_screen.dart';
 
-/// Profil ansehen und Passwort ändern.
+/// Profil: eigene Daten ansehen/ändern, Einwilligungen, Passwort ändern.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
   @override
@@ -19,6 +21,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _confirm = TextEditingController();
   bool _saving = false;
   bool _show = false;
+
+  void _reload() {
+    final f = apiOf(context).getProfile();
+    setState(() { _future = f; });
+  }
 
   @override
   void dispose() {
@@ -56,23 +63,64 @@ class _ProfileScreenState extends State<ProfileScreen> {
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const SkeletonList(count: 3, height: 70);
           if (snap.hasError) {
-            return ErrorState(message: ErrorState.friendly(snap.error!), onRetry: () => setState(() => _future = apiOf(context).getProfile()));
+            return ErrorState(message: ErrorState.friendly(snap.error!), onRetry: _reload);
           }
           final p = snap.data ?? const {};
           String v(String k) => '${p[k] ?? ''}'.trim() == 'null' ? '' : '${p[k] ?? ''}'.trim();
-          final name = v('name').isNotEmpty ? v('name') : '${v('first_name')} ${v('last_name')}'.trim();
+          final contact = p['contact'] is Map
+              ? Map<String, dynamic>.from(p['contact'] as Map)
+              : <String, dynamic>{'first_name': v('first_name'), 'last_name': v('last_name'), 'phone': v('phone')};
+          String c(String k) => '${contact[k] ?? ''}'.trim() == 'null' ? '' : '${contact[k] ?? ''}'.trim();
+          final name = '${c('first_name')} ${c('last_name')}'.trim().isNotEmpty ? '${c('first_name')} ${c('last_name')}'.trim() : v('name');
+          final address = [c('street'), '${c('zip')} ${c('city')}'.trim()].where((e) => e.isNotEmpty).join('\n');
+          final birth = Fmt.parse(c('birth_date'));
+          final canEdit = p['contact'] is Map;
           return ListView(padding: const EdgeInsets.only(bottom: 40), children: [
             PCard(
               child: Column(children: [
                 _InfoRow(icon: Icons.person_rounded, label: 'Name', value: name),
+                if (birth != null) _InfoRow(icon: Icons.cake_rounded, label: 'Geburtsdatum', value: Fmt.date(birth)),
                 _InfoRow(icon: Icons.alternate_email_rounded, label: 'E-Mail', value: v('email')),
-                _InfoRow(icon: Icons.phone_rounded, label: 'Telefon', value: v('phone'), last: true),
+                _InfoRow(icon: Icons.phone_rounded, label: 'Telefon', value: c('phone')),
+                _InfoRow(icon: Icons.home_rounded, label: 'Anschrift', value: address, last: true),
+                if (canEdit) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () async {
+                        final saved = await Navigator.of(context).push<Map<String, dynamic>>(MaterialPageRoute(
+                          builder: (_) => ProfileEditScreen(contact: contact, email: v('email')),
+                        ));
+                        if (saved != null && mounted) _reload();
+                      },
+                      icon: const Icon(Icons.edit_rounded),
+                      label: const Text('Daten bearbeiten'),
+                    ),
+                  ),
+                ],
               ]),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(28, 2, 28, 0),
-              child: Text('Änderungen an Ihren Kontaktdaten nimmt Ihre Praxis vor.',
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+            if (!canEdit)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(28, 2, 28, 0),
+                child: Text('Änderungen an Ihren Kontaktdaten nimmt Ihre Praxis vor.',
+                    style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+              ),
+            const SectionTitle('Datenschutz'),
+            PCard(
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConsentsScreen())),
+              child: Row(children: [
+                const IconBadge(Icons.verified_user_rounded, color: AppTheme.violet, size: 44),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Meine Einwilligungen', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                    Text('Ansehen, wozu Sie zugestimmt haben', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
+              ]),
             ),
             const SectionTitle('Passwort ändern'),
             PCard(

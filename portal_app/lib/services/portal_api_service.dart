@@ -83,10 +83,30 @@ class PortalApiService {
 
   // ── Tiere ─────────────────────────────────────────────────────────────────
 
-  Future<List<dynamic>> getPets() async {
-    final data = await get('/api/portal/mobile/tiere');
+  /// Mit [all] auch verstorbene Tiere (Server ab cd061d0, `?alle=1`).
+  Future<List<dynamic>> getPets({bool all = false}) async {
+    final data = await get('/api/portal/mobile/tiere', query: all ? {'alle': 1} : null);
     return List<dynamic>.from(data is List ? data : (data['pets'] ?? []));
   }
+
+  Future<void> savePet(int id, Map<String, dynamic> fields) async =>
+      await post('/api/portal/mobile/tiere/$id', fields);
+
+  /// Lädt ein neues Tierfoto hoch und liefert die neue Foto-URL.
+  Future<String?> uploadPetPhoto(int id, List<int> bytes, String filename) async {
+    final req = http.MultipartRequest('POST', _uri('/api/portal/mobile/tiere/$id/foto'))
+      ..headers.addAll({HttpHeaders.acceptHeader: 'application/json', ...authHeaders})
+      ..files.add(http.MultipartFile.fromBytes('photo', bytes, filename: filename));
+    final streamed = await req.send().timeout(const Duration(seconds: 90));
+    final data = _parse(await http.Response.fromStream(streamed));
+    return data is Map ? data['photo_url'] as String? : null;
+  }
+
+  Future<void> markPetDeceased(int id, DateTime date, String note) async =>
+      await post('/api/portal/mobile/tiere/$id/verstorben', {
+        'date': '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}',
+        'note': note,
+      });
 
   Future<Map<String, dynamic>> getPetDetail(int id) async =>
       Map<String, dynamic>.from(await get('/api/portal/mobile/tiere/$id'));
@@ -162,6 +182,18 @@ class PortalApiService {
 
   Future<Map<String, dynamic>> getProfile() async =>
       Map<String, dynamic>.from(await get('/api/portal/mobile/profil'));
+
+  /// Speichert Kontaktdaten; liefert die gespeicherten Daten zurück.
+  Future<Map<String, dynamic>> saveProfile(Map<String, String> fields) async {
+    final data = await post('/api/portal/mobile/profil', fields);
+    return data is Map && data['contact'] is Map ? Map<String, dynamic>.from(data['contact']) : <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> getConsents() async {
+    final data = await get('/api/portal/mobile/einwilligungen');
+    final items = data is Map ? data['items'] : data;
+    return items is List ? items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+  }
 
   Future<void> changePassword(String current, String newPw, String newPwConfirm) async =>
       await post('/api/portal/mobile/profil/passwort', {

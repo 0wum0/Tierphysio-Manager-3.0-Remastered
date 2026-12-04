@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -6,10 +9,15 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:therapano_portal/core/theme.dart';
+import 'package:therapano_portal/screens/consents_screen.dart';
 import 'package:therapano_portal/screens/home_screen.dart';
 import 'package:therapano_portal/screens/invoices_screen.dart';
 import 'package:therapano_portal/screens/login_screen.dart';
 import 'package:therapano_portal/screens/pet_detail_screen.dart';
+import 'package:therapano_portal/screens/pet_edit_screen.dart';
+import 'package:therapano_portal/screens/pets_screen.dart';
+import 'package:therapano_portal/screens/profile_edit_screen.dart';
+import 'package:therapano_portal/screens/profile_screen.dart';
 import 'package:therapano_portal/screens/splash_screen.dart';
 import 'package:therapano_portal/services/portal_api_service.dart';
 import 'package:therapano_portal/services/portal_auth_service.dart';
@@ -27,11 +35,50 @@ class FakeApi extends PortalApiService {
   Future<Map<String, dynamic>> getDashboard() async =>
       {'owner_name': 'Alex Beispiel', 'practice_name': 'Praxis Sonnenschein', 'practice_type': 'therapeut', 'is_trainer': false, 'unread_messages': 1};
 
+  final calls = <String, dynamic>{};
+
   @override
-  Future<List<dynamic>> getPets() async => [
-        {'id': 1, 'name': 'Bello von der langen Wiese', 'species': 'Hund', 'breed': 'Labrador Retriever', 'birth_date': '2018-05-01', 'photo_url': null},
+  Future<List<dynamic>> getPets({bool all = false}) async => [
+        {'id': 1, 'name': 'Bello von der langen Wiese', 'species': 'Hund', 'breed': 'Labrador Retriever', 'birth_date': '2018-05-01', 'photo_url': null, 'status': 'aktiv'},
         {'id': 2, 'name': 'Minka', 'species': 'Katze', 'breed': '', 'birth_date': null, 'photo_url': null},
+        if (all) {'id': 3, 'name': 'Rex', 'species': 'Hund', 'status': 'verstorben', 'deceased_date': '2025-06-01', 'photo_url': null},
       ];
+
+  @override
+  Future<Map<String, dynamic>> getProfile() async => {
+        'id': 1,
+        'owner_id': 1,
+        'email': 'test@example.invalid',
+        'name': 'Alex Beispiel',
+        'first_name': 'Alex',
+        'last_name': 'Beispiel',
+        'phone': '030 123',
+        'contact': {'first_name': 'Alex', 'last_name': 'Beispiel', 'phone': '030 123', 'birth_date': '1985-04-02', 'street': 'Musterweg 1', 'zip': '10115', 'city': 'Berlin', 'email': 'test@example.invalid'},
+      };
+
+  @override
+  Future<Map<String, dynamic>> saveProfile(Map<String, String> fields) async {
+    calls['profile'] = fields;
+    return Map<String, dynamic>.from(fields);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> getConsents() async => [
+        {'id': 'gdpr', 'title': 'Datenschutz-Einwilligung', 'type': 'data_protection', 'text': 'Einwilligung zur Datenverarbeitung.', 'status': 'signed', 'signed_at': '2026-01-10 09:00:00'},
+        {'id': 'ds-1', 'title': 'Foto- und Videoaufnahmen im Training mit sehr langem Titel', 'type': 'photo_video', 'text': 'Fotos erlaubt.', 'status': 'revoked', 'signed_at': '2026-02-01 10:00:00', 'revoked_at': '2026-03-01 10:00:00', 'pet_name': 'Bello', 'version': '1.1'},
+      ];
+
+  @override
+  Future<void> savePet(int id, Map<String, dynamic> fields) async => calls['pet'] = {'id': id, ...fields};
+
+  @override
+  Future<String?> uploadPetPhoto(int id, List<int> bytes, String filename) async {
+    calls['photo'] = '$id/${bytes.length}/$filename';
+    return null;
+  }
+
+  @override
+  Future<void> markPetDeceased(int id, DateTime date, String note) async => calls['deceased'] = '$id/${date.year}/$note';
 
   @override
   Future<Map<String, dynamic>> getPetDetail(int id) async => {
@@ -101,6 +148,9 @@ class FakeApi extends PortalApiService {
   Future<void> toggleHomeworkTask(int planId, int taskId, {required bool checked}) async => toggled.add('$planId/$taskId/$checked');
 }
 
+/// Gültiges 1×1-PNG für den Foto-Test.
+const _png1x1 = <int>[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,248,223,224,0,0,4,65,1,192,12,209,237,145,0,0,0,0,73,69,78,68,174,66,96,130];
+
 late PortalAuthService auth;
 
 /// Anmeldung, die wie der Server nach zu vielen Fehlversuchen sperrt.
@@ -158,6 +208,7 @@ void main() {
     test('Ableitungen aus den Serverdaten', () async {
       final d = await loaded();
       expect(d.pets, hasLength(2));
+      expect(d.memorial.map((p) => p['name']), ['Rex']);
       expect(d.upcoming, hasLength(1));
       expect(d.past, hasLength(1));
       expect(d.openInvoices, hasLength(1));
@@ -241,6 +292,130 @@ void main() {
       expect(find.text('Bericht.pdf'), findsOneWidget);
       expect(find.text('Interne Notiz'), findsNothing);
       expect(find.text('Befundbogen'), findsOneWidget);
+    });
+
+    testWidgets('Profil: Daten ansehen und bearbeiten', (tester) async {
+      setSize(tester, const Size(320, 3000));
+      final api = FakeApi();
+      final d = await loaded(api);
+      await pumpApp(tester, const ProfileScreen(), data: d, textScale: 1.8);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Musterweg 1\n10115 Berlin'), findsOneWidget);
+      expect(find.text('02.04.1985'), findsOneWidget);
+      await tester.tap(find.text('Daten bearbeiten'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileEditScreen), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, '030 123'), '0171 999 88');
+      await tester.enterText(find.widgetWithText(TextFormField, 'Berlin'), 'Potsdam');
+      await tester.ensureVisible(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      final sent = api.calls['profile'] as Map<String, String>;
+      expect(sent['phone'], '0171 999 88');
+      expect(sent['city'], 'Potsdam');
+      expect(sent['birth_date'], '1985-04-02');
+      expect(find.byType(ProfileEditScreen), findsNothing);
+    });
+
+    testWidgets('Profil: ungültige Telefonnummer wird nicht gesendet', (tester) async {
+      setSize(tester, const Size(412, 1400));
+      final api = FakeApi();
+      final d = await loaded(api);
+      await pumpApp(tester, ProfileEditScreen(contact: (await api.getProfile())['contact'] as Map<String, dynamic>, email: 'x@example.invalid'), data: d);
+      await tester.enterText(find.widgetWithText(TextFormField, '030 123'), 'abc');
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      expect(find.text('Bitte nur Ziffern, Leerzeichen und + ( ) / -'), findsOneWidget);
+      expect(api.calls['profile'], isNull);
+    });
+
+    testWidgets('Einwilligungen', (tester) async {
+      setSize(tester, const Size(320, 2000));
+      final d = await loaded();
+      await pumpApp(tester, const ConsentsScreen(), data: d, textScale: 1.8);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('Erteilt am 10.01.2026'), findsOneWidget);
+      expect(find.text('Widerrufen am 01.03.2026'), findsOneWidget);
+      await tester.tap(find.text('Datenschutz-Einwilligung'));
+      await tester.pumpAndSettle();
+      expect(find.text('Einwilligung zur Datenverarbeitung.'), findsOneWidget);
+    });
+
+    testWidgets('Tier bearbeiten mit Foto', (tester) async {
+      setSize(tester, const Size(320, 2400));
+      final api = FakeApi();
+      final d = await loaded(api);
+      final pet = await api.getPetDetail(1);
+      await pumpApp(
+        tester,
+        PetEditScreen(pet: pet, pickImage: (_) async => XFile.fromData(Uint8List.fromList(_png1x1), name: 'bello.png')),
+        data: d,
+        textScale: 1.6,
+      );
+      await tester.pump();
+      expect(find.widgetWithText(TextFormField, '31,5'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextFormField, '31,5'), '32,4');
+      await tester.tap(find.text('Weiblich'));
+      await tester.tap(find.text('Foto ändern'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Aus der Galerie wählen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Anderes Foto wählen'), findsOneWidget);
+      await tester.tap(find.text('Speichern'));
+      await tester.pumpAndSettle();
+      final sent = api.calls['pet'] as Map;
+      expect(sent['id'], 1);
+      expect(sent['weight'], '32,4');
+      expect(sent['gender'], 'weiblich');
+      expect(sent['birth_date'], '2018-05-01');
+      expect(api.calls['photo'], startsWith('1/${_png1x1.length}/'));
+    });
+
+    testWidgets('Tier als verstorben melden', (tester) async {
+      setSize(tester, const Size(360, 1800));
+      final api = FakeApi();
+      final d = await loaded(api);
+      PetEditResult? result;
+      await pumpApp(
+        tester,
+        Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () async => result = await Navigator.of(context).push<PetEditResult>(
+                MaterialPageRoute(builder: (_) => PetEditScreen(pet: {'id': 2, 'name': 'Minka'})),
+              ),
+              child: const Text('öffnen'),
+            ),
+          ),
+        ),
+        data: d,
+        textScale: 1.3,
+      );
+      await tester.tap(find.text('öffnen'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Minka ist verstorben'));
+      await tester.tap(find.text('Minka ist verstorben'));
+      await tester.pumpAndSettle();
+      expect(find.text('Es tut uns sehr leid'), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField).last, 'Danke für alles');
+      await tester.ensureVisible(find.text('Praxis informieren').last);
+      await tester.tap(find.text('Praxis informieren').last);
+      await tester.pumpAndSettle();
+      expect(api.calls['deceased'], '2/${DateTime.now().year}/Danke für alles');
+      expect(result, PetEditResult.deceased);
+    });
+
+    testWidgets('Tierliste zeigt verstorbene Tiere getrennt', (tester) async {
+      setSize(tester, const Size(320, 1600));
+      final d = await loaded();
+      await pumpApp(tester, const PetsScreen(), data: d, textScale: 1.6);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('In Erinnerung'), findsOneWidget);
+      expect(find.text('Rex'), findsOneWidget);
+      expect(find.text('verstorben am 01.06.2025'), findsOneWidget);
     });
 
     testWidgets('Anmeldung bei kleiner Breite und großer Schrift', (tester) async {

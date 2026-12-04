@@ -30,7 +30,7 @@ Alle bisherigen Funktionen bleiben erhalten; die Server-API (`/api/portal/mobile
 - Termine: Bevorstehend/Vergangen, Absagen nur bei `can_cancel` (≥ 24 h) mit Bestätigung.
 - Nachrichten: Liste mit Ungelesen-Badge, Chat-Blasen, neue Nachricht mit Betreff-Vorschlägen.
 - Rechnungen: Summenkarte, Bezahl-Sheet (Karte/PayPal/QR, wenn die Praxis Online-Zahlung aktiviert hat; Überweisungsdaten mit Kopieren, IBAN in Vierergruppen).
-- Ich: Profil/Passwort, Rechnungen, Übungspläne, Befunde (nicht für Hundeschulen), Über die App, Abmelden.
+- Ich: Profil (Daten bearbeiten, Einwilligungen – ab 2.0.2, s. [[portal-selbstverwaltung]])/Passwort, Rechnungen, Übungspläne, Befunde (nicht für Hundeschulen), Über die App, Abmelden.
 
 ## Anmeldesperre
 Bei `429` zeigt der Login die Restzeit aus `retry_after` als Countdown (Fallback 15 Min bei alten Servern); Uhr in Tests über `LoginScreen.now` austauschbar.
@@ -40,8 +40,11 @@ Bei `429` zeigt der Login die Restzeit aus `retry_after` als Countdown (Fallback
 - Release ist mit dem Debug-Schlüssel signiert (wie bisher) → Update über eine ältere, anders signierte Version erfordert Deinstallation.
 
 ## Tests
-`portal_app/test/widget_test.dart` (12 Tests): Datenableitungen, Häkchen, Abmelden, alle Tabs ohne Überlauf bei 320 px/Schrift 1,8 und 412 px,
+`portal_app/test/widget_test.dart` (18 Tests, ab 2.0.2 inkl. Selbstverwaltung): Datenableitungen, Häkchen, Abmelden, alle Tabs ohne Überlauf bei 320 px/Schrift 1,8 und 412 px,
 Rechnungen + Bezahl-Sheet, Tierakte, Login bei großer Schrift, Sperr-Countdown, Splash.
+
+## Versionen
+- 2.0.0+7 Neubau · 2.0.1+8 Sperr-Countdown · 2.0.2+9 eigene Daten, Einwilligungen, Tier bearbeiten/Foto, verstorben melden ([[portal-selbstverwaltung]])
 
 ## Offen
 - Gerätetest durch den Inhaber.

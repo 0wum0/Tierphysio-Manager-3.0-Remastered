@@ -1393,3 +1393,13 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 - Fix: `PushNotificationService` per DI in den Mobile-Controller und weiterreichen.
 - Geprüft lokal mit MariaDB + Mandanten-Schema: alle GET-Endpunkte 200, POST abhaken/antworten/neu/stornieren ok, 3 PDFs 200.
 - Lehre: Konstruktoränderungen per `grep "new <Klasse>("` auf manuelle Instanziierungen prüfen.
+
+## Behoben 04.12.2026 – Besitzerportal (Web): Erfolgs-/Fehlermeldungen wurden nie angezeigt
+- Ursache: `View::registerGlobals()` ruft beim Erzeugen `Session::allFlash()` auf und legt alles in die Twig-Globale `flash`.
+  Portal-Controller lesen danach `getFlash('success')` → immer leer. Betraf z. B. „Änderungen gespeichert“ / „Name darf nicht leer sein“ beim Tier bearbeiten.
+- Fix: Portal-Vorlagen `owner_pet_edit`, `owner_pet_detail`, `owner_profile` nutzen `success ?? flash.success` (Controller-Werte bleiben als Fallback).
+- Andere Portal-Vorlagen mit `getFlash()` ggf. ebenso prüfen.
+
+## Behoben 04.12.2026 – Portal-App: „Erneut versuchen“ bei Befunden löste Assertion aus
+- Ursache: `setState(() => _future = f)` – der Pfeil gibt in Dart den Wert der Zuweisung (ein Future) zurück → „setState() callback argument returned a Future“.
+- Fix: Block-Schreibweise `setState(() { _future = f; });` (Befunde, Profil, Einwilligungen). Gefunden durch neuen Widget-Test.

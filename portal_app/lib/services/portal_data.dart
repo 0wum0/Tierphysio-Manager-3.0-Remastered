@@ -13,7 +13,7 @@ class PortalData extends ChangeNotifier {
   void rebind(PortalApiService next) {
     api = next;
     dashboard = {};
-    pets = [];
+    allPets = [];
     appointments = [];
     homework = [];
     invoices = [];
@@ -25,7 +25,17 @@ class PortalData extends ChangeNotifier {
   }
 
   Map<String, dynamic> dashboard = {};
-  List<Map<String, dynamic>> pets = [];
+  /// Alle Tiere inkl. verstorbener (Server liefert sie mit `?alle=1`).
+  List<Map<String, dynamic>> allPets = [];
+
+  static bool isDeceased(Map p) =>
+      '${p['status'] ?? ''}' == 'verstorben' || '${p['deceased_date'] ?? ''}'.trim().isNotEmpty && '${p['deceased_date']}' != 'null';
+
+  /// Lebende Tiere – für Start, Tierliste usw.
+  List<Map<String, dynamic>> get pets => allPets.where((p) => !isDeceased(p)).toList();
+
+  /// Verstorbene Tiere – „In Erinnerung“.
+  List<Map<String, dynamic>> get memorial => allPets.where(isDeceased).toList();
   List<Map<String, dynamic>> appointments = [];
   List<Map<String, dynamic>> homework = [];
   List<Map<String, dynamic>> invoices = [];
@@ -58,7 +68,7 @@ class PortalData extends ChangeNotifier {
 
     final r = await Future.wait([
       safe(api.getDashboard()),
-      safe(api.getPets()),
+      safe(api.getPets(all: true)),
       safe(api.getAppointments()),
       safe(api.getHomework()),
       safe(api.getInvoices()),
@@ -67,7 +77,7 @@ class PortalData extends ChangeNotifier {
     // Inzwischen abgemeldet oder anderes Konto: Ergebnis verwerfen.
     if (!identical(session, api)) return;
     if (r[0] != null) dashboard = Map<String, dynamic>.from(r[0] as Map);
-    if (r[1] != null) pets = _maps(r[1]);
+    if (r[1] != null) allPets = _maps(r[1]);
     if (r[2] != null) appointments = _maps(r[2]);
     if (r[3] != null) homework = _maps(r[3]);
     if (r[4] != null) invoices = _maps(r[4]);

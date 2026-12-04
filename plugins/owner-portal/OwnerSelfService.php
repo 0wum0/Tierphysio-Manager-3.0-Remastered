@@ -304,6 +304,14 @@ class OwnerSelfService
             [$date, $petId, $ownerId]
         );
 
+        // Aktive Übungspläne archivieren – sonst gingen weiter Übungs-Erinnerungen raus.
+        try {
+            $this->db->execute(
+                "UPDATE `{$this->t('portal_homework_plans')}` SET status = 'archived' WHERE patient_id = ? AND status = 'active'",
+                [$petId]
+            );
+        } catch (\Throwable) {}
+
         // Timeline-Eintrag beim Patienten
         try {
             $this->db->execute(
