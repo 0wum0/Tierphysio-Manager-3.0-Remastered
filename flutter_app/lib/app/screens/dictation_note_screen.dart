@@ -8,18 +8,11 @@ import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/feature_service.dart';
 import '../../ui/dictation.dart';
+import '../../ui/entry_text.dart';
 import '../../ui/kit.dart';
 import 'appointment_editor.dart' show PatientPicker;
 
-String _esc(String s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-/// Klartext (Absätze durch Leerzeilen) → HTML für die Akte.
-String plainToHtml(String plain) => plain
-    .trim()
-    .split(RegExp(r'\n\s*\n'))
-    .where((p) => p.trim().isNotEmpty)
-    .map((p) => '<p>${_esc(p.trim()).replaceAll('\n', '<br>')}</p>')
-    .join();
+export '../../ui/entry_text.dart' show plainToHtml, htmlToPlain;
 
 /// Diktat direkt in die Akte: Patient wählen → einsprechen → prüfen → speichern.
 class DictationNoteScreen extends StatefulWidget {

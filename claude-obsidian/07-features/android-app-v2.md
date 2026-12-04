@@ -38,6 +38,14 @@ Rechnungsformular: „Aus Terminen übernehmen“ + `appointment_ids` beim Speic
 ## Neue Mobile-Endpunkte
 Siehe [[02-api/mobile-api]] – `features`, `diktat`, `touren`, `patients/{id}/unberechnete-termine`; `invoices` POST nimmt optional `appointment_ids`.
 
+## 2.0.1 (04.12.2026) – Rückmeldung Inhaber
+- **Splash:** animierter Splash (Pfote, Partikel, Schriftzug) wiederhergestellt (`lib/screens/splash_screen.dart`). Deckkraft-Werte begrenzt (easeOutBack > 1 löste in Debug Assertions aus), Schriftzug per FittedBox für schmale Geräte/große Schrift. Fehler beim Sitzungsladen blockieren den Start nicht.
+- **Schreiben in der Akte:** neuer Vollbild-Editor `lib/app/screens/entry_composer.dart` (Behandlung/Notiz, Behandlungsart, Datum, Markierung, Fett/Aufzählung, Textbausteine, Diktat, Entwurf wird auf dem Gerät gesichert, Bearbeiten bestehender Einträge über `timeline/{eid}/update` mit allen Feldern).
+  Einstiege: Knopf „Schreiben“, Schreibfeld über dem Verlauf, Schnellaktion „Schreiben“, Antippen eines Eintrags = Bearbeiten.
+- Textumwandlung `lib/ui/entry_text.dart` (`plainToHtml`/`htmlToPlain`): Absätze, `- ` Aufzählung, `**fett**`.
+- **Shell:** Navigationsleiste nur noch auf den 5 Hauptseiten. Vorher lag sie (extendBody) über den Plus-Knöpfen aller Unterseiten – deshalb war „Eintrag“ in der Akte unsichtbar.
+- Tests: 40/40.
+
 ## Noch im alten Aufbau (neues Theme)
 Halter, Rechnungsdetail/-formular, Akte-Module, Einstellungen, Nachrichten, Warteliste, Kurse, Statistik usw.
 Alte Dateien `screens/shell_screen.dart`, `dashboard_screen.dart`, `login_screen.dart` … sind nicht mehr geroutet, aber noch von Tests genutzt.

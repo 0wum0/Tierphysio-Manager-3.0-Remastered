@@ -14,9 +14,9 @@ import '../../screens/patients/patient_detail_screen.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/feature_service.dart';
-import '../../ui/dictation.dart';
 import '../../ui/kit.dart';
 import '../../widgets/media_viewer.dart';
+import 'entry_composer.dart';
 import 'appointment_editor.dart';
 import 'dictation_note_screen.dart';
 
@@ -73,8 +73,8 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           if (f.dictation) opt('dictate', Icons.mic_rounded, AppTheme.danger, 'Diktieren', 'Einsprechen – wird abgeschrieben und korrigiert'),
-          opt('treatment', Icons.healing_rounded, AppTheme.primary, 'Behandlung dokumentieren', 'Text eingeben'),
-          opt('note', Icons.sticky_note_2_outlined, AppTheme.warning, 'Notiz', 'Kurze Information festhalten'),
+          opt('treatment', Icons.edit_note_rounded, AppTheme.primary, 'Behandlung schreiben', 'Text mit Behandlungsart, Datum und Textbausteinen'),
+          opt('note', Icons.sticky_note_2_outlined, AppTheme.warning, 'Notiz schreiben', 'Kurze Information festhalten'),
           opt('file', Icons.attach_file_rounded, AppTheme.tertiary, 'Foto, Video oder Dokument', 'Aus Galerie oder Dateien'),
         ]),
       );
@@ -82,22 +82,25 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
     if (choice == null || !mounted) return;
     switch (choice) {
       case 'dictate':
-        final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-          builder: (_) => DictationNoteScreen(patientId: widget.id, patientName: '${_p?['name'] ?? ''}'),
-        ));
-        if (saved == true) _load();
+        await _dictate();
       case 'treatment':
       case 'note':
-        final ok = await showModalBottomSheet<bool>(
-          context: context,
-          isScrollControlled: true,
-          useSafeArea: true,
-          builder: (_) => _EntryEditor(patientId: widget.id, type: choice),
-        );
-        if (ok == true) _load();
+        await _write(type: choice);
       case 'file':
         await _upload();
     }
+  }
+
+  Future<void> _write({String type = 'treatment', Map<String, dynamic>? existing}) async {
+    final ok = await EntryComposer.open(context, patientId: widget.id, patientName: '${_p?['name'] ?? ''}', type: type, existing: existing);
+    if (ok) _load();
+  }
+
+  Future<void> _dictate() async {
+    final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
+      builder: (_) => DictationNoteScreen(patientId: widget.id, patientName: '${_p?['name'] ?? ''}'),
+    ));
+    if (saved == true) _load();
   }
 
   Future<void> _upload() async {
@@ -163,9 +166,9 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addEntry,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Eintrag'),
+        onPressed: () => _write(),
+        icon: const Icon(Icons.edit_rounded),
+        label: const Text('Schreiben'),
       ),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -201,6 +204,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
           SliverToBoxAdapter(child: _infoStrip(p)),
           const SliverToBoxAdapter(child: TpSection('Module')),
           SliverToBoxAdapter(child: _moduleRow(term)),
+          SliverToBoxAdapter(child: _composerCard()),
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 12, 4),
@@ -229,7 +233,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
               child: TpEmpty(
                 icon: Icons.history_edu_rounded,
                 title: 'Noch keine Einträge',
-                text: 'Dokumentiere die erste Behandlung – am schnellsten per Diktat.',
+                text: 'Dokumentiere die erste Behandlung – tippe auf „Schreiben“.',
                 actionLabel: 'Eintrag hinzufügen',
                 onAction: _addEntry,
               ),
@@ -242,6 +246,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
                 first: i == 0,
                 last: i == tl.length - 1,
                 onDelete: () => _deleteEntry(tl[i]),
+                onEdit: () => _write(existing: tl[i]),
               ),
             ),
           const SliverToBoxAdapter(child: SizedBox(height: 110)),
@@ -302,46 +307,76 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
     final phone = '${p['owner_phone'] ?? ''}'.replaceAll(RegExp(r'[^0-9+]'), '');
     final email = '${p['owner_email'] ?? ''}';
     final dictation = context.watch<FeatureService>().dictation;
-    final actions = <(IconData, String, VoidCallback?)>[
-      (Icons.call_rounded, 'Anrufen', phone.isEmpty ? null : () => launchUrl(Uri.parse('tel:$phone'))),
-      (Icons.event_rounded, 'Termin', () async {
+    final actions = <(IconData, String, Color, VoidCallback?)>[
+      (Icons.edit_rounded, 'Schreiben', AppTheme.primary, () => _write()),
+      if (dictation) (Icons.mic_rounded, 'Diktat', AppTheme.danger, _dictate),
+      (Icons.add_a_photo_outlined, 'Foto/Datei', AppTheme.tertiary, _upload),
+      (Icons.event_rounded, 'Termin', AppTheme.secondary, () async {
         final ok = await AppointmentEditor.show(context, patient: {'id': widget.id, 'name': p['name'], 'owner_id': p['owner_id'], 'owner_name': _ownerName});
         if (ok) _load();
       }),
-      if (dictation)
-        (Icons.mic_rounded, 'Diktat', () async {
-          final saved = await Navigator.of(context).push<bool>(MaterialPageRoute(
-            builder: (_) => DictationNoteScreen(patientId: widget.id, patientName: '${p['name'] ?? ''}'),
-          ));
-          if (saved == true) _load();
-        }),
-      (Icons.receipt_long_rounded, 'Rechnung', () async {
+      (Icons.receipt_long_rounded, 'Rechnung', AppTheme.warning, () async {
         await context.push('/rechnungen/neu', extra: {'patient_id': widget.id, 'owner_id': p['owner_id'], 'from_appointments': true});
         _load();
       }),
-      (Icons.mail_outline_rounded, 'E-Mail', email.isEmpty ? null : () => launchUrl(Uri.parse('mailto:$email'))),
+      (Icons.call_rounded, 'Anrufen', AppTheme.success, phone.isEmpty ? null : () => launchUrl(Uri.parse('tel:$phone'))),
+      (Icons.mail_outline_rounded, 'E-Mail', Colors.blueGrey, email.isEmpty ? null : () => launchUrl(Uri.parse('mailto:$email'))),
     ];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 14, 12, 4),
-      child: Row(children: [
-        for (final a in actions)
-          Expanded(
-            child: Opacity(
-              opacity: a.$3 == null ? 0.4 : 1,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: a.$3,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Column(children: [
-                    TpIconBadge(a.$1, color: AppTheme.primary, size: 46),
-                    const SizedBox(height: 6),
-                    Text(a.$2, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                  ]),
+    return SizedBox(
+      height: 92,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(10, 12, 10, 0),
+        children: [
+          for (final a in actions)
+            SizedBox(
+              width: 72,
+              child: Opacity(
+                opacity: a.$4 == null ? 0.4 : 1,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: a.$4,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(children: [
+                      TpIconBadge(a.$1, color: a.$3, size: 46),
+                      const SizedBox(height: 6),
+                      Text(a.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    ]),
+                  ),
                 ),
               ),
             ),
-          ),
+        ],
+      ),
+    );
+  }
+
+  /// Gut sichtbares Schreibfeld über dem Verlauf.
+  Widget _composerCard() {
+    final cs = Theme.of(context).colorScheme;
+    final dictation = context.watch<FeatureService>().dictation;
+    return TpCard(
+      margin: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+      onTap: () => _write(),
+      child: Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: const BoxDecoration(gradient: AppTheme.brandGradient, shape: BoxShape.circle),
+          child: const Icon(Icons.edit_rounded, color: Colors.white, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Behandlung dokumentieren …', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+            Text('Tippen zum Schreiben', style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
+          ]),
+        ),
+        IconButton(tooltip: 'Notiz', onPressed: () => _write(type: 'note'), icon: const Icon(Icons.sticky_note_2_outlined)),
+        if (dictation) IconButton(tooltip: 'Diktieren', onPressed: _dictate, icon: const Icon(Icons.mic_none_rounded)),
+        IconButton(tooltip: 'Foto oder Datei', onPressed: _upload, icon: const Icon(Icons.attach_file_rounded)),
       ]),
     );
   }
@@ -508,7 +543,8 @@ class _TimelineCard extends StatelessWidget {
   final Map<String, dynamic> e;
   final bool first, last;
   final VoidCallback onDelete;
-  const _TimelineCard({required this.e, required this.first, required this.last, required this.onDelete});
+  final VoidCallback onEdit;
+  const _TimelineCard({required this.e, required this.first, required this.last, required this.onDelete, required this.onEdit});
 
   static (IconData, Color, String) meta(String t) => switch (t) {
         'treatment' => (Icons.healing_rounded, AppTheme.primary, 'Behandlung'),
@@ -556,6 +592,7 @@ class _TimelineCard extends StatelessWidget {
           child: TpCard(
             margin: const EdgeInsets.fromLTRB(0, 6, 16, 6),
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+            onTap: onEdit,
             onLongPress: onDelete,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -567,9 +604,13 @@ class _TimelineCard extends StatelessWidget {
                   padding: EdgeInsets.zero,
                   iconSize: 18,
                   onSelected: (v) {
+                    if (v == 'edit') onEdit();
                     if (v == 'delete') onDelete();
                   },
-                  itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('Löschen'))],
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Bearbeiten'), contentPadding: EdgeInsets.zero)),
+                    PopupMenuItem(value: 'delete', child: ListTile(leading: Icon(Icons.delete_outline_rounded), title: Text('Löschen'), contentPadding: EdgeInsets.zero)),
+                  ],
                 ),
               ]),
               if ('${e['title'] ?? ''}'.trim().isNotEmpty)
@@ -643,117 +684,6 @@ class _MediaChip extends StatelessWidget {
           onPressed: open,
         );
       },
-    );
-  }
-}
-
-/// Text-Eintrag (Behandlung/Notiz) mit Diktat und Behandlungsart.
-class _EntryEditor extends StatefulWidget {
-  final int patientId;
-  final String type;
-  const _EntryEditor({required this.patientId, required this.type});
-  @override
-  State<_EntryEditor> createState() => _EntryEditorState();
-}
-
-class _EntryEditorState extends State<_EntryEditor> {
-  final _api = ApiService();
-  final _title = TextEditingController();
-  final _text = TextEditingController();
-  List<dynamic> _types = [];
-  int? _typeId;
-  String? _badge;
-  bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.type == 'treatment') {
-      _api.treatmentTypes().then((t) {
-        if (mounted) setState(() => _types = t);
-      }).catchError((_) {});
-    }
-  }
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _text.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_title.text.trim().isEmpty && _text.text.trim().isEmpty) {
-      tpToast(context, 'Bitte Titel oder Text eingeben.', error: true);
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      final tt = _types.cast<Map?>().firstWhere((t) => int.tryParse('${t?['id']}') == _typeId, orElse: () => null);
-      await _api.patientTimelineCreate(widget.patientId, {
-        'type': widget.type,
-        'title': _title.text.trim().isNotEmpty ? _title.text.trim() : (tt?['name'] ?? (widget.type == 'treatment' ? 'Behandlung' : 'Notiz')),
-        'content': plainToHtml(_text.text),
-        'entry_date': Fmt.ymd(DateTime.now()),
-        if (_typeId != null) 'treatment_type_id': _typeId,
-        if (_badge != null) 'status_badge': _badge,
-      });
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _saving = false);
-      tpToast(context, e.toString(), error: true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.viewInsetsOf(context).bottom + 20),
-      child: SingleChildScrollView(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
-          Text(widget.type == 'treatment' ? 'Behandlung dokumentieren' : 'Notiz', style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 14),
-          if (_types.isNotEmpty) ...[
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final t in _types)
-                ChoiceChip(
-                  selected: int.tryParse('${t['id']}') == _typeId,
-                  avatar: CircleAvatar(radius: 5, backgroundColor: TpStatus.hexColor(t['color'])),
-                  label: Text('${t['name']}'),
-                  onSelected: (v) => setState(() => _typeId = v ? int.tryParse('${t['id']}') : null),
-                ),
-            ]),
-            const SizedBox(height: 12),
-          ],
-          TextField(controller: _title, textCapitalization: TextCapitalization.sentences, decoration: const InputDecoration(labelText: 'Titel')),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _text,
-            minLines: 5,
-            maxLines: 14,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              labelText: 'Text',
-              alignLabelWithHint: true,
-              suffixIcon: DictationButton(controller: _text, patientId: widget.patientId),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, children: [
-            for (final b in const [(null, 'Normal'), ('info', 'Info'), ('warning', 'Wichtig'), ('danger', 'Kritisch'), ('success', 'Abgeschlossen')])
-              ChoiceChip(selected: _badge == b.$1, label: Text(b.$2), onSelected: (_) => setState(() => _badge = b.$1)),
-          ]),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: _saving ? null : _save,
-            icon: _saving
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.check_rounded),
-            label: const Text('Speichern'),
-          ),
-        ]),
-      ),
     );
   }
 }

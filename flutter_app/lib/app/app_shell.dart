@@ -208,12 +208,14 @@ class _AppShellState extends State<AppShell> {
           );
         }
 
+        // Leiste nur auf den Hauptseiten. Unterseiten (Akte, Formulare, Module)
+        // bekommen die volle Höhe, und ihre eigenen Knöpfe liegen nie dahinter.
+        final root = _isRoot(loc, tabs);
         return Scaffold(
-          extendBody: true,
           body: body,
-          floatingActionButton: _isRoot(loc, tabs) ? const QuickActionOrb() : null,
+          floatingActionButton: root ? const QuickActionOrb() : null,
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          bottomNavigationBar: _FloatingNavBar(
+          bottomNavigationBar: !root ? null : _FloatingNavBar(
             tabs: tabs,
             index: idx,
             badgeFor: (t) => switch (t.route) {
