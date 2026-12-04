@@ -1420,3 +1420,9 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 - Regel: In Plugin-Migrationen **nie** feste `CONSTRAINT`-Namen ohne `{PREFIX}`. Kern-`MigrationService` präfixt automatisch, `PluginMigrationService` nicht.
 - Nachtrag: Web-Portal (`owner_homework*.twig`) nahm das Häkchen nur bei Netz-/JSON-Fehlern zurück, nicht bei HTTP 4xx/JSON-Fehlerantworten
   → prüft jetzt `r.ok && d.ok === true` und meldet den Grund. Portal-App zeigt beim Abhaken den echten Fehlertext (ab nächstem APK).
+- Nachtrag 2: Im Web gesetzte Häkchen fehlten in der App. `OwnerPortalMobileController::homework()` las die Häkchen über
+  `repo->getChecksForPlan()` (nutzt `db->prefix()`), ein Fehler wurde still zu `{}`. Jetzt: `checksFor()` liest direkt mit
+  demselben `{$prefix}` wie Pläne/Aufgaben, legt die Tabelle bei 1146 an und liefert sonst zusätzlich `checks_error` je Plan
+  (bestehende Felder unverändert). `guard()` setzt das Präfix ausdrücklich; Abhaken prüft, dass die Aufgabe zum Plan gehört (404).
+  Lokal getestet (Häkchen aus DB erscheinen, Abhaken speichert, fehlende Tabelle wird angelegt). Ursache live nicht direkt
+  nachgewiesen (kein DB-Zugriff). Portal-App 2.0.3+10 zeigt den Fehlertext beim Abhaken an.

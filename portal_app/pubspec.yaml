@@ -1,7 +1,7 @@
 name: therapano_portal
 description: TheraPano Besitzerportal – Ihr Tier, Ihre Daten, immer dabei.
 publish_to: 'none'
-version: 2.0.2+9
+version: 2.0.3+10
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

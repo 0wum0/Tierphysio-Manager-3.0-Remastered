@@ -53,6 +53,9 @@ class OwnerPortalMobileController extends Controller
     {
         $result = $this->auth->requireMobileAuth();
         if ($result === null) { exit; }
+        /* Präfix ausdrücklich auf die Instanz dieses Controllers setzen – Repository-
+         * Zugriffe ($this->repo) nutzen $this->db->prefix(). */
+        $this->db->setPrefix((string)$result[1]);
         return $result;
     }
 
@@ -66,6 +69,39 @@ class OwnerPortalMobileController extends Controller
         $b = json_decode(file_get_contents('php://input') ?: '{}', true);
         if (!is_array($b) || !$b) $b = $_POST;
         return is_array($b) ? $b : [];
+    }
+
+    /**
+     * Häkchen eines Plans als {task_id: bool}. Fehlt die Tabelle, wird sie angelegt
+     * (siehe known-bugs 04.12.2026); andere Fehler landen in $plan['checks_error'].
+     */
+    private function checksFor(string $prefix, int $planId, int $ownerId, array &$plan): object
+    {
+        $read = function () use ($prefix, $planId, $ownerId): array {
+            $s = $this->db->getPdo()->prepare(
+                "SELECT task_id, checked FROM `{$prefix}portal_homework_task_checks` WHERE plan_id = ? AND owner_id = ?"
+            );
+            $s->execute([$planId, $ownerId]);
+            $map = [];
+            foreach ($s->fetchAll(\PDO::FETCH_ASSOC) as $r) {
+                $map[(string)(int)$r['task_id']] = (int)$r['checked'] === 1;
+            }
+            return $map;
+        };
+        try {
+            return (object)$read();
+        } catch (\PDOException $e) {
+            if ((int)($e->errorInfo[1] ?? 0) === 1146) {
+                try {
+                    $sql = (string)file_get_contents(__DIR__ . '/migrations/005_homework_checklist.sql');
+                    $this->db->getPdo()->exec(str_replace('{PREFIX}', $prefix, $sql));
+                    return (object)$read();
+                } catch (\Throwable $e2) { $e = $e2; }
+            }
+            error_log('[OwnerPortal] checksFor: ' . $e->getMessage());
+            $plan['checks_error'] = $e->getMessage();
+            return (object)[];
+        }
     }
 
     private function settings(): SettingsRepository
@@ -340,6 +376,11 @@ class OwnerPortalMobileController extends Controller
             $stmt = $pdo->prepare("SELECT id FROM `{$prefix}portal_homework_plans` WHERE id = ? AND owner_id = ? LIMIT 1");
             $stmt->execute([$planId, $ownerId]);
             if (!$stmt->fetch()) { $this->json(['error' => 'Nicht gefunden'], 404); return; }
+
+            // Aufgabe muss zu diesem Plan gehören
+            $tStmt = $pdo->prepare("SELECT id FROM `{$prefix}portal_homework_plan_tasks` WHERE id = ? AND plan_id = ? LIMIT 1");
+            $tStmt->execute([$taskId, $planId]);
+            if (!$tStmt->fetch()) { $this->json(['error' => 'Aufgabe nicht gefunden'], 404); return; }
 
             $this->repo->setTaskCheck($taskId, $planId, $ownerId, $checked);
 
@@ -673,12 +714,9 @@ class OwnerPortalMobileController extends Controller
                     $plan['exercises'] = [];
                     $plan['tasks']     = [];
                 }
-                // Load owner's check state for this plan
-                try {
-                    $plan['checks'] = $this->repo->getChecksForPlan($planId, $ownerId);
-                } catch (\Throwable) {
-                    $plan['checks'] = (object)[]; // empty JSON object not array
-                }
+                // Häkchen des Besitzers – mit demselben Präfix wie Pläne/Aufgaben oben
+                // (früher über das Repository; ein Fehler kam dort still als [] zurück).
+                $plan['checks'] = $this->checksFor($prefix, $planId, $ownerId, $plan);
             }
 
             $this->json($plans);

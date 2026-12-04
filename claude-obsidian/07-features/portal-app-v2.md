@@ -44,7 +44,7 @@ Bei `429` zeigt der Login die Restzeit aus `retry_after` als Countdown (Fallback
 Rechnungen + Bezahl-Sheet, Tierakte, Login bei großer Schrift, Sperr-Countdown, Splash.
 
 ## Versionen
-- 2.0.0+7 Neubau · 2.0.1+8 Sperr-Countdown · 2.0.2+9 eigene Daten, Einwilligungen, Tier bearbeiten/Foto, verstorben melden ([[portal-selbstverwaltung]])
+- 2.0.0+7 Neubau · 2.0.1+8 Sperr-Countdown · 2.0.2+9 eigene Daten, Einwilligungen, Tier bearbeiten/Foto, verstorben melden ([[portal-selbstverwaltung]]) · 2.0.3+10 Fehlertext beim Abhaken, Häkchen-Abgleich mit Web (Server-Fix)
 
 ## Offen
 - Gerätetest durch den Inhaber.
