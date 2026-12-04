@@ -1,360 +1,277 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import '../core/theme.dart';
-import '../services/portal_auth_service.dart';
-import '../services/portal_api_service.dart';
+import '../services/portal_data.dart';
+import '../ui/kit.dart';
+import '../ui/ticket.dart';
 import '../widgets/auth_image.dart';
-import '../widgets/branded_loading.dart';
 import 'media_viewer_screen.dart';
 
+/// Tierakte: großes Foto, Steckbrief, Übungspläne, Übungen, Dokumente, Befunde.
 class PetDetailScreen extends StatefulWidget {
   final int petId;
-  const PetDetailScreen({super.key, required this.petId});
+  final Map<String, dynamic>? initial;
+  const PetDetailScreen({super.key, required this.petId, this.initial});
+
   @override
   State<PetDetailScreen> createState() => _PetDetailScreenState();
 }
 
-class _PetDetailScreenState extends State<PetDetailScreen>
-    with SingleTickerProviderStateMixin {
-  Map<String, dynamic>? _data;
+class _PetDetailScreenState extends State<PetDetailScreen> {
+  Map<String, dynamic>? _pet;
+  Object? _error;
   bool _loading = true;
-  String? _error;
-  late final TabController _tabs;
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
     _load();
   }
 
-  @override
-  void dispose() { _tabs.dispose(); super.dispose(); }
-
   Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final auth = context.read<PortalAuthService>();
-      final data = await PortalApiService(token: auth.token).getPetDetail(widget.petId);
-      if (mounted) setState(() { _data = data; _loading = false; });
+      final p = await apiOf(context).getPetDetail(widget.petId);
+      if (mounted) setState(() => _pet = p);
     } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final name = _data?['name'] as String? ?? 'Tierprofil';
-    return Scaffold(
-      body: _loading
-          ? const BrandedLoading()
-          : _error != null
-              ? _buildError()
-              : _buildBody(name),
-    );
+  /// Häkchen in einem Plan der Tierakte – mit PortalData abgeglichen.
+  Future<void> _toggle(Map<String, dynamic> plan, int taskId, bool v) async {
+    final planId = int.tryParse('${plan['id']}') ?? 0;
+    final data = context.read<PortalData>();
+    final c = PortalData.checksOf(plan);
+    final before = c['$taskId'] ?? false;
+    setState(() {
+      c['$taskId'] = v;
+      plan['checks'] = c;
+    });
+    try {
+      if (data.homework.any((p) => '${p['id']}' == '$planId')) {
+        await data.toggleTask(planId, taskId, v);
+      } else {
+        await data.api.toggleHomeworkTask(planId, taskId, checked: v);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          c['$taskId'] = before;
+          plan['checks'] = c;
+        });
+      }
+      rethrow;
+    }
   }
-
-  Widget _buildError() => Scaffold(
-    appBar: AppBar(title: const Text('Tierprofil')),
-    body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.error_outline_rounded, size: 48, color: AppTheme.danger),
-      const SizedBox(height: 12),
-      Text(_error!, textAlign: TextAlign.center),
-      const SizedBox(height: 24),
-      FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('Erneut')),
-    ]))),
-  );
-
-  Widget _buildBody(String name) {
-    final pet        = _data!;
-    final photoUrl   = pet['photo_url'] as String?;
-    final allTimeline = List<dynamic>.from(pet['timeline'] ?? []);
-    // Verlauf: only entries that have media (documents/photos) or are type 'document'/'photo'
-    final timeline = allTimeline.where((e) {
-      final entry = e as Map;
-      final type  = entry['type'] as String? ?? '';
-      final media = List<dynamic>.from(entry['media'] ?? []);
-      return type == 'document' || type == 'photo' || media.isNotEmpty;
-    }).toList();
-    final exercises  = List<dynamic>.from(pet['exercises'] ?? []);
-    final homework   = List<dynamic>.from(pet['homework_plans'] ?? []);
-    final befunde    = List<dynamic>.from(pet['befunde'] ?? []);
-    final cs         = Theme.of(context).colorScheme;
-
-    return NestedScrollView(
-      headerSliverBuilder: (context, _) => [
-        SliverAppBar(
-          expandedHeight: 240,
-          pinned: true,
-          flexibleSpace: FlexibleSpaceBar(
-            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            background: photoUrl != null
-                ? AuthImage(url: photoUrl, fit: BoxFit.cover)
-                : Container(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                        colors: [AppTheme.primary.withValues(alpha: 0.6), AppTheme.primary.withValues(alpha: 0.2)],
-                      ),
-                    ),
-                    child: Center(child: Icon(Icons.pets_rounded, size: 80, color: Colors.white.withValues(alpha: 0.7))),
-                  ),
-          ),
-          actions: [
-            IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load),
-          ],
-        ),
-        SliverPersistentHeader(
-          pinned: true,
-          delegate: _TabBarDelegate(
-            TabBar(
-              controller: _tabs,
-              labelColor: AppTheme.primary,
-              indicatorColor: AppTheme.primary,
-              unselectedLabelColor: cs.onSurfaceVariant,
-              labelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
-              tabs: [
-                Tab(text: 'Profil', icon: const Icon(Icons.info_outline_rounded, size: 18)),
-                Tab(text: 'Verlauf (${timeline.length})', icon: const Icon(Icons.history_rounded, size: 18)),
-                Tab(text: 'Übungen (${exercises.length})', icon: const Icon(Icons.fitness_center_rounded, size: 18)),
-                Tab(text: 'Hausaufgaben (${homework.length})', icon: const Icon(Icons.assignment_rounded, size: 18)),
-              ],
-            ),
-            Theme.of(context).colorScheme.surface,
-          ),
-        ),
-      ],
-      body: TabBarView(
-        controller: _tabs,
-        children: [
-          _ProfileTab(pet: pet, befunde: befunde),
-          _TimelineTab(timeline: timeline, petId: widget.petId),
-          _ExercisesTab(exercises: exercises),
-          _HomeworkTab(plans: homework, petId: widget.petId),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Tab: Profil ───────────────────────────────────────────────────────────────
-
-class _ProfileTab extends StatelessWidget {
-  final Map<String, dynamic> pet;
-  final List<dynamic> befunde;
-  const _ProfileTab({required this.pet, required this.befunde});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final pet = _pet ?? widget.initial ?? const <String, dynamic>{};
+    final name = '${pet['name'] ?? ''}';
+    final url = pet['photo_url'] as String?;
+    final h = MediaQuery.sizeOf(context).height;
 
-    String? formatDate(String? raw) {
-      if (raw == null || raw.isEmpty) return null;
-      try { return DateFormat('dd.MM.yyyy').format(DateTime.parse(raw)); }
-      catch (_) { return raw; }
-    }
+    final timeline = asMaps(pet['timeline']).where((e) {
+      final t = '${e['type'] ?? ''}';
+      return t == 'document' || t == 'photo' || asMaps(e['media']).isNotEmpty;
+    }).toList();
+    final media = [for (final e in timeline) ...asMaps(e['media']).map((m) => (m, e))];
+    final exercises = asMaps(pet['exercises']);
+    final plans = asMaps(pet['homework_plans']);
+    final befunde = asMaps(pet['befunde']);
 
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
-      // Basic info card
-      _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        _SectionTitle('Stammdaten'),
-        _Row('Tierart', pet['species'] as String? ?? '–'),
-        _Row('Rasse', pet['breed'] as String? ?? '–'),
-        _Row('Geschlecht', pet['gender'] as String? ?? '–'),
-        _Row('Geburtsdatum', formatDate(pet['birth_date']) ?? '–'),
-        if (pet['weight'] != null) _Row('Gewicht', '${pet['weight']} kg'),
-        if ((pet['color'] as String? ?? '').isNotEmpty) _Row('Farbe', pet['color'] as String),
-        if ((pet['chip_number'] as String? ?? '').isNotEmpty) _Row('Chip-Nr.', pet['chip_number'] as String),
-      ])),
-
-      if ((pet['notes'] as String? ?? '').isNotEmpty) ...[
-        const SizedBox(height: 12),
-        _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _SectionTitle('Notizen'),
-          const SizedBox(height: 8),
-          Text(pet['notes'] as String, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
-        ])),
-      ],
-
-      if (befunde.isNotEmpty) ...[
-        const SizedBox(height: 12),
-        _Card(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _SectionTitle('Befundbögen'),
-          const SizedBox(height: 4),
-          ...befunde.map((b) => _BefundRow(befund: b as Map<String, dynamic>)),
-        ])),
-      ],
-    ]);
-  }
-}
-
-class _BefundRow extends StatelessWidget {
-  final Map<String, dynamic> befund;
-  const _BefundRow({required this.befund});
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Container(width: 36, height: 36,
-        decoration: BoxDecoration(color: AppTheme.tertiary.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
-        child: const Icon(Icons.description_rounded, color: AppTheme.tertiary, size: 18)),
-      title: Text(befund['title'] as String? ?? 'Befundbogen',
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-      subtitle: Text(befund['datum'] as String? ?? '', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12)),
-      trailing: IconButton(
-        icon: const Icon(Icons.picture_as_pdf_rounded, color: AppTheme.danger),
-        onPressed: () async {
-          final url = befund['pdf_url'] as String?;
-          if (url != null) {
-            final uri = Uri.tryParse(url);
-            if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
-        },
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: CustomScrollView(slivers: [
+          SliverAppBar(
+            pinned: true,
+            stretch: true,
+            expandedHeight: (h * 0.46).clamp(300.0, 440.0),
+            backgroundColor: cs.surface,
+            surfaceTintColor: Colors.transparent,
+            leading: Padding(
+              padding: const EdgeInsets.all(8),
+              child: _GlassButton(icon: Icons.arrow_back_rounded, onTap: () => Navigator.of(context).maybePop()),
+            ),
+            flexibleSpace: LayoutBuilder(builder: (context, c) {
+              final top = MediaQuery.paddingOf(context).top;
+              final collapsed = c.maxHeight <= kToolbarHeight + top + 20;
+              return FlexibleSpaceBar(
+                stretchModes: const [StretchMode.zoomBackground],
+                titlePadding: const EdgeInsetsDirectional.only(start: 64, bottom: 16, end: 16),
+                title: AnimatedOpacity(
+                  opacity: collapsed ? 1 : 0,
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(name, style: AppTheme.serif(20, color: cs.onSurface)),
+                ),
+                background: Hero(
+                  tag: 'pet-${widget.petId}',
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (url != null && url.isNotEmpty)
+                      AuthImage(url: url, errorWidget: _fallback(name))
+                    else
+                      _fallback(name),
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [const Color(0x55000000), Colors.transparent, Colors.transparent, cs.surface],
+                          stops: const [0, 0.28, 0.62, 1],
+                        ),
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            }),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name, style: AppTheme.serif(40, color: cs.onSurface, weight: FontWeight.w700, height: 1.05)),
+                const SizedBox(height: 4),
+                Text(
+                  ['${pet['species'] ?? ''}', '${pet['breed'] ?? ''}'].where((e) => e.trim().isNotEmpty && e != 'null').join(' · '),
+                  style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600, fontSize: 15),
+                ),
+              ]),
+            ),
+          ),
+          SliverToBoxAdapter(child: _Facts(pet: pet)),
+          if (_loading && _pet == null)
+            const SliverToBoxAdapter(child: Padding(padding: EdgeInsets.only(top: 8), child: SkeletonList(count: 3, height: 110)))
+          else if (_error != null && _pet == null)
+            SliverToBoxAdapter(child: ErrorState(message: ErrorState.friendly(_error!), onRetry: _load))
+          else ...[
+            if (plans.isNotEmpty) ...[
+              const SliverToBoxAdapter(child: SectionTitle('Übungspläne')),
+              SliverList.builder(
+                itemCount: plans.length,
+                itemBuilder: (_, i) => PlanCard(plan: plans[i], showPet: false, onToggle: (t, v) => _toggle(plans[i], t, v)),
+              ),
+            ],
+            if (exercises.isNotEmpty) ...[
+              SliverToBoxAdapter(child: SectionTitle('Übungen · ${exercises.length}')),
+              SliverList.builder(itemCount: exercises.length, itemBuilder: (_, i) => _ExerciseCard(ex: exercises[i], index: i + 1)),
+            ],
+            if (media.isNotEmpty) ...[
+              SliverToBoxAdapter(child: SectionTitle('Fotos & Dokumente · ${media.length}')),
+              SliverToBoxAdapter(child: _MediaStrip(items: media)),
+            ],
+            if (befunde.isNotEmpty) ...[
+              const SliverToBoxAdapter(child: SectionTitle('Befunde')),
+              SliverList.builder(itemCount: befunde.length, itemBuilder: (_, i) => _BefundTile(b: befunde[i])),
+            ],
+            if (plans.isEmpty && exercises.isEmpty && media.isEmpty && befunde.isEmpty)
+              SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: Icons.favorite_border_rounded,
+                  title: 'Alles in Ordnung',
+                  text: 'Sobald Ihre Praxis Übungen, Fotos oder Befunde für $name freigibt, finden Sie sie hier.',
+                ),
+              ),
+          ],
+          const SliverToBoxAdapter(child: SizedBox(height: 48)),
+        ]),
       ),
     );
   }
+
+  Widget _fallback(String name) => Container(
+        decoration: const BoxDecoration(gradient: AppTheme.sunset),
+        child: Stack(children: [
+          Positioned(right: -40, top: 40, child: Icon(Icons.pets_rounded, size: 260, color: Colors.white.withValues(alpha: 0.13))),
+          Center(
+            child: Text(name.isEmpty ? '' : name.characters.first.toUpperCase(),
+                style: AppTheme.serif(140, color: Colors.white.withValues(alpha: 0.9), weight: FontWeight.w700)),
+          ),
+        ]),
+      );
 }
 
-// ── Tab: Verlauf ──────────────────────────────────────────────────────────────
-
-class _TimelineTab extends StatelessWidget {
-  final List<dynamic> timeline;
-  final int petId;
-  const _TimelineTab({required this.timeline, required this.petId});
-
+class _GlassButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _GlassButton({required this.icon, required this.onTap});
   @override
   Widget build(BuildContext context) {
-    if (timeline.isEmpty) {
-      return _EmptyState(icon: Icons.history_rounded, label: 'Kein Verlauf vorhanden.');
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      itemCount: timeline.length,
-      itemBuilder: (_, i) => _TimelineCard(entry: timeline[i] as Map<String, dynamic>),
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: cs.surface.withValues(alpha: 0.85),
+      shape: const CircleBorder(),
+      child: InkWell(customBorder: const CircleBorder(), onTap: onTap, child: Icon(icon, color: cs.onSurface)),
     );
   }
 }
 
-class _TimelineCard extends StatelessWidget {
-  final Map<String, dynamic> entry;
-  const _TimelineCard({required this.entry});
+/* ── Steckbrief ───────────────────────────────────────────────────── */
 
-  static const _typeLabels = {
-    'treatment': ('Behandlung', AppTheme.primary, Icons.medical_services_rounded),
-    'note':      ('Notiz',      AppTheme.secondary, Icons.note_rounded),
-    'photo':     ('Foto',       AppTheme.success, Icons.photo_rounded),
-    'document':  ('Dokument',   AppTheme.tertiary, Icons.description_rounded),
-    'payment':   ('Zahlung',    AppTheme.warning, Icons.payment_rounded),
-    'other':     ('Sonstiges',  Colors.grey, Icons.circle_outlined),
-  };
-
-  static String _stripHtml(String html) =>
-      html.replaceAll(RegExp(r'<[^>]+>'), '').replaceAll('&amp;', '&')
-          .replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&nbsp;', ' ').trim();
+class _Facts extends StatelessWidget {
+  final Map<String, dynamic> pet;
+  const _Facts({required this.pet});
 
   @override
   Widget build(BuildContext context) {
-    final type   = entry['type'] as String? ?? 'other';
-    final title  = entry['title'] as String? ?? type;
-    final cs     = Theme.of(context).colorScheme;
-    final (label, color, icon) = _typeLabels[type] ?? _typeLabels['other']!;
-    final media  = List<dynamic>.from(entry['media'] ?? []);
+    String v(String k) {
+      final s = '${pet[k] ?? ''}'.trim();
+      return s == 'null' ? '' : s;
+    }
 
-    String? dateStr;
-    try {
-      final raw = entry['entry_date'] as String? ?? entry['created_at'] as String? ?? '';
-      if (raw.isNotEmpty) {
-        dateStr = DateFormat('dd.MM.yyyy · HH:mm', 'de').format(DateTime.parse(raw).toLocal());
-      }
-    } catch (_) {}
-
-    return Card(margin: const EdgeInsets.only(bottom: 10), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          leading: Container(width: 40, height: 40,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 20)),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-          subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(4)),
-                child: Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700)),
-              ),
-              if (dateStr != null) ...[
-                const SizedBox(width: 8),
-                Text(dateStr, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
-              ],
-            ]),
-            if (entry['user_name'] != null) ...[
-              const SizedBox(height: 2),
-              Text('von ${entry['user_name']}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
-            ],
-          ]),
-        ),
-        if ((entry['content'] as String? ?? '').isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Text(
-              _stripHtml(entry['content'] as String),
-              style: TextStyle(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13)),
-          ),
-        if (media.isNotEmpty) _MediaStrip(media: media),
-        if (media.isNotEmpty) const SizedBox(height: 8),
-      ],
-    ));
-  }
-}
-
-class _MediaStrip extends StatelessWidget {
-  final List<dynamic> media;
-  const _MediaStrip({required this.media});
-
-  @override
-  Widget build(BuildContext context) {
+    final gender = switch (v('gender').toLowerCase()) {
+      'male' || 'm' || 'männlich' => 'Männlich',
+      'female' || 'f' || 'w' || 'weiblich' => 'Weiblich',
+      'male_neutered' || 'kastriert' => 'Männlich, kastriert',
+      'female_neutered' || 'sterilisiert' => 'Weiblich, kastriert',
+      final s => s.isEmpty ? '' : '${s[0].toUpperCase()}${s.substring(1)}',
+    };
+    final weight = v('weight');
+    final facts = <(IconData, String, String, Color)>[
+      if (Fmt.age(pet['birth_date']).isNotEmpty) (Icons.cake_rounded, 'Alter', Fmt.age(pet['birth_date']), AppTheme.peach),
+      if (weight.isNotEmpty) (Icons.monitor_weight_rounded, 'Gewicht', '${weight.replaceAll('.', ',')} kg', AppTheme.rose),
+      if (gender.isNotEmpty) (Icons.favorite_rounded, 'Geschlecht', gender, AppTheme.violet),
+      if (v('color').isNotEmpty) (Icons.palette_rounded, 'Farbe', v('color'), AppTheme.mint),
+      if (v('chip_number').isNotEmpty) (Icons.memory_rounded, 'Chip', v('chip_number'), AppTheme.ink),
+    ];
+    if (facts.isEmpty) return const SizedBox(height: 8);
+    final cs = Theme.of(context).colorScheme;
     return SizedBox(
-      height: 100,
-      child: ListView.builder(
+      height: 96,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: media.length,
+        itemCount: facts.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (_, i) {
-          final m    = media[i] as Map<String, dynamic>;
-          final kind = m['kind'] as String? ?? 'file';
-          final url  = m['url'] as String? ?? '';
-          final name = m['filename'] as String? ?? 'Datei';
-
-          return GestureDetector(
-            onTap: () => Navigator.push(context, MaterialPageRoute(
-              builder: (_) => MediaViewerScreen(url: url, title: name, kind: kind))),
-            child: Container(
-              width: 100, margin: const EdgeInsets.only(right: 8),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              clipBehavior: Clip.hardEdge,
-              child: kind == 'image'
-                  ? AuthImage(url: url, fit: BoxFit.cover)
-                  : Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(
-                        kind == 'document' ? Icons.description_rounded : Icons.insert_drive_file_rounded,
-                        size: 32, color: AppTheme.tertiary),
-                      const SizedBox(height: 4),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(name, style: const TextStyle(fontSize: 10), maxLines: 2,
-                          overflow: TextOverflow.ellipsis, textAlign: TextAlign.center),
-                      ),
-                    ]),
+          final (icon, label, value, color) = facts[i];
+          final c = color == AppTheme.ink && Theme.of(context).brightness == Brightness.dark ? cs.onSurface : color;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 18, 10),
+            decoration: BoxDecoration(
+              color: c.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(20),
             ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, color: c, size: 22),
+              const SizedBox(width: 10),
+              Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label.toUpperCase(), style: TextStyle(fontSize: 10.5, letterSpacing: 1, fontWeight: FontWeight.w800, color: c)),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 190),
+                  child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: cs.onSurface)),
+                ),
+              ]),
+            ]),
           );
         },
       ),
@@ -362,24 +279,7 @@ class _MediaStrip extends StatelessWidget {
   }
 }
 
-// ── Tab: Übungen ──────────────────────────────────────────────────────────────
-
-class _ExercisesTab extends StatelessWidget {
-  final List<dynamic> exercises;
-  const _ExercisesTab({required this.exercises});
-
-  @override
-  Widget build(BuildContext context) {
-    if (exercises.isEmpty) {
-      return _EmptyState(icon: Icons.fitness_center_rounded, label: 'Keine Übungen zugewiesen.');
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      itemCount: exercises.length,
-      itemBuilder: (_, i) => _ExerciseCard(ex: exercises[i] as Map<String, dynamic>, index: i + 1),
-    );
-  }
-}
+/* ── Übungen ──────────────────────────────────────────────────────── */
 
 class _ExerciseCard extends StatefulWidget {
   final Map<String, dynamic> ex;
@@ -390,285 +290,155 @@ class _ExerciseCard extends StatefulWidget {
 }
 
 class _ExerciseCardState extends State<_ExerciseCard> {
-  bool _expanded = false;
+  bool _open = false;
 
   @override
   Widget build(BuildContext context) {
-    final ex     = widget.ex;
-    final cs     = Theme.of(context).colorScheme;
-    final title  = ex['title'] as String? ?? '–';
-    final desc   = ex['description'] as String? ?? '';
-    final video  = ex['video_url'] as String?;
-    final imgUrl = ex['image'] as String?;
-    final hasMore = desc.isNotEmpty || video != null || imgUrl != null;
+    final cs = Theme.of(context).colorScheme;
+    final ex = widget.ex;
+    final title = '${ex['title'] ?? 'Übung'}';
+    final desc = '${ex['description'] ?? ''}'.trim();
+    final video = '${ex['video_url'] ?? ''}'.trim();
+    final img = '${ex['image'] ?? ''}'.trim();
+    final more = desc.isNotEmpty || video.isNotEmpty || img.isNotEmpty;
 
-    return Card(margin: const EdgeInsets.only(bottom: 10), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          leading: CircleAvatar(radius: 18,
-            backgroundColor: AppTheme.success.withValues(alpha: 0.12),
-            child: Text('${widget.index}', style: const TextStyle(color: AppTheme.success, fontWeight: FontWeight.w800, fontSize: 13))),
-          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          trailing: hasMore ? IconButton(
-            icon: Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-            onPressed: () => setState(() => _expanded = !_expanded),
-          ) : null,
-        ),
-        if (_expanded) ...[
-          if (imgUrl != null)
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(12)),
-              child: AuthImage(url: imgUrl, height: 180, fit: BoxFit.cover, width: double.infinity),
+    return PCard(
+      padding: EdgeInsets.zero,
+      onTap: more ? () => setState(() => _open = !_open) : null,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: AppTheme.mint.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(14)),
+              child: Text('${widget.index}', style: AppTheme.serif(19, color: AppTheme.mint, weight: FontWeight.w700)),
             ),
-          if (desc.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-              child: Text(desc, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5, fontSize: 13)),
-            ),
-          if (video != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: FilledButton.tonalIcon(
-                onPressed: () async {
-                  final uri = Uri.tryParse(video);
-                  if (uri != null) await launchUrl(uri, mode: LaunchMode.externalApplication);
-                },
-                icon: const Icon(Icons.play_circle_outline_rounded),
-                label: const Text('Video ansehen'),
+            const SizedBox(width: 14),
+            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5))),
+            if (video.isNotEmpty) const Padding(padding: EdgeInsets.only(right: 4), child: Icon(Icons.play_circle_fill_rounded, color: AppTheme.rose)),
+            if (more)
+              AnimatedRotation(
+                turns: _open ? 0.5 : 0,
+                duration: const Duration(milliseconds: 220),
+                child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
               ),
-            ),
-        ],
-      ],
-    ));
+          ]),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 260),
+          curve: Curves.easeOutCubic,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (img.isNotEmpty) AuthImage(url: img, height: 190, width: double.infinity),
+                  if (desc.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                      child: Text(desc, style: TextStyle(color: cs.onSurfaceVariant, height: 1.5)),
+                    ),
+                  if (video.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => openExternal(context, video, fail: 'Video konnte nicht geöffnet werden'),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('Video ansehen'),
+                      ),
+                    ),
+                  const SizedBox(height: 16),
+                ]),
+        ),
+      ]),
+    );
   }
 }
 
-// ── Tab: Hausaufgaben ─────────────────────────────────────────────────────────
+/* ── Fotos & Dokumente ────────────────────────────────────────────── */
 
-class _HomeworkTab extends StatefulWidget {
-  final List<dynamic> plans;
-  final int petId;
-  const _HomeworkTab({required this.plans, required this.petId});
-  @override
-  State<_HomeworkTab> createState() => _HomeworkTabState();
-}
-
-class _HomeworkTabState extends State<_HomeworkTab> {
-  late List<Map<String, dynamic>> _plans;
-
-  @override
-  void initState() {
-    super.initState();
-    _plans = widget.plans.map((p) => Map<String, dynamic>.from(p as Map)).toList();
-  }
+class _MediaStrip extends StatelessWidget {
+  final List<(Map<String, dynamic>, Map<String, dynamic>)> items;
+  const _MediaStrip({required this.items});
 
   @override
   Widget build(BuildContext context) {
-    if (_plans.isEmpty) {
-      return _EmptyState(icon: Icons.assignment_rounded, label: 'Keine Hausaufgaben vorhanden.');
-    }
-    final auth = context.watch<PortalAuthService>();
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      itemCount: _plans.length,
-      itemBuilder: (_, i) => _HomeworkPlanCard(
-        plan: _plans[i],
-        token: auth.token ?? '',
-        onCheckChanged: (planId, taskId, checked) => _toggle(planId, taskId, checked),
+    final cs = Theme.of(context).colorScheme;
+    final ts = MediaQuery.textScalerOf(context);
+    return SizedBox(
+      height: 142 + (ts.scale(12.5) + ts.scale(11.5)) * 1.45,
+      child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final (m, entry) = items[i];
+          final kind = '${m['kind'] ?? 'file'}';
+          final url = '${m['url'] ?? ''}';
+          final name = '${m['filename'] ?? entry['title'] ?? 'Datei'}';
+          final thumb = '${m['thumbnail_url'] ?? ''}';
+          final date = Fmt.parse(entry['entry_date'] ?? entry['created_at']);
+          final isImg = kind == 'image';
+          return GestureDetector(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => MediaViewerScreen(url: url, title: name, kind: kind))),
+            child: SizedBox(
+              width: 134,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: SizedBox(
+                    width: 134,
+                    height: 128,
+                    child: isImg
+                        ? AuthImage(url: thumb.isNotEmpty ? thumb : url)
+                        : Container(
+                            color: AppTheme.violet.withValues(alpha: 0.1),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Icon(kind == 'document' ? Icons.description_rounded : Icons.insert_drive_file_rounded, size: 40, color: AppTheme.violet),
+                              const SizedBox(height: 6),
+                              Text(name.split('.').last.toUpperCase(),
+                                  style: const TextStyle(color: AppTheme.violet, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1)),
+                            ]),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, height: 1.3)),
+                if (date != null) Text(Fmt.date(date), maxLines: 1, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11.5, height: 1.3)),
+              ]),
+            ),
+          );
+        },
       ),
     );
   }
-
-  Future<void> _toggle(int planId, int taskId, bool checked) async {
-    try {
-      final auth = context.read<PortalAuthService>();
-      await PortalApiService(token: auth.token).toggleHomeworkTask(planId, taskId, checked: checked);
-      setState(() {
-        for (final plan in _plans) {
-          if ((int.tryParse(plan['id'].toString()) ?? 0) == planId) {
-            final checks = Map<String, dynamic>.from(plan['checks'] as Map? ?? {});
-            checks[taskId.toString()] = checked;
-            plan['checks'] = checks;
-          }
-        }
-      });
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Fehler: $e'), behavior: SnackBarBehavior.floating));
-    }
-  }
 }
 
-class _HomeworkPlanCard extends StatefulWidget {
-  final Map<String, dynamic> plan;
-  final String token;
-  final void Function(int planId, int taskId, bool checked) onCheckChanged;
-  const _HomeworkPlanCard({required this.plan, required this.token, required this.onCheckChanged});
-  @override
-  State<_HomeworkPlanCard> createState() => _HomeworkPlanCardState();
-}
+/* ── Befunde ──────────────────────────────────────────────────────── */
 
-class _HomeworkPlanCardState extends State<_HomeworkPlanCard> {
-  bool _expanded = true;
-
+class _BefundTile extends StatelessWidget {
+  final Map<String, dynamic> b;
+  const _BefundTile({required this.b});
   @override
   Widget build(BuildContext context) {
-    final plan    = widget.plan;
-    final tasks   = List<dynamic>.from(plan['tasks'] ?? []);
-    final rawChecks = plan['checks'];
-    final checks  = (rawChecks is Map)
-        ? Map<String, dynamic>.from(rawChecks)
-        : <String, dynamic>{};
-    final planId  = int.tryParse(plan['id'].toString()) ?? 0;
-    final done    = tasks.where((t) => checks[t['id'].toString()] == true).length;
-    final cs      = Theme.of(context).colorScheme;
-    final progress = tasks.isEmpty ? 0.0 : done / tasks.length;
-
-    return Card(margin: const EdgeInsets.only(bottom: 12), child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        ListTile(
-          leading: Container(width: 40, height: 40,
-            decoration: BoxDecoration(color: AppTheme.success.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
-            child: const Icon(Icons.assignment_rounded, color: AppTheme.success, size: 20)),
-          title: Text(
-            plan['plan_date'] != null ? 'Übungsplan vom ${plan['plan_date']}' : (plan['title'] as String? ?? 'Übungsplan'),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-          subtitle: tasks.isNotEmpty ? Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ClipRRect(borderRadius: BorderRadius.circular(4), child:
-                LinearProgressIndicator(value: progress, color: AppTheme.success,
-                  backgroundColor: AppTheme.success.withValues(alpha: 0.15), minHeight: 6)),
-              const SizedBox(height: 4),
-              Text('$done / ${tasks.length} Aufgaben erledigt',
-                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-            ]),
-          ) : null,
-          trailing: IconButton(
-            icon: Icon(_expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded),
-            onPressed: () => setState(() => _expanded = !_expanded),
-          ),
+    final cs = Theme.of(context).colorScheme;
+    final date = Fmt.parse(b['datum'] ?? b['date']);
+    final title = '${b['title'] ?? 'Befundbogen'}';
+    return PCard(
+      onTap: () => openExternal(context, b['pdf_url'] as String?, fail: 'PDF konnte nicht geöffnet werden'),
+      child: Row(children: [
+        const IconBadge(Icons.description_rounded, color: AppTheme.mint),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            if (date != null) Text(Fmt.date(date), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+          ]),
         ),
-        if (_expanded && (plan['general_notes'] as String? ?? '').isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(plan['general_notes'] as String, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-          ),
-        if (_expanded && tasks.isNotEmpty) ...[
-          const Divider(height: 1),
-          ...tasks.map((t) {
-            final taskId = int.tryParse(t['id'].toString()) ?? 0;
-            final isChecked = checks[taskId.toString()] == true;
-            return CheckboxListTile(
-              value: isChecked,
-              onChanged: (v) => widget.onCheckChanged(planId, taskId, v ?? false),
-              title: Text(
-                t['title'] as String? ?? '–',
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  decoration: isChecked ? TextDecoration.lineThrough : null,
-                  color: isChecked ? cs.onSurfaceVariant : null,
-                ),
-              ),
-              subtitle: (t['frequency'] as String? ?? '').isNotEmpty
-                  ? Text(t['frequency'] as String, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))
-                  : (t['duration'] as String? ?? '').isNotEmpty
-                      ? Text(t['duration'] as String, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))
-                      : null,
-              activeColor: AppTheme.success,
-              checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-            );
-          }),
-          const SizedBox(height: 8),
-        ],
-        // PDF download button
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: OutlinedButton.icon(
-            onPressed: () async {
-              final url = PortalApiService.homeworkPdfUrl(planId, widget.token);
-              try {
-                await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-              } catch (_) {}
-            },
-            icon: const Icon(Icons.picture_as_pdf_rounded, size: 16),
-            label: const Text('Als PDF herunterladen'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.tertiary,
-              side: BorderSide(color: AppTheme.tertiary.withValues(alpha: 0.6)),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              minimumSize: Size.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ],
-    ));
+        Icon(Icons.open_in_new_rounded, color: cs.onSurfaceVariant, size: 20),
+      ]),
+    );
   }
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-class _Card extends StatelessWidget {
-  final Widget child;
-  const _Card({required this.child});
-  @override
-  Widget build(BuildContext context) => Card(child: Padding(
-    padding: const EdgeInsets.all(16), child: child));
-}
-
-class _SectionTitle extends StatelessWidget {
-  final String text;
-  const _SectionTitle(this.text);
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Text(text, style: TextStyle(
-      fontWeight: FontWeight.w700, fontSize: 13,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-      letterSpacing: 0.5,
-    )),
-  );
-}
-
-class _Row extends StatelessWidget {
-  final String label;
-  final String value;
-  const _Row(this.label, this.value);
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SizedBox(width: 120, child: Text(label,
-        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13))),
-      Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w500, fontSize: 13))),
-    ]),
-  );
-}
-
-class _EmptyState extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  const _EmptyState({required this.icon, required this.label});
-  @override
-  Widget build(BuildContext context) => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(icon, size: 56, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.3)),
-    const SizedBox(height: 16),
-    Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]));
-}
-
-class _TabBarDelegate extends SliverPersistentHeaderDelegate {
-  final TabBar tabBar;
-  final Color color;
-  const _TabBarDelegate(this.tabBar, this.color);
-  @override double get minExtent => tabBar.preferredSize.height;
-  @override double get maxExtent => tabBar.preferredSize.height;
-  @override bool shouldRebuild(covariant _TabBarDelegate old) => old.tabBar != tabBar;
-  @override Widget build(BuildContext context, double shrinkOffset, bool overlapsContent) =>
-      Container(color: color, child: tabBar);
 }

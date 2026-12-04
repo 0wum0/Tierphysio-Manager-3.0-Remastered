@@ -1,139 +1,180 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme.dart';
-import '../services/portal_auth_service.dart';
-import '../services/portal_api_service.dart';
+import '../services/portal_data.dart';
+import '../ui/kit.dart';
 import 'message_thread_screen.dart';
 import 'new_message_screen.dart';
 
-class MessagesScreen extends StatefulWidget {
+/// Gespräche mit der Praxis.
+class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
-  @override
-  State<MessagesScreen> createState() => _MessagesScreenState();
-}
 
-class _MessagesScreenState extends State<MessagesScreen> {
-  List<dynamic> _threads = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() { super.initState(); _load(); }
-
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final auth = context.read<PortalAuthService>();
-      final data = await PortalApiService(token: auth.token).get('/api/portal/mobile/nachrichten');
-      final raw  = data is List ? data : (data['threads'] ?? []);
-      if (mounted) setState(() { _threads = List<dynamic>.from(raw); _loading = false; });
-    } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
-    }
+  Future<void> _compose(BuildContext context) async {
+    final sent = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const NewMessageScreen()));
+    if (sent == true && context.mounted) context.read<PortalData>().load();
   }
 
   @override
   Widget build(BuildContext context) {
+    final d = context.watch<PortalData>();
+    final threads = [...d.threads]
+      ..sort((a, b) => '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}'));
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Nachrichten'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.edit_rounded),
-            tooltip: 'Neue Nachricht',
-            onPressed: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => const NewMessageScreen()));
-              _load();
-            },
-          ),
-        ],
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 92),
+        child: _ComposeButton(onTap: () => _compose(context)),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _buildError()
-              : RefreshIndicator(onRefresh: _load, child: _threads.isEmpty
-                  ? _buildEmpty()
-                  : ListView.separated(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      itemCount: _threads.length,
-                      separatorBuilder: (_, __) => const Divider(indent: 72, height: 1),
-                      itemBuilder: (_, i) => _ThreadTile(
-                        thread: _threads[i] as Map<String, dynamic>,
-                        onTap: () async {
-                          await Navigator.push(context, MaterialPageRoute(
-                            builder: (_) => MessageThreadScreen(
-                              threadId: _threads[i]['id'] as int,
-                              subject: _threads[i]['subject'] as String? ?? 'Nachricht',
-                            )));
-                          _load();
-                        },
-                      ),
-                    )),
+      body: RefreshIndicator(
+        onRefresh: d.load,
+        edgeOffset: MediaQuery.paddingOf(context).top,
+        child: CustomScrollView(slivers: [
+          SliverToBoxAdapter(
+            child: SafeArea(
+              bottom: false,
+              child: PageTitle(
+                'Nachrichten',
+                eyebrow: 'Ihre Praxis',
+                subtitle: d.unread > 0 ? (d.unread == 1 ? 'Eine neue Antwort' : '${d.unread} neue Antworten') : 'Direkter Draht zu Ihrem Team',
+              ),
+            ),
+          ),
+          if (!d.loaded)
+            const SliverToBoxAdapter(child: SkeletonList(count: 4, height: 84))
+          else if (d.error != null && d.threads.isEmpty)
+            SliverToBoxAdapter(child: ErrorState(message: ErrorState.friendly(d.error!), onRetry: d.load))
+          else if (threads.isEmpty)
+            SliverToBoxAdapter(
+              child: EmptyState(
+                icon: Icons.forum_rounded,
+                title: 'Noch keine Nachrichten',
+                text: 'Fragen zur Behandlung, ein Terminwunsch oder ein Foto vom Fortschritt? Schreiben Sie uns.',
+                action: 'Nachricht schreiben',
+                onAction: () => _compose(context),
+              ),
+            )
+          else
+            SliverList.builder(itemCount: threads.length, itemBuilder: (_, i) => _ThreadTile(t: threads[i])),
+          const SliverToBoxAdapter(child: SizedBox(height: 180)),
+        ]),
+      ),
     );
   }
+}
 
-  Widget _buildEmpty() => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(Icons.chat_bubble_outline_rounded, size: 64, color: AppTheme.secondary.withValues(alpha: 0.3)),
-    const SizedBox(height: 16),
-    const Text('Keine Nachrichten', style: TextStyle(fontWeight: FontWeight.w600)),
-    const SizedBox(height: 8),
-    Text('Ihre Konversationen erscheinen hier.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-    const SizedBox(height: 24),
-    FilledButton.icon(
-      onPressed: () async {
-        await Navigator.push(context, MaterialPageRoute(builder: (_) => const NewMessageScreen()));
-        _load();
-      },
-      icon: const Icon(Icons.edit_rounded),
-      label: const Text('Erste Nachricht schreiben'),
-    ),
-  ]));
-
-  Widget _buildError() => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Icons.wifi_off_rounded, size: 48, color: AppTheme.danger),
-    const SizedBox(height: 12),
-    Text(_error!, textAlign: TextAlign.center),
-    const SizedBox(height: 24),
-    FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('Erneut')),
-  ])));
+class _ComposeButton extends StatelessWidget {
+  final VoidCallback onTap;
+  const _ComposeButton({required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: AppTheme.sunset,
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: [BoxShadow(color: AppTheme.rose.withValues(alpha: 0.4), blurRadius: 22, offset: const Offset(0, 10))],
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.edit_rounded, color: Colors.white, size: 20),
+              SizedBox(width: 8),
+              Text('Schreiben', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _ThreadTile extends StatelessWidget {
-  final Map<String, dynamic> thread;
-  final VoidCallback onTap;
-  const _ThreadTile({required this.thread, required this.onTap});
+  final Map<String, dynamic> t;
+  const _ThreadTile({required this.t});
 
   @override
   Widget build(BuildContext context) {
-    final cs       = Theme.of(context).colorScheme;
-    final unread   = (thread['unread_count'] as int? ?? 0) > 0;
-    final lastMsg  = thread['last_message'] as String? ?? '';
+    final cs = Theme.of(context).colorScheme;
+    final id = int.tryParse('${t['id']}') ?? 0;
+    final unread = int.tryParse('${t['unread_count'] ?? 0}') ?? 0;
+    final subject = '${t['subject'] ?? ''}'.trim();
+    final preview = '${t['last_body'] ?? t['last_message'] ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final when = Fmt.parse(t['updated_at']);
 
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      leading: CircleAvatar(
-        radius: 22,
-        backgroundColor: AppTheme.secondary.withValues(alpha: 0.12),
-        child: Icon(Icons.support_agent_rounded, color: AppTheme.secondary, size: unread ? 24 : 20),
-      ),
-      title: Text(
-        thread['subject'] as String? ?? 'Nachricht',
-        style: TextStyle(fontWeight: unread ? FontWeight.w700 : FontWeight.w500, fontSize: 15),
-      ),
-      subtitle: lastMsg.isNotEmpty
-          ? Text(lastMsg, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13,
-                  fontWeight: unread ? FontWeight.w600 : FontWeight.w400))
-          : null,
-      trailing: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
-        Text(thread['updated_at'] as String? ?? '', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11)),
-        if (unread) ...[
-          const SizedBox(height: 4),
-          Container(width: 8, height: 8, decoration: const BoxDecoration(shape: BoxShape.circle, color: AppTheme.secondary)),
-        ],
+    return PCard(
+      padding: const EdgeInsets.all(16),
+      onTap: () async {
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => MessageThreadScreen(threadId: id, subject: subject)));
+        if (context.mounted) context.read<PortalData>().markThreadRead(id);
+      },
+      child: Row(children: [
+        Stack(clipBehavior: Clip.none, children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              gradient: unread > 0 ? AppTheme.sunset : null,
+              color: unread > 0 ? null : AppTheme.violet.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Icon(Icons.chat_bubble_rounded, color: unread > 0 ? Colors.white : AppTheme.violet, size: 22),
+          ),
+          if (unread > 0)
+            Positioned(
+              right: -4,
+              top: -4,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: AppTheme.ink,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: cs.surface, width: 2),
+                ),
+                child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ),
+        ]),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(
+                flex: 3,
+                child: Text(subject.isEmpty ? 'Nachricht' : subject,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: unread > 0 ? FontWeight.w800 : FontWeight.w700, fontSize: 15.5)),
+              ),
+              if (when != null) ...[
+                const SizedBox(width: 8),
+                Flexible(
+                  flex: 2,
+                  child: Text(Fmt.relDay(when),
+                      maxLines: 1,
+                      textAlign: TextAlign.right,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: unread > 0 ? AppTheme.rose : cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ]),
+            if (preview.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(preview,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: unread > 0 ? cs.onSurface : cs.onSurfaceVariant, fontSize: 13.5, height: 1.35)),
+              ),
+          ]),
+        ),
       ]),
-      onTap: onTap,
     );
   }
 }

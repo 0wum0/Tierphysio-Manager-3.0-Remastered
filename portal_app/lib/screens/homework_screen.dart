@@ -1,98 +1,67 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme.dart';
-import '../services/portal_auth_service.dart';
-import '../services/portal_api_service.dart';
-import 'homework_detail_screen.dart';
+import '../services/portal_data.dart';
+import '../ui/kit.dart';
+import '../ui/ticket.dart';
 
-class HomeworkScreen extends StatefulWidget {
+/// Alle Übungspläne zum Abhaken.
+class HomeworkScreen extends StatelessWidget {
   const HomeworkScreen({super.key});
-  @override
-  State<HomeworkScreen> createState() => _HomeworkScreenState();
-}
-
-class _HomeworkScreenState extends State<HomeworkScreen> {
-  List<dynamic> _items = [];
-  bool _loading = true;
-  String? _error;
-
-  @override
-  void initState() { super.initState(); _load(); }
-
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
-    try {
-      final auth = context.read<PortalAuthService>();
-      final data = await PortalApiService(token: auth.token).get('/api/portal/mobile/hausaufgaben');
-      final raw  = data is List ? data : (data['plans'] ?? []);
-      if (mounted) setState(() { _items = List<dynamic>.from(raw); _loading = false; });
-    } catch (e) {
-      if (mounted) setState(() { _error = e.toString(); _loading = false; });
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
+    final d = context.watch<PortalData>();
+    final cs = Theme.of(context).colorScheme;
+    final (done, total) = d.homeworkProgress;
+    final plans = [...d.homework]..sort((a, b) => '${b['plan_date'] ?? ''}'.compareTo('${a['plan_date'] ?? ''}'));
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Hausaufgaben')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-              ? _buildError()
-              : RefreshIndicator(onRefresh: _load, child: _items.isEmpty
-                  ? _buildEmpty()
-                  : ListView.builder(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      itemCount: _items.length,
-                      itemBuilder: (_, i) => _HomeworkTile(plan: _items[i] as Map<String, dynamic>),
-                    )),
+      appBar: AppBar(title: Text(d.isTrainer ? 'Trainingspläne' : 'Übungspläne')),
+      body: RefreshIndicator(
+        onRefresh: d.load,
+        child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+          if (total > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 10),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(done == total ? 'Alles geschafft!' : 'Weiter so!', style: AppTheme.serif(28, color: cs.onSurface)),
+                    const SizedBox(height: 4),
+                    Text('$done von $total Übungen abgehakt', style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Stack(children: [
+                        Container(height: 10, color: cs.surfaceContainerHigh),
+                        AnimatedFractionallySizedBox(
+                          duration: const Duration(milliseconds: 400),
+                          curve: Curves.easeOutCubic,
+                          widthFactor: total == 0 ? 0 : done / total,
+                          child: Container(height: 10, decoration: const BoxDecoration(gradient: AppTheme.sunset)),
+                        ),
+                      ]),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          if (!d.loaded)
+            const SkeletonList(count: 2, height: 220)
+          else if (d.error != null && d.homework.isEmpty)
+            ErrorState(message: ErrorState.friendly(d.error!), onRetry: d.load)
+          else if (plans.isEmpty)
+            const EmptyState(
+              icon: Icons.self_improvement_rounded,
+              title: 'Noch keine Pläne',
+              text: 'Wenn Ihre Praxis Übungen für zu Hause freigibt, können Sie sie hier abhaken.',
+            )
+          else
+            for (final p in plans) PlanCard(plan: p),
+        ]),
+      ),
     );
-  }
-
-  Widget _buildEmpty() => Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-    Icon(Icons.assignment_rounded, size: 64, color: AppTheme.success.withValues(alpha: 0.3)),
-    const SizedBox(height: 16),
-    const Text('Keine Hausaufgaben', style: TextStyle(fontWeight: FontWeight.w600)),
-    const SizedBox(height: 8),
-    Text('Übungspläne werden hier angezeigt.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]));
-
-  Widget _buildError() => Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-    const Icon(Icons.wifi_off_rounded, size: 48, color: AppTheme.danger),
-    const SizedBox(height: 12),
-    Text(_error!, textAlign: TextAlign.center),
-    const SizedBox(height: 24),
-    FilledButton.icon(onPressed: _load, icon: const Icon(Icons.refresh_rounded), label: const Text('Erneut')),
-  ])));
-}
-
-class _HomeworkTile extends StatelessWidget {
-  final Map<String, dynamic> plan;
-  const _HomeworkTile({required this.plan});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs       = Theme.of(context).colorScheme;
-    final exercises = List<dynamic>.from(plan['exercises'] ?? []);
-    return Card(child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      leading: Container(width: 44, height: 44,
-        decoration: BoxDecoration(color: AppTheme.success.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
-        child: const Icon(Icons.assignment_rounded, color: AppTheme.success, size: 22)),
-      title: Text(plan['title'] as String? ?? plan['name'] as String? ?? 'Übungsplan', style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (plan['patient_name'] != null) ...[
-          const SizedBox(height: 2),
-          Text('Für: ${plan['patient_name']}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-        ],
-        if (exercises.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text('${exercises.length} Übung${exercises.length == 1 ? '' : 'en'}', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-        ],
-      ]),
-      trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => Navigator.push(context, MaterialPageRoute(
-        builder: (_) => HomeworkDetailScreen(plan: plan))),
-    ));
   }
 }

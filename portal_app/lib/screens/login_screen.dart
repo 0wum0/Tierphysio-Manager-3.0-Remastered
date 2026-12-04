@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../core/theme.dart';
 import '../services/portal_auth_service.dart';
+import '../ui/kit.dart';
 
+/// Anmeldung: oben der Markenverlauf mit geschwungener Kante, darunter das Formular.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -10,149 +14,205 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _formKey  = GlobalKey<FormState>();
-  final _emailCtrl = TextEditingController();
-  final _pwCtrl    = TextEditingController();
-  bool _loading    = false;
-  bool _obscure    = true;
+  final _form = GlobalKey<FormState>();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _obscure = true;
+  bool _loading = false;
   String? _error;
 
   @override
-  void dispose() { _emailCtrl.dispose(); _pwCtrl.dispose(); super.dispose(); }
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() { _loading = true; _error = null; });
-    final auth   = context.read<PortalAuthService>();
-    final result = await auth.login(_emailCtrl.text, _pwCtrl.text);
+    if (_loading || !(_form.currentState?.validate() ?? false)) return;
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final r = await context.read<PortalAuthService>().login(_email.text, _password.text);
     if (!mounted) return;
-    if (result.success) return; // router redirects
-    setState(() { _loading = false; _error = result.message; });
+    if (r.success) {
+      TextInput.finishAutofillContext();
+      HapticFeedback.mediumImpact();
+    }
+    setState(() {
+      _loading = false;
+      _error = r.success ? null : r.message;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final h = MediaQuery.sizeOf(context).height;
+    final heroH = (h * 0.38).clamp(250.0, 360.0);
+
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const SizedBox(height: 32),
-            // Logo
-            Center(child: Container(
-              width: 80, height: 80,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  colors: [AppTheme.primary, AppTheme.secondary, Color(0xFF7C3AED)]),
-                boxShadow: [BoxShadow(color: AppTheme.secondary.withValues(alpha: 0.4), blurRadius: 24, offset: const Offset(0, 8))],
-              ),
-              child: const Center(child: _PawIcon(size: 42, color: Colors.white)),
-            )),
-            const SizedBox(height: 20),
-            Center(child: Text('TheraPano', style: TextStyle(
-              fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: -0.5,
-              foreground: Paint()..shader = const LinearGradient(
-                colors: [AppTheme.primary, AppTheme.secondary],
-              ).createShader(const Rect.fromLTWH(0, 0, 200, 40)),
-            ))),
-            const SizedBox(height: 4),
-            Center(child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                color: AppTheme.secondary.withValues(alpha: 0.12),
-                border: Border.all(color: AppTheme.secondary.withValues(alpha: 0.3)),
-              ),
-              child: const Text('Besitzerportal', style: TextStyle(
-                color: AppTheme.secondary, fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 1.0)),
-            )),
-            const SizedBox(height: 40),
-            Text('Willkommen zurück', style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 6),
-            Text('Melden Sie sich mit Ihren Portal-Zugangsdaten an.',
-              style: TextStyle(color: cs.onSurfaceVariant)),
-            const SizedBox(height: 32),
-            Form(key: _formKey, child: Column(children: [
-              TextFormField(
-                controller: _emailCtrl,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(labelText: 'E-Mail', prefixIcon: Icon(Icons.mail_outline_rounded)),
-                validator: (v) => v == null || !v.contains('@') ? 'Bitte gültige E-Mail eingeben' : null,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                controller: _pwCtrl,
-                obscureText: _obscure,
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: 'Passwort',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                  suffixIcon: IconButton(
-                    icon: Icon(_obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                    onPressed: () => setState(() => _obscure = !_obscure),
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(children: [
+          // ── Markenbereich ─────────────────────────────────────────
+          ClipPath(
+            clipper: _WaveClipper(),
+            child: Container(
+              constraints: BoxConstraints(minHeight: heroH),
+              width: double.infinity,
+              decoration: const BoxDecoration(gradient: AppTheme.sunset),
+              child: Stack(alignment: AlignmentDirectional.bottomStart, children: [
+                Positioned(top: -60, right: -40, child: _bubble(200, 0.16)),
+                Positioned(bottom: 30, left: -50, child: _bubble(160, 0.10)),
+                for (final p in const [(0.12, 0.30, -0.5, 26.0), (0.78, 0.58, 0.4, 20.0), (0.62, 0.20, -0.2, 16.0)])
+                  Positioned(
+                    left: MediaQuery.sizeOf(context).width * p.$1,
+                    top: heroH * p.$2,
+                    child: Transform.rotate(
+                      angle: p.$3,
+                      child: Icon(Icons.pets_rounded, color: Colors.white.withValues(alpha: 0.18), size: p.$4),
+                    ),
+                  ),
+                SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 24, 28, 56),
+                    child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Container(
+                        width: 58,
+                        height: 58,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [BoxShadow(color: AppTheme.ink.withValues(alpha: 0.2), blurRadius: 24, offset: const Offset(0, 10))],
+                        ),
+                        child: const SunsetMask(child: Icon(Icons.pets_rounded, size: 32)),
+                      ),
+                      const SizedBox(height: 28),
+                      Text('Schön, dass\nSie da sind.', style: AppTheme.serif(36, color: Colors.white, weight: FontWeight.w700, height: 1.08)),
+                      const SizedBox(height: 8),
+                      Text('Alles rund um Ihr Tier – an einem Ort.',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 15, fontWeight: FontWeight.w600)),
+                    ]),
                   ),
                 ),
-                validator: (v) => v == null || v.isEmpty ? 'Bitte Passwort eingeben' : null,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: AppTheme.danger.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppTheme.danger.withValues(alpha: 0.3)),
+              ]),
+            ),
+          ),
+
+          // ── Formular ──────────────────────────────────────────────
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _form,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Text('Anmelden', style: Theme.of(context).textTheme.headlineMedium),
+                      const SizedBox(height: 4),
+                      Text('Mit Ihren Zugangsdaten für das Besitzerportal.', style: TextStyle(color: cs.onSurfaceVariant)),
+                      const SizedBox(height: 22),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        autofillHints: const [AutofillHints.email, AutofillHints.username],
+                        textInputAction: TextInputAction.next,
+                        autocorrect: false,
+                        decoration: const InputDecoration(hintText: 'E-Mail-Adresse', prefixIcon: Icon(Icons.alternate_email_rounded)),
+                        validator: (v) => (v == null || !v.contains('@')) ? 'Bitte eine gültige E-Mail eingeben' : null,
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _password,
+                        obscureText: _obscure,
+                        autofillHints: const [AutofillHints.password],
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _submit(),
+                        decoration: InputDecoration(
+                          hintText: 'Passwort',
+                          prefixIcon: const Icon(Icons.lock_outline_rounded),
+                          suffixIcon: IconButton(
+                            tooltip: _obscure ? 'Passwort anzeigen' : 'Passwort verbergen',
+                            onPressed: () => setState(() => _obscure = !_obscure),
+                            icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                          ),
+                        ),
+                        validator: (v) => (v == null || v.isEmpty) ? 'Bitte Passwort eingeben' : null,
+                      ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 220),
+                        child: _error == null
+                            ? const SizedBox(width: double.infinity)
+                            : Container(
+                                margin: const EdgeInsets.only(top: 14),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.danger.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Row(children: [
+                                  const Icon(Icons.error_outline_rounded, color: AppTheme.danger, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(child: Text(_error!, style: const TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w700))),
+                                ]),
+                              ),
+                      ),
+                      const SizedBox(height: 22),
+                      SunsetButton(label: 'Anmelden', icon: Icons.arrow_forward_rounded, loading: _loading, onPressed: _submit),
+                      const SizedBox(height: 22),
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(16)),
+                        child: Row(children: [
+                          Icon(Icons.mark_email_unread_outlined, color: cs.onSurfaceVariant, size: 20),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text('Noch kein Zugang? Ihre Praxis schickt Ihnen eine Einladung per E-Mail.',
+                                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+                          ),
+                        ]),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        Icon(Icons.lock_rounded, size: 13, color: cs.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text('Verschlüsselt · Daten in Deutschland',
+                              textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                        ),
+                      ]),
+                    ]),
                   ),
-                  child: Row(children: [
-                    const Icon(Icons.error_outline_rounded, color: AppTheme.danger, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(_error!, style: const TextStyle(color: AppTheme.danger))),
-                  ]),
                 ),
-              ],
-              const SizedBox(height: 24),
-              FilledButton(
-                onPressed: _loading ? null : _submit,
-                child: _loading
-                    ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5))
-                    : const Text('Anmelden'),
               ),
-            ])),
-            const SizedBox(height: 40),
-            Center(child: Text('Zugangsdaten erhalten Sie von Ihrer Tierarztpraxis.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13))),
-          ]),
-        ),
+            ),
+          ),
+        ]),
       ),
     );
   }
+
+  Widget _bubble(double size, double a) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: a)),
+      );
 }
 
-class _PawIcon extends StatelessWidget {
-  final double size;
-  final Color color;
-  const _PawIcon({required this.size, required this.color});
+class _WaveClipper extends CustomClipper<Path> {
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(size, size), painter: _PawPainter(color));
-}
-
-class _PawPainter extends CustomPainter {
-  final Color color;
-  _PawPainter(this.color);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = color..style = PaintingStyle.fill;
-    final w = size.width; final h = size.height;
-    canvas.drawPath(Path()..addOval(Rect.fromCenter(center: Offset(w * 0.5, h * 0.68), width: w * 0.42, height: h * 0.32)), p);
-    for (final t in [Offset(w * 0.20, h * 0.38), Offset(w * 0.38, h * 0.28), Offset(w * 0.62, h * 0.28), Offset(w * 0.80, h * 0.38)]) {
-      canvas.drawOval(Rect.fromCenter(center: t, width: w * 0.18, height: h * 0.22), p);
-    }
+  Path getClip(Size s) {
+    final p = Path()..lineTo(0, s.height - 46);
+    p.cubicTo(s.width * 0.25, s.height + 6, s.width * 0.6, s.height - 70, s.width, s.height - 18);
+    p.lineTo(s.width, 0);
+    p.close();
+    return p;
   }
+
   @override
-  bool shouldRepaint(covariant _PawPainter old) => old.color != color;
+  bool shouldReclip(_WaveClipper old) => false;
 }

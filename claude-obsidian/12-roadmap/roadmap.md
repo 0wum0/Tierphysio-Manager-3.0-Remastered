@@ -62,6 +62,7 @@ Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapa
 | P1 | Tourenplanung Hausbesuche (Karte + optimierte Route) | done (03.12.) | [[tourenplanung]] |
 | P1 | Online-Zahlung im Besitzerportal (Zahllink PayPal/Stripe der Praxis + Zahlungs-QR auf Rechnung) | done (03.12., Portal + Mobile-API) | [[online-zahlung-portal]] – offen: QR auch aufs Rechnungs-PDF |
 | P1 | Android-App 2.0 – Neubau mit neuem Design, Diktat, Touren, Akte | done (03.12., Gerätetest offen) | [[android-app-v2]] |
+| P1 | Portal-App 2.0 – Neubau „Wärme & Wiedererkennung“ (alle Portal-Funktionen) | done (04.12., Gerätetest offen) | [[portal-app-v2]] |
 
 ### Geplant (noch nicht beauftragt)
 | Prio | Thema | Status | Warum |

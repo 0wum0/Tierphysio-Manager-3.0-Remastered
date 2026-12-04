@@ -1,19 +1,34 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import 'core/theme.dart';
-import 'services/portal_auth_service.dart';
-import 'screens/splash_screen.dart';
-import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/login_screen.dart';
+import 'screens/splash_screen.dart';
+import 'services/portal_api_service.dart';
+import 'services/portal_auth_service.dart';
+import 'services/portal_data.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  await initializeDateFormatting('de_DE');
+  Intl.defaultLocale = 'de_DE';
+  LicenseRegistry.addLicense(() async* {
+    for (final (pkg, file) in const [('Fraunces', 'OFL-Fraunces.txt'), ('Plus Jakarta Sans', 'OFL-PlusJakartaSans.txt')]) {
+      yield LicenseEntryWithLineBreaks([pkg], await rootBundle.loadString('assets/fonts/$file'));
+    }
+  });
+  SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    systemNavigationBarColor: Colors.transparent,
+  ));
   runApp(const PortalApp());
 }
 
@@ -29,8 +44,23 @@ class _PortalAppState extends State<PortalApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _auth,
+    return MultiProvider(
+      providers: [
+        ChangeNotifierProvider.value(value: _auth),
+        // Über der ganzen App, damit auch Unterseiten die Daten sehen.
+        ChangeNotifierProxyProvider<PortalAuthService, PortalData>(
+          create: (_) => PortalData(const PortalApiService()),
+          update: (_, auth, data) {
+            data ??= PortalData(const PortalApiService());
+            final token = auth.isLoggedIn ? auth.token : null;
+            if (data.api.token != token) {
+              data.rebind(PortalApiService(token: token));
+              if (token != null) Future.microtask(data.load);
+            }
+            return data;
+          },
+        ),
+      ],
       child: MaterialApp(
         title: 'TheraPano Portal',
         debugShowCheckedModeBanner: false,
@@ -44,31 +74,32 @@ class _PortalAppState extends State<PortalApp> {
         ],
         supportedLocales: const [Locale('de', 'DE')],
         locale: const Locale('de', 'DE'),
-        home: Builder(builder: (context) {
-          return Stack(children: [
-            _MainContent(auth: _auth),
-            if (!_splashDone)
-              Material(
-                type: MaterialType.transparency,
-                child: SplashScreen(
-                  authService: _auth,
-                  onComplete: () => setState(() => _splashDone = true),
-                ),
-              ),
-          ]);
-        }),
+        home: Stack(children: [
+          // Die App liegt unter dem Splash – Daten laden schon während der Animation.
+          const _MainContent(),
+          if (!_splashDone)
+            Material(
+              type: MaterialType.transparency,
+              child: SplashScreen(authService: _auth, onComplete: () => setState(() => _splashDone = true)),
+            ),
+        ]),
       ),
     );
   }
 }
 
 class _MainContent extends StatelessWidget {
-  final PortalAuthService auth;
-  const _MainContent({required this.auth});
+  const _MainContent();
 
   @override
   Widget build(BuildContext context) {
-    final isLoggedIn = context.watch<PortalAuthService>().isLoggedIn;
-    return isLoggedIn ? const HomeScreen() : const LoginScreen();
+    final auth = context.watch<PortalAuthService>();
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 450),
+      child: auth.isLoggedIn
+          // Pro Anmeldung ein frischer Datenspeicher (Schlüssel = Besitzer).
+          ? HomeScreen(key: ValueKey('owner-${auth.ownerId}'))
+          : const LoginScreen(),
+    );
   }
 }

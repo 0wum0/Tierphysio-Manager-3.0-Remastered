@@ -4,6 +4,8 @@
 Besitzerportal für Tierhalter inkl. Nachrichten, Befunde, Rechnungen, Termine, Hausaufgaben.
 Web-Portal (session-basiert) + Flutter Mobile App (token-basiert, seit Commit 0133cb9).
 
+> **04.12.2026:** Eigenständige Portal-App `portal_app/` komplett neu gebaut (Version 2.0.0) – siehe [[07-features/portal-app-v2]]. API unverändert.
+
 ## Auth-Architektur (Commit 0133cb9)
 
 ### Web-Portal (session-basiert)
