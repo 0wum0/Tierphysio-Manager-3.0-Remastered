@@ -20,6 +20,7 @@ class ServiceProvider
         require_once __DIR__ . '/OwnerPortalAdminController.php';
         require_once __DIR__ . '/MessagingRepository.php';
         require_once __DIR__ . '/MessagingMailService.php';
+        require_once __DIR__ . '/OwnerSelfService.php';
         require_once __DIR__ . '/MessagingAdminController.php';
         require_once __DIR__ . '/MessagingOwnerController.php';
         require_once __DIR__ . '/OwnerPortalBookingController.php';
@@ -78,6 +79,9 @@ class ServiceProvider
         $router->get('/portal/tiere/{id}/anhang/{file}',   [OwnerPortalController::class,      'petAttachment'],  []);
         $router->get('/portal/tiere/{id}/bearbeiten',     [OwnerPortalController::class,      'petEdit'],        []);
         $router->post('/portal/tiere/{id}/bearbeiten',    [OwnerPortalController::class,      'petEditSave'],    []);
+        $router->post('/portal/tiere/{id}/verstorben',    [OwnerPortalController::class,      'petDeceased'],    []);
+        $router->get('/portal/profil',                   [OwnerPortalController::class,      'profile'],        []);
+        $router->post('/portal/profil',                  [OwnerPortalController::class,      'profileSave'],    []);
         $router->get('/portal/tiere/{id}/uebungen',       [OwnerPortalController::class,      'exercises'],      []);
         $router->get('/portal/rechnungen',               [OwnerPortalController::class,      'invoices'],       []);
         $router->get('/portal/rechnungen/{id}/pdf',      [OwnerPortalController::class,      'invoicePdf'],     []);
@@ -182,6 +186,11 @@ class ServiceProvider
         $router->post('/api/portal/mobile/nachrichten/neu',                          [OwnerPortalMobileController::class,   'threadNew'],         []);
         $router->get('/api/portal/mobile/nachrichten/ungelesen',                     [OwnerPortalMobileController::class,   'unread'],            []);
         $router->get('/api/portal/mobile/profil',                                    [OwnerPortalMobileController::class,   'profile'],           []);
+        $router->post('/api/portal/mobile/profil',                                   [OwnerPortalMobileController::class,   'profileSave'],       []);
+        $router->get('/api/portal/mobile/einwilligungen',                            [OwnerPortalMobileController::class,   'consents'],          []);
+        $router->post('/api/portal/mobile/tiere/{id}',                               [OwnerPortalMobileController::class,   'petSave'],           []);
+        $router->post('/api/portal/mobile/tiere/{id}/foto',                          [OwnerPortalMobileController::class,   'petPhotoUpload'],    []);
+        $router->post('/api/portal/mobile/tiere/{id}/verstorben',                    [OwnerPortalMobileController::class,   'petDeceased'],       []);
         $router->post('/api/portal/mobile/profil/passwort',                          [OwnerPortalMobileController::class,   'changePassword'],    []);
     }
 

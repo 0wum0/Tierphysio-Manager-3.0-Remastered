@@ -1,10 +1,18 @@
 {% extends '@owner-portal/portal_layout.twig' %}
 {% set active_nav = 'tiere' %}
 {% block content %}
+{% set flash_success = flash_success ?? flash.success ?? null %}
 
 <div class="mb-3">
     <a href="/portal/tiere" class="small text-secondary text-decoration-none">← Alle Tiere</a>
 </div>
+
+{% if flash_success ?? false %}
+    <div class="alert alert-success">{{ flash_success }}</div>
+{% endif %}
+{% if pet.status == 'verstorben' %}
+    <div class="alert alert-secondary">🕊️ In liebevoller Erinnerung{% if pet.deceased_date %} · verstorben am {{ pet.deceased_date|date('d.m.Y') }}{% endif %}</div>
+{% endif %}
 
 {# ── Pet Header ── #}
 <div class="card mb-3">

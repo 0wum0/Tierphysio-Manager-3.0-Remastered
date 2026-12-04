@@ -1,0 +1,101 @@
+{% extends '@owner-portal/portal_layout.twig' %}
+{% set active_nav = 'profil' %}
+{% block content %}
+{% set success = success ?? flash.success ?? null %}
+{% set error = error ?? flash.error ?? null %}
+
+<h1 class="portal-page-title">👤 Mein Profil</h1>
+
+{% if success %}
+    <div class="alert alert-success">{{ success }}</div>
+{% endif %}
+{% if error %}
+    <div class="alert alert-danger">{{ error }}</div>
+{% endif %}
+
+<form action="/portal/profil" method="POST">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Persönliche Daten</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="first_name" class="form-label small fw-semibold">Vorname <span class="text-danger">*</span></label>
+                <input type="text" id="first_name" name="first_name" class="form-control" value="{{ contact.first_name }}" required maxlength="100" autocomplete="given-name">
+            </div>
+            <div class="col-md-6">
+                <label for="last_name" class="form-label small fw-semibold">Nachname <span class="text-danger">*</span></label>
+                <input type="text" id="last_name" name="last_name" class="form-control" value="{{ contact.last_name }}" required maxlength="100" autocomplete="family-name">
+            </div>
+            <div class="col-md-6">
+                <label for="birth_date" class="form-label small fw-semibold">Geburtsdatum</label>
+                <input type="date" id="birth_date" name="birth_date" class="form-control" value="{{ contact.birth_date }}" max="{{ 'now'|date('Y-m-d') }}" autocomplete="bday">
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="h6 fw-semibold mb-3">Kontakt &amp; Anschrift</h2>
+        <div class="row g-3">
+            <div class="col-md-6">
+                <label for="phone" class="form-label small fw-semibold">Telefon</label>
+                <input type="tel" id="phone" name="phone" class="form-control" value="{{ contact.phone }}" maxlength="50" autocomplete="tel">
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-semibold">E-Mail (Anmeldung)</label>
+                <input type="email" class="form-control" value="{{ login_email }}" disabled>
+                <div class="form-text">Für eine neue E-Mail-Adresse schreiben Sie bitte Ihrer Praxis.</div>
+            </div>
+            <div class="col-12">
+                <label for="street" class="form-label small fw-semibold">Straße und Hausnummer</label>
+                <input type="text" id="street" name="street" class="form-control" value="{{ contact.street }}" maxlength="100" autocomplete="street-address">
+            </div>
+            <div class="col-md-4">
+                <label for="zip" class="form-label small fw-semibold">PLZ</label>
+                <input type="text" id="zip" name="zip" class="form-control" value="{{ contact.zip }}" maxlength="10" inputmode="numeric" autocomplete="postal-code">
+            </div>
+            <div class="col-md-8">
+                <label for="city" class="form-label small fw-semibold">Ort</label>
+                <input type="text" id="city" name="city" class="form-control" value="{{ contact.city }}" maxlength="100" autocomplete="address-level2">
+            </div>
+        </div>
+      </div>
+    </div>
+
+    <button type="submit" class="btn btn-primary mb-4">Speichern</button>
+</form>
+
+<div class="card mb-3">
+  <div class="card-body">
+    <h2 class="h6 fw-semibold mb-1">Meine Einwilligungen</h2>
+    <p class="small text-secondary mb-3">Hier sehen Sie, welchen Einwilligungen Sie zugestimmt haben. Möchten Sie eine Einwilligung widerrufen, schreiben Sie bitte Ihrer Praxis.</p>
+    {% if consents is empty %}
+        <div class="small text-secondary">Es sind keine Einwilligungen hinterlegt.</div>
+    {% endif %}
+    {% for c in consents %}
+        <div class="py-2 {% if not loop.last %}border-bottom{% endif %}">
+            <div class="d-flex justify-content-between gap-2 flex-wrap">
+                <strong>{{ c.title }}{% if c.pet_name %} · {{ c.pet_name }}{% endif %}</strong>
+                {% if c.status == 'signed' %}
+                    <span class="badge bg-success-subtle text-success-emphasis">Erteilt{% if c.signed_at %} am {{ c.signed_at|date('d.m.Y') }}{% endif %}</span>
+                {% elseif c.status == 'revoked' %}
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis">Widerrufen{% if c.revoked_at %} am {{ c.revoked_at|date('d.m.Y') }}{% endif %}</span>
+                {% else %}
+                    <span class="badge bg-warning-subtle text-warning-emphasis">Nicht hinterlegt</span>
+                {% endif %}
+            </div>
+            {% if c.text %}
+                <details class="mt-1">
+                    <summary class="small text-secondary" style="cursor:pointer;">Text anzeigen{% if c.version %} (Version {{ c.version }}){% endif %}</summary>
+                    <div class="small mt-2" style="white-space:pre-line;">{{ c.text }}</div>
+                </details>
+            {% endif %}
+        </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}

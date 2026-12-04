@@ -367,6 +367,7 @@ class OwnerPortalController extends Controller
         $this->render('@owner-portal/owner_pet_detail.twig', array_merge($this->portalBase($user), [
             'page_title'     => $pet['name'],
             'pet'            => $pet,
+            'flash_success'  => $this->session->getFlash('success'),
             'treatments'     => array_values($treatments),
             'notes'          => array_values($notes),
             'photos'         => array_values($photos),
@@ -658,40 +659,88 @@ class OwnerPortalController extends Controller
         $pet = $this->repo->getPetByIdAndOwner($petId, $ownerId);
         if (!$pet) { $this->abort(404); return; }
 
-        $data = [
-            'name'        => $this->sanitize($this->post('name', '')),
-            'species'     => $this->sanitize($this->post('species', '')),
-            'breed'       => $this->sanitize($this->post('breed', '')),
-            'birth_date'  => $this->post('birth_date', '') ?: null,
-            'gender'      => $this->sanitize($this->post('gender', '')),
-            'color'       => $this->sanitize($this->post('color', '')),
-            'chip_number' => $this->sanitize($this->post('chip_number', '')),
-        ];
-
-        if (empty($data['name'])) {
-            $this->session->flash('error', 'Name darf nicht leer sein.');
+        $in = [];
+        foreach (OwnerSelfService::PET_FIELDS as $f) {
+            $in[$f] = (string)$this->post($f, '');
+        }
+        $self = new OwnerSelfService($this->db, $this->push);
+        $res  = $self->validatePet($in);
+        if (isset($res['error'])) {
+            $this->session->flash('error', $res['error']);
             $this->redirect('/portal/tiere/' . $petId . '/bearbeiten');
             return;
         }
 
+        $self->updatePet($petId, $res['data']);
+
         /* Photo upload */
-        if (!empty($_FILES['photo']['name']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-            $destination = tenant_storage_path('patients/' . $petId);
-            if (!is_dir($destination)) {
-                mkdir($destination, 0755, true);
-            }
-            $filename = $this->uploadFile('photo', $destination, [
-                'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-            ]);
-            if ($filename !== false) {
-                $data['photo'] = $filename;
+        if (!empty($_FILES['photo']['name'])) {
+            $up = $self->storePetPhoto($petId, $_FILES['photo'], (int)$this->config->get('storage.max_size', 10485760));
+            if (!$up['ok']) {
+                $this->session->flash('error', 'Daten gespeichert, aber: ' . $up['error']);
+                $this->redirect('/portal/tiere/' . $petId . '/bearbeiten');
+                return;
             }
         }
 
-        $this->repo->updatePet($petId, $data);
-
         $this->session->flash('success', 'Änderungen gespeichert.');
         $this->redirect('/portal/tiere/' . $petId);
+    }
+
+    /* ── POST /portal/tiere/{id}/verstorben ── */
+    public function petDeceased(array $params = []): void
+    {
+        $this->validateCsrf();
+        $user    = $this->requireOwnerAuth();
+        $ownerId = (int)$user['owner_id'];
+        $petId   = (int)($params['id'] ?? 0);
+
+        $pet = $this->repo->getPetByIdAndOwner($petId, $ownerId);
+        if (!$pet) { $this->abort(404); return; }
+
+        $res = (new OwnerSelfService($this->db, $this->push))->markDeceased(
+            $user, $pet, trim((string)$this->post('deceased_date', '')), (string)$this->post('note', '')
+        );
+        if (!$res['ok']) {
+            $this->session->flash('error', $res['error']);
+            $this->redirect('/portal/tiere/' . $petId . '/bearbeiten');
+            return;
+        }
+        $this->session->flash('success', 'Es tut uns sehr leid. Ihre Praxis wurde informiert.');
+        $this->redirect('/portal/tiere/' . $petId);
+    }
+
+    /* ── GET /portal/profil ── */
+    public function profile(array $params = []): void
+    {
+        $user = $this->requireOwnerAuth();
+        $self = new OwnerSelfService($this->db, $this->push);
+        $this->render('@owner-portal/owner_profile.twig', array_merge($this->portalBase($user), [
+            'page_title' => 'Mein Profil',
+            'contact'    => $self->ownerData((int)$user['owner_id']),
+            'login_email'=> $user['email'] ?? '',
+            'consents'   => $self->consents((int)$user['owner_id']),
+            'success'    => $this->session->getFlash('success'),
+            'error'      => $this->session->getFlash('error'),
+        ]));
+    }
+
+    /* ── POST /portal/profil ── */
+    public function profileSave(array $params = []): void
+    {
+        $this->validateCsrf();
+        $user = $this->requireOwnerAuth();
+        $in   = [];
+        foreach (OwnerSelfService::OWNER_FIELDS as $f) {
+            $in[$f] = (string)$this->post($f, '');
+        }
+        $res = (new OwnerSelfService($this->db, $this->push))->updateOwner((int)$user['owner_id'], $in);
+        if ($res['ok']) {
+            $this->session->flash('success', $res['changed'] ? 'Ihre Daten wurden gespeichert. Die Praxis sieht die Änderung sofort.' : 'Es gab keine Änderungen.');
+        } else {
+            $this->session->flash('error', $res['error']);
+        }
+        $this->redirect('/portal/profil');
     }
 
     /* ── GET /portal/tiere/{id}/uebungen ── */

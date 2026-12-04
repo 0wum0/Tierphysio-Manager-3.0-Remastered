@@ -25,6 +25,7 @@ class OwnerPortalMobileController extends Controller
     private OwnerAuthController   $auth;
     private Database              $db;
     private PdfService            $pdfService;
+    private PushNotificationService $push;
 
     public function __construct(
         View       $view,
@@ -39,6 +40,7 @@ class OwnerPortalMobileController extends Controller
         $this->db         = $db;
         $this->pdfService = $pdfService;
         $this->repo       = new OwnerPortalRepository($db);
+        $this->push       = $push;
         $this->auth       = new OwnerAuthController($view, $session, $config, $translator, $db, $push);
     }
 
@@ -52,6 +54,18 @@ class OwnerPortalMobileController extends Controller
         $result = $this->auth->requireMobileAuth();
         if ($result === null) { exit; }
         return $result;
+    }
+
+    private function self(): OwnerSelfService
+    {
+        return new OwnerSelfService($this->db, $this->push);
+    }
+
+    private function body(): array
+    {
+        $b = json_decode(file_get_contents('php://input') ?: '{}', true);
+        if (!is_array($b) || !$b) $b = $_POST;
+        return is_array($b) ? $b : [];
     }
 
     private function settings(): SettingsRepository
@@ -153,16 +167,19 @@ class OwnerPortalMobileController extends Controller
     {
         [$user, $prefix] = $this->guard();
         $ownerId = (int)$user['owner_id'];
+        /* ?alle=1 liefert zusätzlich verstorbene Tiere (App ab 2.0.2). Ohne
+         * Parameter bleibt die Antwort wie bisher (nur lebende Tiere). */
+        $withDeceased = !empty($_GET['alle']);
 
         try {
             $pdo  = $this->db->getPdo();
             $stmt = $pdo->prepare(
                 "SELECT p.id, p.name, p.species, p.breed, p.gender,
                         p.birth_date, p.weight, p.color, p.chip_number,
-                        p.photo AS photo_url
+                        p.photo AS photo_url, p.status, p.deceased_date
                    FROM `{$prefix}patients` p
-                  WHERE p.owner_id = ? AND p.deceased_date IS NULL
-                  ORDER BY p.name ASC"
+                  WHERE p.owner_id = ?" . ($withDeceased ? '' : " AND p.deceased_date IS NULL") . "
+                  ORDER BY (p.deceased_date IS NOT NULL) ASC, p.name ASC"
             );
             $stmt->execute([$ownerId]);
             $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
@@ -846,8 +863,99 @@ class OwnerPortalMobileController extends Controller
             'last_name'    => $user['last_name']  ?? '',
             'phone'        => $user['phone']       ?? '',
             'practice_type'=> $practiceType,
+            /* Ab App 2.0.2: vollständige Kontaktdaten zum Bearbeiten */
+            'contact'      => $this->self()->ownerData((int)$user['owner_id']),
             'is_trainer'   => in_array($practiceType, ['trainer', 'dogschool'], true),
         ]);
+    }
+
+    /* ──────────────────────────────────────────
+     *  POST /api/portal/mobile/profil
+     *  Body: first_name, last_name, phone, birth_date, street, zip, city
+     * ────────────────────────────────────────── */
+    public function profileSave(array $params = []): void
+    {
+        [$user] = $this->guard();
+        try {
+            $res = $this->self()->updateOwner((int)$user['owner_id'], $this->body());
+        } catch (\Throwable $e) {
+            error_log('[OwnerPortal] profileSave: ' . $e->getMessage());
+            $this->json(['error' => 'Speichern fehlgeschlagen.'], 500); return;
+        }
+        if (!$res['ok']) { $this->json(['error' => $res['error']], 422); return; }
+        $this->json(['ok' => true, 'changed' => $res['changed'], 'contact' => $this->self()->ownerData((int)$user['owner_id'])]);
+    }
+
+    /* ──────────────────────────────────────────
+     *  GET /api/portal/mobile/einwilligungen
+     * ────────────────────────────────────────── */
+    public function consents(array $params = []): void
+    {
+        [$user] = $this->guard();
+        $this->json(['items' => $this->self()->consents((int)$user['owner_id'])]);
+    }
+
+    /* ──────────────────────────────────────────
+     *  POST /api/portal/mobile/tiere/{id}
+     *  Body: name, species, breed, birth_date, gender, color, chip_number, weight
+     * ────────────────────────────────────────── */
+    public function petSave(array $params = []): void
+    {
+        [$user] = $this->guard();
+        $petId = (int)($params['id'] ?? 0);
+        $pet   = $this->repo->getPetByIdAndOwner($petId, (int)$user['owner_id']);
+        if (!$pet) { $this->json(['error' => 'Nicht gefunden'], 404); return; }
+
+        $res = $this->self()->validatePet($this->body());
+        if (isset($res['error'])) { $this->json(['error' => $res['error']], 422); return; }
+        try {
+            $this->self()->updatePet($petId, $res['data']);
+        } catch (\Throwable $e) {
+            error_log('[OwnerPortal] petSave: ' . $e->getMessage());
+            $this->json(['error' => 'Speichern fehlgeschlagen.'], 500); return;
+        }
+        $this->json(['ok' => true]);
+    }
+
+    /* ──────────────────────────────────────────
+     *  POST /api/portal/mobile/tiere/{id}/foto  (multipart, Feld "photo")
+     * ────────────────────────────────────────── */
+    public function petPhotoUpload(array $params = []): void
+    {
+        [$user] = $this->guard();
+        $petId = (int)($params['id'] ?? 0);
+        $pet   = $this->repo->getPetByIdAndOwner($petId, (int)$user['owner_id']);
+        if (!$pet) { $this->json(['error' => 'Nicht gefunden'], 404); return; }
+        if (empty($_FILES['photo'])) { $this->json(['error' => 'Kein Foto übermittelt.'], 400); return; }
+
+        $res = $this->self()->storePetPhoto($petId, $_FILES['photo'], (int)$this->config->get('storage.max_size', 10485760));
+        if (!$res['ok']) { $this->json(['error' => $res['error']], 422); return; }
+        $this->json([
+            'ok'        => true,
+            'photo_url' => $this->appUrl() . "/api/portal/mobile/tiere/{$petId}/foto/" . rawurlencode($res['filename']),
+        ]);
+    }
+
+    /* ──────────────────────────────────────────
+     *  POST /api/portal/mobile/tiere/{id}/verstorben
+     *  Body: date (YYYY-MM-DD, optional = heute), note (optional)
+     * ────────────────────────────────────────── */
+    public function petDeceased(array $params = []): void
+    {
+        [$user] = $this->guard();
+        $petId = (int)($params['id'] ?? 0);
+        $pet   = $this->repo->getPetByIdAndOwner($petId, (int)$user['owner_id']);
+        if (!$pet) { $this->json(['error' => 'Nicht gefunden'], 404); return; }
+
+        $b = $this->body();
+        try {
+            $res = $this->self()->markDeceased($user, $pet, trim((string)($b['date'] ?? '')), (string)($b['note'] ?? ''));
+        } catch (\Throwable $e) {
+            error_log('[OwnerPortal] petDeceased: ' . $e->getMessage());
+            $this->json(['error' => 'Speichern fehlgeschlagen.'], 500); return;
+        }
+        if (!$res['ok']) { $this->json(['error' => $res['error']], 422); return; }
+        $this->json($res);
     }
 
     /* ──────────────────────────────────────────

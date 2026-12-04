@@ -317,6 +317,10 @@
             <span>Nachrichten</span>
             <span id="portal-msg-badge" style="display:{% if portal_unread_count is defined and portal_unread_count > 0 %}inline-block{% else %}none{% endif %};background:#ef4444;color:#fff;border-radius:20px;font-size:.6rem;font-weight:700;padding:0 5px;margin-left:3px;line-height:1.5;">{% if portal_unread_count is defined and portal_unread_count > 0 %}{{ portal_unread_count > 9 ? '9+' : portal_unread_count }}{% endif %}</span>
         </a>
+        <a href="/portal/profil" class="nav-link {% if active_nav == 'profil' %}active{% endif %}">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+            <span>Profil</span>
+        </a>
         <form method="POST" action="/portal/logout" style="margin:0;display:contents;">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="nav-link nav-link-logout" style="background:none;border:none;cursor:pointer;font-family:inherit;">
