@@ -114,7 +114,7 @@ class _ProfileCard extends StatelessWidget {
     return TpCard(
       gradient: AppTheme.brandGradient,
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      onTap: () => context.go('/profil'),
+      onTap: () => context.push('/profil'),
       child: Row(children: [
         Container(
           width: 52,
@@ -152,7 +152,7 @@ class _ModuleTile extends StatelessWidget {
     return TpCard(
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.fromLTRB(10, 14, 10, 10),
-      onTap: () => context.go(item.route),
+      onTap: () => context.push(item.route),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
         Badge(
           isLabelVisible: item.badge > 0,

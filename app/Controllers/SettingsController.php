@@ -565,7 +565,22 @@ class SettingsController extends Controller
     public function deleteTreatmentType(array $params = []): void
     {
         $this->validateCsrf();
-        $this->treatmentTypeRepository->delete((int)$params['id']);
+        $id = (int)($params['id'] ?? 0);
+        try {
+            $this->treatmentTypeRepository->delete($id);
+        } catch (\Throwable $e) {
+            error_log('[deleteTreatmentType] ' . $e->getMessage());
+            if ($this->isAjax()) {
+                $this->json(['success' => false, 'message' => 'Die Behandlungsart konnte nicht gelöscht werden.'], 422);
+            }
+            $this->session->flash('error', 'Die Behandlungsart konnte nicht gelöscht werden.');
+            $this->redirect('/einstellungen?tab=behandlungsarten');
+            return;
+        }
+        // Löschen per fetch(): Seite bleibt stehen, kein Neuladen.
+        if ($this->isAjax()) {
+            $this->json(['success' => true, 'id' => $id]);
+        }
         $this->session->flash('success', 'Behandlungsart gelöscht.');
         $this->redirect('/einstellungen?tab=behandlungsarten');
     }

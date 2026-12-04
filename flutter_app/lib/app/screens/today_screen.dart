@@ -296,9 +296,9 @@ class _Shortcuts extends StatelessWidget {
     final items = <(IconData, String, Color, VoidCallback)>[
       if (f.tours && !term.isTrainer) (Icons.route_rounded, 'Tour', AppTheme.success, () => context.push('/touren')),
       if (f.dictation) (Icons.mic_rounded, 'Diktat', AppTheme.danger, () => context.push('/diktat')),
-      (Icons.chat_bubble_outline_rounded, 'Nachrichten', AppTheme.secondary, () => context.go('/nachrichten')),
-      (Icons.people_alt_outlined, 'Warteliste', AppTheme.warning, () => context.go('/warteliste')),
-      (Icons.person_outline_rounded, term.ownerPlural, AppTheme.primary, () => context.go('/tierhalter')),
+      (Icons.chat_bubble_outline_rounded, 'Nachrichten', AppTheme.secondary, () => context.push('/nachrichten')),
+      (Icons.people_alt_outlined, 'Warteliste', AppTheme.warning, () => context.push('/warteliste')),
+      (Icons.person_outline_rounded, term.ownerPlural, AppTheme.primary, () => context.push('/tierhalter')),
     ];
     return SizedBox(
       height: 92,
@@ -344,7 +344,7 @@ class _Attention extends StatelessWidget {
           color: AppTheme.primary,
           title: '${b.intakes} neue Anmeldung${b.intakes == 1 ? '' : 'en'}',
           subtitle: 'Online-Anmeldungen prüfen und übernehmen',
-          onTap: () => context.go('/anmeldungen'),
+          onTap: () => context.push('/anmeldungen'),
         ),
       if (overdue > 0)
         TpRow(
@@ -352,14 +352,14 @@ class _Attention extends StatelessWidget {
           color: AppTheme.danger,
           title: '$overdue überfällige Rechnung${overdue == 1 ? '' : 'en'}',
           subtitle: '${Fmt.euro(d['overdue_amount'])} offen – Erinnerung senden?',
-          onTap: () => context.go('/mahnungen'),
+          onTap: () => context.push('/mahnungen'),
         ),
       if (b.unread > 0)
         TpRow(
           icon: Icons.mark_chat_unread_rounded,
           color: AppTheme.secondary,
           title: '${b.unread} ungelesene Nachricht${b.unread == 1 ? '' : 'en'}',
-          onTap: () => context.go('/nachrichten'),
+          onTap: () => context.push('/nachrichten'),
         ),
       for (final bd in b.birthdaysToday.take(3))
         TpRow(

@@ -1,7 +1,7 @@
 name: therapano
 description: TheraPano – Mehr Zeit fürs Tier, weniger Zeit am Schreibtisch.
 publish_to: 'none'
-version: 2.0.1+22
+version: 2.0.2+23
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

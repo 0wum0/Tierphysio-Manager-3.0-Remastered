@@ -54,11 +54,16 @@ class _AppShellState extends State<AppShell> {
   bool _railExpanded = true;
 
   List<_Tab> _tabs(Terminology term) => [
-        const _Tab('/dashboard', 'Heute', Icons.wb_sunny_outlined, Icons.wb_sunny_rounded),
-        const _Tab('/kalender', 'Kalender', Icons.calendar_today_outlined, Icons.calendar_today_rounded),
-        _Tab('/patienten', term.patientPlural, Icons.pets_outlined, Icons.pets_rounded),
-        const _Tab('/rechnungen', 'Rechnungen', Icons.receipt_long_outlined, Icons.receipt_long_rounded),
-        const _Tab('/mehr', 'Mehr', Icons.grid_view_outlined, Icons.grid_view_rounded),
+        const _Tab('/dashboard', 'Heute', Icons.wb_sunny_outlined,
+            Icons.wb_sunny_rounded),
+        const _Tab('/kalender', 'Kalender', Icons.calendar_today_outlined,
+            Icons.calendar_today_rounded),
+        _Tab('/patienten', term.patientPlural, Icons.pets_outlined,
+            Icons.pets_rounded),
+        const _Tab('/rechnungen', 'Rechnungen', Icons.receipt_long_outlined,
+            Icons.receipt_long_rounded),
+        const _Tab(
+            '/mehr', 'Mehr', Icons.grid_view_outlined, Icons.grid_view_rounded),
       ];
 
   @override
@@ -74,7 +79,8 @@ class _AppShellState extends State<AppShell> {
       if (mounted) context.go(route);
     };
     _checkConnectivity();
-    _connTimer = Timer.periodic(const Duration(seconds: 15), (_) => _checkConnectivity());
+    _connTimer = Timer.periodic(
+        const Duration(seconds: 15), (_) => _checkConnectivity());
     Future.delayed(const Duration(seconds: 3), _autoGoogleSync);
   }
 
@@ -90,12 +96,14 @@ class _AppShellState extends State<AppShell> {
   Future<void> _checkConnectivity() async {
     bool off;
     try {
-      final r = await InternetAddress.lookup(Uri.parse(ApiService.baseUrl).host).timeout(const Duration(seconds: 4));
+      final r = await InternetAddress.lookup(Uri.parse(ApiService.baseUrl).host)
+          .timeout(const Duration(seconds: 4));
       off = r.isEmpty || r.first.rawAddress.isEmpty;
     } catch (_) {
       off = true;
     }
-    if (mounted && off != _badges.offline) _badges.update((b) => b.offline = off);
+    if (mounted && off != _badges.offline)
+      _badges.update((b) => b.offline = off);
   }
 
   Future<void> _autoGoogleSync() async {
@@ -169,6 +177,18 @@ class _AppShellState extends State<AppShell> {
 
   bool _isRoot(String loc, List<_Tab> tabs) => tabs.any((t) => t.route == loc);
 
+  /// Wohin „Zurück“ führt, wenn es keine vorherige Seite gibt:
+  /// Unterseite → zugehörige Hauptseite (oder „Mehr“), Hauptseite → „Heute“.
+  /// Nur auf „Heute“ darf die App geschlossen werden.
+  static String? backTarget(String loc, Iterable<String> roots) {
+    if (loc == '/dashboard') return null;
+    if (roots.contains(loc)) return '/dashboard';
+    final segs =
+        Uri.parse(loc).pathSegments.where((e) => e.isNotEmpty).toList();
+    if (segs.length > 1) return '/${segs.first}';
+    return '/mehr';
+  }
+
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthService>();
@@ -178,58 +198,82 @@ class _AppShellState extends State<AppShell> {
     final idx = _index(loc, tabs);
     final wide = MediaQuery.sizeOf(context).width >= 900;
 
-    return ChangeNotifierProvider.value(
-      value: _badges,
-      child: Consumer<ShellBadges>(builder: (context, b, _) {
-        final body = Column(children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 250),
-            child: b.offline ? const _OfflineBanner() : const SizedBox(width: double.infinity),
-          ),
-          Expanded(child: widget.child),
-        ]);
-
-        if (wide) {
-          return Scaffold(
-            body: Row(children: [
-              _Sidebar(
-                expanded: _railExpanded,
-                onToggle: () => setState(() => _railExpanded = !_railExpanded),
-                location: loc,
-                sections: buildNavSections(
-                  term: term,
-                  isTrainer: auth.isTrainer,
-                  badges: NavBadges(unreadMessages: b.unread, overdueInvoices: b.overdue, newIntakes: b.intakes),
-                ),
-              ),
-              Expanded(child: body),
-            ]),
-            floatingActionButton: _isRoot(loc, tabs) ? const QuickActionOrb() : null,
-          );
+    final back = backTarget(loc, tabs.map((t) => t.route));
+    return PopScope(
+      // Gibt es eine vorherige Seite, übernimmt der Navigator selbst.
+      // Sonst nicht die App beenden, sondern eine Ebene höher gehen.
+      canPop: back == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || back == null) return;
+        final router = GoRouter.of(context);
+        if (router.canPop()) {
+          router.pop();
+        } else {
+          router.go(back);
         }
+      },
+      child: ChangeNotifierProvider.value(
+        value: _badges,
+        child: Consumer<ShellBadges>(builder: (context, b, _) {
+          final body = Column(children: [
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              child: b.offline
+                  ? const _OfflineBanner()
+                  : const SizedBox(width: double.infinity),
+            ),
+            Expanded(child: widget.child),
+          ]);
 
-        // Leiste nur auf den Hauptseiten. Unterseiten (Akte, Formulare, Module)
-        // bekommen die volle Höhe, und ihre eigenen Knöpfe liegen nie dahinter.
-        final root = _isRoot(loc, tabs);
-        return Scaffold(
-          body: body,
-          floatingActionButton: root ? const QuickActionOrb() : null,
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          bottomNavigationBar: !root ? null : _FloatingNavBar(
-            tabs: tabs,
-            index: idx,
-            badgeFor: (t) => switch (t.route) {
-              '/rechnungen' => b.overdue,
-              '/mehr' => b.unread + b.intakes,
-              _ => 0,
-            },
-            onTap: (i) {
-              HapticFeedback.selectionClick();
-              context.go(tabs[i].route);
-            },
-          ),
-        );
-      }),
+          if (wide) {
+            return Scaffold(
+              body: Row(children: [
+                _Sidebar(
+                  expanded: _railExpanded,
+                  onToggle: () =>
+                      setState(() => _railExpanded = !_railExpanded),
+                  location: loc,
+                  sections: buildNavSections(
+                    term: term,
+                    isTrainer: auth.isTrainer,
+                    badges: NavBadges(
+                        unreadMessages: b.unread,
+                        overdueInvoices: b.overdue,
+                        newIntakes: b.intakes),
+                  ),
+                ),
+                Expanded(child: body),
+              ]),
+              floatingActionButton:
+                  _isRoot(loc, tabs) ? const QuickActionOrb() : null,
+            );
+          }
+
+          // Leiste nur auf den Hauptseiten. Unterseiten (Akte, Formulare, Module)
+          // bekommen die volle Höhe, und ihre eigenen Knöpfe liegen nie dahinter.
+          final root = _isRoot(loc, tabs);
+          return Scaffold(
+            body: body,
+            floatingActionButton: root ? const QuickActionOrb() : null,
+            floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+            bottomNavigationBar: !root
+                ? null
+                : _FloatingNavBar(
+                    tabs: tabs,
+                    index: idx,
+                    badgeFor: (t) => switch (t.route) {
+                      '/rechnungen' => b.overdue,
+                      '/mehr' => b.unread + b.intakes,
+                      _ => 0,
+                    },
+                    onTap: (i) {
+                      HapticFeedback.selectionClick();
+                      context.go(tabs[i].route);
+                    },
+                  ),
+          );
+        }),
+      ),
     );
   }
 }
@@ -240,7 +284,11 @@ class _FloatingNavBar extends StatelessWidget {
   final int index;
   final int Function(_Tab) badgeFor;
   final ValueChanged<int> onTap;
-  const _FloatingNavBar({required this.tabs, required this.index, required this.badgeFor, required this.onTap});
+  const _FloatingNavBar(
+      {required this.tabs,
+      required this.index,
+      required this.badgeFor,
+      required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -255,10 +303,17 @@ class _FloatingNavBar extends StatelessWidget {
           filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
           child: Container(
             decoration: BoxDecoration(
-              color: (isDark ? const Color(0xFF171B2E) : Colors.white).withValues(alpha: isDark ? 0.82 : 0.86),
+              color: (isDark ? const Color(0xFF171B2E) : Colors.white)
+                  .withValues(alpha: isDark ? 0.82 : 0.86),
               borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.07), blurRadius: 24, offset: const Offset(0, 8))],
+              border:
+                  Border.all(color: cs.outlineVariant.withValues(alpha: 0.7)),
+              boxShadow: [
+                BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.07),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8))
+              ],
             ),
             child: NavigationBar(
               selectedIndex: index,
@@ -266,8 +321,14 @@ class _FloatingNavBar extends StatelessWidget {
               destinations: [
                 for (final t in tabs)
                   NavigationDestination(
-                    icon: Badge(isLabelVisible: badgeFor(t) > 0, label: Text('${badgeFor(t)}'), child: Icon(t.icon)),
-                    selectedIcon: Badge(isLabelVisible: badgeFor(t) > 0, label: Text('${badgeFor(t)}'), child: Icon(t.iconOn)),
+                    icon: Badge(
+                        isLabelVisible: badgeFor(t) > 0,
+                        label: Text('${badgeFor(t)}'),
+                        child: Icon(t.icon)),
+                    selectedIcon: Badge(
+                        isLabelVisible: badgeFor(t) > 0,
+                        label: Text('${badgeFor(t)}'),
+                        child: Icon(t.iconOn)),
                     label: t.label,
                   ),
               ],
@@ -285,9 +346,14 @@ class _Sidebar extends StatelessWidget {
   final VoidCallback onToggle;
   final String location;
   final List<NavSection> sections;
-  const _Sidebar({required this.expanded, required this.onToggle, required this.location, required this.sections});
+  const _Sidebar(
+      {required this.expanded,
+      required this.onToggle,
+      required this.location,
+      required this.sections});
 
-  bool _active(String route) => location == route || location.startsWith('$route/');
+  bool _active(String route) =>
+      location == route || location.startsWith('$route/');
 
   @override
   Widget build(BuildContext context) {
@@ -311,40 +377,66 @@ class _Sidebar extends StatelessWidget {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(gradient: AppTheme.brandGradient, borderRadius: BorderRadius.circular(13)),
-                child: const Icon(Icons.pets_rounded, color: Colors.white, size: 22),
+                decoration: BoxDecoration(
+                    gradient: AppTheme.brandGradient,
+                    borderRadius: BorderRadius.circular(13)),
+                child: const Icon(Icons.pets_rounded,
+                    color: Colors.white, size: 22),
               ),
               if (expanded) ...[
                 const SizedBox(width: 10),
-                const Expanded(child: Text('TheraPano', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18, letterSpacing: -0.4))),
+                const Expanded(
+                    child: Text('TheraPano',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 18,
+                            letterSpacing: -0.4))),
               ],
               IconButton(
                 onPressed: onToggle,
-                icon: Icon(expanded ? Icons.keyboard_double_arrow_left_rounded : Icons.keyboard_double_arrow_right_rounded, size: 20),
+                icon: Icon(
+                    expanded
+                        ? Icons.keyboard_double_arrow_left_rounded
+                        : Icons.keyboard_double_arrow_right_rounded,
+                    size: 20),
               ),
             ]),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: expanded
-                ? TpSearchField(readOnly: true, hint: 'Suchen …', onTap: () => context.push('/suche'))
-                : IconButton(onPressed: () => context.push('/suche'), icon: const Icon(Icons.search_rounded)),
+                ? TpSearchField(
+                    readOnly: true,
+                    hint: 'Suchen …',
+                    onTap: () => context.push('/suche'))
+                : IconButton(
+                    onPressed: () => context.push('/suche'),
+                    icon: const Icon(Icons.search_rounded)),
           ),
           Expanded(
-            child: ListView(padding: const EdgeInsets.fromLTRB(10, 4, 10, 20), children: [
-              for (final s in sections) ...[
-                if (expanded)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 14, 0, 4),
-                    child: Text(s.title.toUpperCase(),
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: cs.onSurfaceVariant)),
-                  )
-                else
-                  const SizedBox(height: 10),
-                for (final i in s.items)
-                  _SideItem(item: i, active: _active(i.route), expanded: expanded),
-              ],
-            ]),
+            child: ListView(
+                padding: const EdgeInsets.fromLTRB(10, 4, 10, 20),
+                children: [
+                  for (final s in sections) ...[
+                    if (expanded)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 14, 0, 4),
+                        child: Text(s.title.toUpperCase(),
+                            style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1,
+                                color: cs.onSurfaceVariant)),
+                      )
+                    else
+                      const SizedBox(height: 10),
+                    for (final i in s.items)
+                      _SideItem(
+                          item: i,
+                          active: _active(i.route),
+                          expanded: expanded),
+                  ],
+                ]),
           ),
         ]),
       ),
@@ -356,7 +448,8 @@ class _SideItem extends StatelessWidget {
   final NavItem item;
   final bool active;
   final bool expanded;
-  const _SideItem({required this.item, required this.active, required this.expanded});
+  const _SideItem(
+      {required this.item, required this.active, required this.expanded});
 
   @override
   Widget build(BuildContext context) {
@@ -369,19 +462,28 @@ class _SideItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: () => context.go(item.route),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0, vertical: 10),
+          padding:
+              EdgeInsets.symmetric(horizontal: expanded ? 12 : 0, vertical: 10),
           child: Row(
-            mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+            mainAxisAlignment:
+                expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
             children: [
               Badge(
                 isLabelVisible: !expanded && item.badge > 0,
                 label: Text('${item.badge}'),
-                child: Icon(active ? item.selectedIcon : item.icon, size: 21, color: active ? cs.primary : cs.onSurfaceVariant),
+                child: Icon(active ? item.selectedIcon : item.icon,
+                    size: 21, color: active ? cs.primary : cs.onSurfaceVariant),
               ),
               if (expanded) ...[
                 const SizedBox(width: 12),
-                Expanded(child: Text(item.label, style: TextStyle(fontWeight: active ? FontWeight.w700 : FontWeight.w500, color: fg))),
-                if (item.badge > 0) TpPill('${item.badge}', color: AppTheme.danger, solid: true),
+                Expanded(
+                    child: Text(item.label,
+                        style: TextStyle(
+                            fontWeight:
+                                active ? FontWeight.w700 : FontWeight.w500,
+                            color: fg))),
+                if (item.badge > 0)
+                  TpPill('${item.badge}', color: AppTheme.danger, solid: true),
               ],
             ],
           ),
@@ -409,8 +511,12 @@ class _OfflineBanner extends StatelessWidget {
             Icon(Icons.cloud_off_rounded, color: Colors.white, size: 17),
             SizedBox(width: 8),
             Expanded(
-              child: Text('Keine Verbindung – Daten werden synchronisiert, sobald du wieder online bist.',
-                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5)),
+              child: Text(
+                  'Keine Verbindung – Daten werden synchronisiert, sobald du wieder online bist.',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12.5)),
             ),
           ]),
         ),

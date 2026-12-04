@@ -46,6 +46,11 @@ Siehe [[02-api/mobile-api]] – `features`, `diktat`, `touren`, `patients/{id}/u
 - **Shell:** Navigationsleiste nur noch auf den 5 Hauptseiten. Vorher lag sie (extendBody) über den Plus-Knöpfen aller Unterseiten – deshalb war „Eintrag“ in der Akte unsichtbar.
 - Tests: 40/40.
 
+## 2.0.2 (04.12.2026) – Zurück-Navigation
+- Module aus „Mehr“, Suche und „Heute“ öffnen per `context.push` (Zurück-Pfeil + Zurück-Geste führen zurück). Vorher `context.go` → kein Stapel → System-Zurück beendete die App.
+- Sicherheitsnetz `AppShell.backTarget`: ohne vorherige Seite führt Zurück eine Ebene höher (Unterseite → Hauptseite/„Mehr“, Hauptseite → „Heute“). Nur auf „Heute“ schließt die App.
+- Tests in `test/shell_navigation_test.dart` simulieren die System-Zurück-Geste.
+
 ## Noch im alten Aufbau (neues Theme)
 Halter, Rechnungsdetail/-formular, Akte-Module, Einstellungen, Nachrichten, Warteliste, Kurse, Statistik usw.
 Alte Dateien `screens/shell_screen.dart`, `dashboard_screen.dart`, `login_screen.dart` … sind nicht mehr geroutet, aber noch von Tests genutzt.

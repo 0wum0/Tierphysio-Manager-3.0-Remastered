@@ -110,7 +110,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                 ListTile(
                   leading: TpIconBadge(i.selectedIcon, color: i.color, size: 36),
                   title: Text(i.label),
-                  onTap: () => context.go(i.route),
+                  onTap: () => context.push(i.route),
                 ),
             ])
           : ListView(padding: const EdgeInsets.only(bottom: 40), children: [
@@ -122,7 +122,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
                     leading: TpIconBadge(i.selectedIcon, color: i.color, size: 36),
                     title: Text(i.label),
                     trailing: const Icon(Icons.north_east_rounded, size: 18),
-                    onTap: () => context.go(i.route),
+                    onTap: () => context.push(i.route),
                   ),
               ],
               for (final e in grouped.entries) ...[

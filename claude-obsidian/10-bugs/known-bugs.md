@@ -1377,3 +1377,11 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 ## Verlinkungen
 - [[15-agent-rules/update-brain]]
 - [[11-decisions/decision-log]]
+
+## 2026-12-04 – Einstellungen/Behandlungsarten: Seite sprang nach dem Löschen nach oben (behoben)
+- Ursache: Löschen war ein normales Formular mit Redirect → komplettes Neuladen.
+- Fix: `templates/settings/index.twig` löscht per `fetch` (X-Requested-With), `SettingsController::deleteTreatmentType` antwortet bei Ajax mit JSON; Karte wird ausgeblendet, Toast. Ohne JavaScript weiter Formular-Fallback.
+- Zusätzlich: Nach jedem Speichern in den Einstellungen wird die Scrollposition wiederhergestellt (sessionStorage `settings_scroll_y`).
+
+## 2026-12-04 – App: Zurück-Geste beendete die App in Einstellungen (behoben, App 2.0.2)
+- Siehe [[07-features/android-app-v2]].
