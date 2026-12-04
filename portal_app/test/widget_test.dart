@@ -94,7 +94,7 @@ class FakeApi extends PortalApiService {
 
   @override
   Future<List<dynamic>> getThreads() async => [
-        {'id': 31, 'subject': 'Frage zur Übung', 'updated_at': '2026-11-30 09:00:00', 'unread_count': 1, 'last_body': 'Gerne, so machen wir es.'},
+        {'id': 31, 'subject': 'Frage zur Übung', 'last_message_at': '2026-11-30 09:00:00', 'unread_count': 1, 'last_body': 'Gerne, so machen wir es.'},
       ];
 
   @override

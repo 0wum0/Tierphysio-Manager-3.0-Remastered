@@ -12,6 +12,7 @@ use App\Core\View;
 use App\Core\Database;
 use App\Repositories\SettingsRepository;
 use App\Services\PdfService;
+use App\Services\PushNotificationService;
 
 /**
  * Mobile API data endpoints for the Flutter owner-portal app.
@@ -31,13 +32,14 @@ class OwnerPortalMobileController extends Controller
         Config     $config,
         Translator $translator,
         Database   $db,
-        PdfService $pdfService
+        PdfService $pdfService,
+        PushNotificationService $push
     ) {
         parent::__construct($view, $session, $config, $translator);
         $this->db         = $db;
         $this->pdfService = $pdfService;
         $this->repo       = new OwnerPortalRepository($db);
-        $this->auth       = new OwnerAuthController($view, $session, $config, $translator, $db);
+        $this->auth       = new OwnerAuthController($view, $session, $config, $translator, $db, $push);
     }
 
     /* ──────────────────────────────────────────

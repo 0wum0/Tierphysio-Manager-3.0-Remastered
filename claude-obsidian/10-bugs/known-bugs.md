@@ -1385,3 +1385,11 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 
 ## 2026-12-04 – App: Zurück-Geste beendete die App in Einstellungen (behoben, App 2.0.2)
 - Siehe [[07-features/android-app-v2]].
+
+## Behoben 04.12.2026 – Portal-Mobile-API lieferte überall 500 (seit 06.10.2026)
+- Ursache: Commit 1a6c0e7 gab `OwnerAuthController` einen 6. Konstruktor-Parameter (`PushNotificationService`),
+  `OwnerPortalMobileController` erzeugte ihn weiter mit 5 Argumenten → `ArgumentCountError` bei **jedem** `/api/portal/mobile/*`-Aufruf
+  (auch ohne Token). Nur `mobile-login` lief (eigener Controller-Weg). Betraf alte und neue Portal-App sowie die Portal-Screens der Praxis-App.
+- Fix: `PushNotificationService` per DI in den Mobile-Controller und weiterreichen.
+- Geprüft lokal mit MariaDB + Mandanten-Schema: alle GET-Endpunkte 200, POST abhaken/antworten/neu/stornieren ok, 3 PDFs 200.
+- Lehre: Konstruktoränderungen per `grep "new <Klasse>("` auf manuelle Instanziierungen prüfen.

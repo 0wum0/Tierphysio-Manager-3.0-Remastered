@@ -7,6 +7,9 @@ import '../ui/kit.dart';
 import 'message_thread_screen.dart';
 import 'new_message_screen.dart';
 
+/// Zeitpunkt der letzten Aktivität (Server liefert `last_message_at`).
+String _when(Map t) => '${t['last_message_at'] ?? t['updated_at'] ?? t['created_at'] ?? ''}';
+
 /// Gespräche mit der Praxis.
 class MessagesScreen extends StatelessWidget {
   const MessagesScreen({super.key});
@@ -20,7 +23,7 @@ class MessagesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = context.watch<PortalData>();
     final threads = [...d.threads]
-      ..sort((a, b) => '${b['updated_at'] ?? ''}'.compareTo('${a['updated_at'] ?? ''}'));
+      ..sort((a, b) => _when(b).compareTo(_when(a)));
 
     return Scaffold(
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -106,7 +109,7 @@ class _ThreadTile extends StatelessWidget {
     final unread = int.tryParse('${t['unread_count'] ?? 0}') ?? 0;
     final subject = '${t['subject'] ?? ''}'.trim();
     final preview = '${t['last_body'] ?? t['last_message'] ?? ''}'.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final when = Fmt.parse(t['updated_at']);
+    final when = Fmt.parse(_when(t));
 
     return PCard(
       padding: const EdgeInsets.all(16),
