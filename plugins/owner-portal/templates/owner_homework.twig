@@ -169,8 +169,16 @@
                 headers: {'Content-Type': 'application/json'},
                 body:    JSON.stringify({checked: newVal})
             })
-            .then(function(r){ return r.json(); })
-            .catch(function() {
+            .then(function(r){
+                /* Server-Fehler (4xx/5xx) ebenfalls zurücknehmen – vorher blieb das
+                 * Häkchen sichtbar, obwohl nichts gespeichert wurde. */
+                return r.json().catch(function(){ return {}; }).then(function(d){
+                    if (!r.ok || !d || d.ok !== true) throw new Error((d && d.error) || ('HTTP ' + r.status));
+                    return d;
+                });
+            })
+            .catch(function(err) {
+                alert('Konnte nicht gespeichert werden: ' + (err && err.message ? err.message : 'Verbindungsfehler'));
                 /* Revert on error */
                 btn.dataset.checked        = checked ? '1' : '0';
                 btn.style.background       = checked ? '#22c55e' : 'rgba(128,128,128,0.15)';

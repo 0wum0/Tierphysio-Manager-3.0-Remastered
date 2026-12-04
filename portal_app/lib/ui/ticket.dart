@@ -210,8 +210,9 @@ class TaskCheckTile extends StatelessWidget {
       } else {
         await context.read<PortalData>().toggleTask(planId, taskId, !checked);
       }
-    } catch (_) {
-      if (context.mounted) toast(context, 'Konnte nicht gespeichert werden. Bitte erneut versuchen.', error: true);
+    } catch (e) {
+      // Echten Grund mitliefern (z. B. Server-Meldung), sonst bleibt ein Fehler unsichtbar.
+      if (context.mounted) toast(context, 'Konnte nicht gespeichert werden: ${ErrorState.friendly(e)}', error: true);
     }
   }
 

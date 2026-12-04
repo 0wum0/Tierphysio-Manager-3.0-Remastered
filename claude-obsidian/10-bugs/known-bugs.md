@@ -1418,3 +1418,5 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 - Getestet lokal: Tabelle gelöscht + Name durch fremde Tabelle belegt → Abhaken 200, Neuladen zeigt Häkchen, Abwählen ok;
   Migrationen 001–012 für zweiten Präfix durchgelaufen.
 - Regel: In Plugin-Migrationen **nie** feste `CONSTRAINT`-Namen ohne `{PREFIX}`. Kern-`MigrationService` präfixt automatisch, `PluginMigrationService` nicht.
+- Nachtrag: Web-Portal (`owner_homework*.twig`) nahm das Häkchen nur bei Netz-/JSON-Fehlern zurück, nicht bei HTTP 4xx/JSON-Fehlerantworten
+  → prüft jetzt `r.ok && d.ok === true` und meldet den Grund. Portal-App zeigt beim Abhaken den echten Fehlertext (ab nächstem APK).
