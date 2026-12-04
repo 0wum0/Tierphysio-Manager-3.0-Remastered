@@ -13,7 +13,8 @@ CREATE TABLE IF NOT EXISTS `{PREFIX}portal_homework_task_checks` (
     PRIMARY KEY (`id`),
     UNIQUE KEY `uq_task_owner` (`task_id`, `owner_id`),
     INDEX `idx_htc_plan_id`  (`plan_id`),
-    INDEX `idx_htc_owner_id` (`owner_id`),
-    CONSTRAINT `fk_htc_task` FOREIGN KEY (`task_id`)
-        REFERENCES `{PREFIX}portal_homework_plan_tasks` (`id`) ON DELETE CASCADE
+    INDEX `idx_htc_owner_id` (`owner_id`)
+    -- Kein Fremdschlüssel mehr: der frühere feste Name `fk_htc_task` war DB-weit
+    -- nur einmal vergebbar → bei allen weiteren Tenants schlug diese Migration fehl
+    -- (Tabelle fehlte, Abhaken in der Portal-App ging nicht, 006–012 liefen nie).
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

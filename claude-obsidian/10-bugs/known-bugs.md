@@ -1403,3 +1403,18 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 ## Behoben 04.12.2026 – Portal-App: „Erneut versuchen“ bei Befunden löste Assertion aus
 - Ursache: `setState(() => _future = f)` – der Pfeil gibt in Dart den Wert der Zuweisung (ein Future) zurück → „setState() callback argument returned a Future“.
 - Fix: Block-Schreibweise `setState(() { _future = f; });` (Befunde, Profil, Einwilligungen). Gefunden durch neuen Widget-Test.
+
+## Behoben 04.12.2026 – Portal: Häkchen bei Übungen wurden nicht gespeichert (alle Praxen außer der ersten)
+- Symptom: Portal-App „Konnte nicht gespeichert werden“, Häkchen springt zurück.
+- Ursache: `plugins/owner-portal/migrations/005_homework_checklist.sql` hatte einen festen FK-Namen `fk_htc_task`.
+  Constraint-Namen sind **DB-weit** eindeutig; alle Tenants teilen eine DB → nur beim ersten Tenant angelegt, bei allen anderen
+  Fehler 121 → Tabelle `{prefix}portal_homework_task_checks` fehlt → `setTaskCheck` wirft → 500. Da `PluginMigrationService`
+  nach einem Fehler abbricht, liefen dort auch **006–012** nie (Check-Benachrichtigungen, Smart-Reminder, Nachrichten-Spalten …).
+  Gleiches Muster in 002 (`fk_plan_tasks_plan`) und 003 (`fk_phpt_plan_003`).
+- Fix: 002/003 ohne festen Namen (Auto-Name `<prefixed_table>_ibfk_N` ist eindeutig), 005 ohne FK.
+  012 überschreibt beim Nachholen keine bewusst gesetzte `0` mehr (`ON DUPLICATE KEY UPDATE value = value`).
+  Selbstheilung: `OwnerPortalRepository::withTable()` legt fehlende Tabellen (005, 006) bei 1146 aus der Migration an und wiederholt –
+  nötig, weil Plugin-Migrationen nur bei Praxis-Logins laufen, nicht bei App-Aufrufen.
+- Getestet lokal: Tabelle gelöscht + Name durch fremde Tabelle belegt → Abhaken 200, Neuladen zeigt Häkchen, Abwählen ok;
+  Migrationen 001–012 für zweiten Präfix durchgelaufen.
+- Regel: In Plugin-Migrationen **nie** feste `CONSTRAINT`-Namen ohne `{PREFIX}`. Kern-`MigrationService` präfixt automatisch, `PluginMigrationService` nicht.

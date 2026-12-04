@@ -617,12 +617,32 @@ class OwnerPortalRepository
     public function setTaskCheck(int $taskId, int $planId, int $ownerId, bool $checked): void
     {
         $checkedAt = $checked ? date('Y-m-d H:i:s') : null;
-        $this->db->execute(
+        $this->withTable('005_homework_checklist.sql', fn() => $this->db->execute(
             "INSERT INTO `{$this->t('portal_homework_task_checks')}` (task_id, plan_id, owner_id, checked, checked_at)
              VALUES (?, ?, ?, ?, ?)
              ON DUPLICATE KEY UPDATE checked = VALUES(checked), checked_at = VALUES(checked_at), updated_at = NOW()",
             [$taskId, $planId, $ownerId, $checked ? 1 : 0, $checkedAt]
-        );
+        ));
+    }
+
+    /**
+     * Führt $fn aus; fehlt die Tabelle (MySQL 1146), wird sie aus der genannten
+     * Plugin-Migration angelegt und $fn einmal wiederholt.
+     * Hintergrund: Migration 005 schlug bis 04.12.2026 bei allen Tenants außer dem
+     * ersten fehl (DB-weit doppelter Constraint-Name) – und die Migrationen laufen
+     * nur bei Praxis-Logins, nicht bei App-Aufrufen.
+     */
+    private function withTable(string $migration, callable $fn): mixed
+    {
+        try {
+            return $fn();
+        } catch (\PDOException $e) {
+            $missing = (int)($e->errorInfo[1] ?? 0) === 1146 || str_contains($e->getMessage(), "doesn't exist");
+            if (!$missing) throw $e;
+            $sql = (string)file_get_contents(__DIR__ . '/migrations/' . $migration);
+            $this->db->getPdo()->exec(str_replace('{PREFIX}', $this->db->getPrefix(), $sql));
+            return $fn();
+        }
     }
 
     /* ─── Check Notifications (for admin + Flutter polling) ─── */
@@ -630,7 +650,7 @@ class OwnerPortalRepository
     public function createCheckNotification(array $data): void
     {
         try {
-            $this->db->execute(
+            $this->withTable('006_check_notifications.sql', fn() => $this->db->execute(
                 "INSERT INTO `{$this->t('portal_check_notifications')}`
                  (owner_id, patient_id, task_id, exercise_id, plan_id, task_title, owner_name, pet_name, type, checked)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -646,7 +666,7 @@ class OwnerPortalRepository
                     $data['type'] ?? 'homework',
                     $data['checked'] ? 1 : 0,
                 ]
-            );
+            ));
         } catch (\Throwable) {}
     }
 

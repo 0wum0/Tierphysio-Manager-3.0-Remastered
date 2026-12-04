@@ -81,3 +81,4 @@ Systemgrenzen schützen: Domain, Tenant-Isolation, API-Stabilität, Flutter/Web-
 - [[02-api/mobile-api]]
 - [[04-flutter/flutter-app]]
 - [[15-agent-rules/update-brain]]
+- Plugin-Migrationen: keine festen `CONSTRAINT`-Namen ohne `{PREFIX}` (DB-weit eindeutig, alle Tenants teilen eine DB) – siehe known-bugs 04.12.2026.
