@@ -317,6 +317,138 @@ class MigrationService
         return $sql;
     }
 
+    /**
+     * Reine Schema-Selbstheilung (nur ergänzend, verändert keine Daten).
+     *
+     * Geht ALLE Kern-Migrationen durch, unabhängig von db_version, und führt
+     * nur aus:
+     *   - CREATE TABLE (fehlende Tabellen anlegen)
+     *   - ALTER TABLE … ADD … (fehlende Spalten/Indizes), Klausel für Klausel
+     * Kein UPDATE/DELETE/INSERT/MODIFY/DROP → bestehende Daten bleiben unberührt.
+     * Fehler einzelner Klauseln werden ignoriert (best effort).
+     *
+     * @return int Anzahl erfolgreich ausgeführter (also wirklich fehlender) Änderungen
+     */
+    public function repairSchema(): int
+    {
+        if ($this->db->getPrefix() === '') {
+            return 0;
+        }
+        $before  = $this->schemaFingerprint();
+        $applied = 0;
+        /* Basis-Schema neuer Tenants (Stand 023) + alle Migrationen */
+        $files = $this->getMigrationFiles();
+        $base  = dirname(MIGRATIONS_PATH) . '/saas-platform/provisioning/tenant_schema.sql';
+        if (is_file($base)) {
+            array_unshift($files, $base);
+        }
+        foreach ($files as $file) {
+            $sql = $this->applyPrefixToSql((string)file_get_contents($file));
+            foreach ($this->splitStatements($sql) as $stmt) {
+                $stmt = trim((string)$stmt);
+                if ($stmt === '') {
+                    continue;
+                }
+                /* Nur Tabellen dieses Tenants anfassen (keine globalen Tabellen) */
+                if (preg_match('/^(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE)\s+`?([\w]+)`?/i', $stmt, $tm)
+                    && !str_starts_with($tm[1], $this->db->getPrefix())
+                ) {
+                    continue;
+                }
+                if (preg_match('/^CREATE\s+TABLE\b/i', $stmt)) {
+                    if (!preg_match('/^CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\b/i', $stmt)) {
+                        $stmt = preg_replace('/^CREATE\s+TABLE\b/i', 'CREATE TABLE IF NOT EXISTS', $stmt);
+                    }
+                    $applied += $this->tryRepair($stmt);
+                    continue;
+                }
+                if (!preg_match('/^ALTER\s+TABLE\s+(`[^`]+`|\S+)\s+(.*)$/is', $stmt, $m)) {
+                    continue;
+                }
+                $table = $m[1];
+                foreach ($this->splitTopLevel($m[2]) as $clause) {
+                    $clause = trim($clause);
+                    if (!preg_match('/^ADD\b/i', $clause)) {
+                        continue; // MODIFY/CHANGE/DROP/RENAME niemals automatisch
+                    }
+                    if (preg_match('/^ADD\s+(CONSTRAINT|FOREIGN\s+KEY)\b/i', $clause)) {
+                        continue; // Fremdschlüssel nie nachträglich (ändern Lösch-Verhalten)
+                    }
+                    $one = "ALTER TABLE {$table} {$clause}";
+                    $ok  = $this->tryRepair($one);
+                    if ($ok === 0 && preg_match('/\s+(AFTER\s+`?[\w]+`?|FIRST)\s*$/i', $clause)) {
+                        /* Bezugsspalte fehlt evtl. → ohne Positionsangabe erneut */
+                        $ok = $this->tryRepair(preg_replace('/\s+(AFTER\s+`?[\w]+`?|FIRST)\s*$/i', '', $one));
+                    }
+                    $applied += $ok;
+                }
+            }
+        }
+        /* Tatsächlich ergänzte Objekte (IF NOT EXISTS meldet sonst "Erfolg") */
+        $after = $this->schemaFingerprint();
+        return ($before >= 0 && $after >= 0) ? max(0, $after - $before) : $applied;
+    }
+
+    /** Anzahl Tabellen + Spalten + Indizes dieses Tenants (-1 bei Fehler). */
+    private function schemaFingerprint(): int
+    {
+        try {
+            $like = str_replace('_', '\\_', $this->db->getPrefix()) . '%';
+            $n = 0;
+            foreach (['tables', 'columns', 'statistics'] as $view) {
+                $n += (int)$this->db->fetchColumn(
+                    "SELECT COUNT(*) FROM information_schema.{$view}
+                     WHERE table_schema = DATABASE() AND table_name LIKE ?",
+                    [$like]
+                );
+            }
+            return $n;
+        } catch (\Throwable) {
+            return -1;
+        }
+    }
+
+    /** 1 = ausgeführt (hat etwas ergänzt), 0 = existierte schon / Fehler. */
+    private function tryRepair(string $sql): int
+    {
+        try {
+            $this->db->execute($sql);
+            return 1;
+        } catch (\Throwable $e) {
+            $errno = ($e instanceof \PDOException && isset($e->errorInfo[1])) ? (int)$e->errorInfo[1] : 0;
+            if (!in_array($errno, [1050, 1060, 1061, 1062, 1068, 1072, 1091, 1146, 1215, 1005, 1826], true)) {
+                error_log('[MigrationService] repairSchema: ' . $e->getMessage());
+            }
+            return 0;
+        }
+    }
+
+    /** Trennt an Kommas auf oberster Ebene (nicht in Klammern/Strings). */
+    private function splitTopLevel(string $s): array
+    {
+        $parts = [];
+        $buf   = '';
+        $depth = 0;
+        $quote = '';
+        $len   = strlen($s);
+        for ($i = 0; $i < $len; $i++) {
+            $c = $s[$i];
+            if ($quote !== '') {
+                $buf .= $c;
+                if ($c === '\\' && $i + 1 < $len) { $buf .= $s[++$i]; continue; }
+                if ($c === $quote) { $quote = ''; }
+                continue;
+            }
+            if ($c === "'" || $c === '"' || $c === '`') { $quote = $c; $buf .= $c; continue; }
+            if ($c === '(') { $depth++; }
+            if ($c === ')') { $depth--; }
+            if ($c === ',' && $depth === 0) { $parts[] = $buf; $buf = ''; continue; }
+            $buf .= $c;
+        }
+        if (trim($buf) !== '') { $parts[] = $buf; }
+        return $parts;
+    }
+
     private function setVersion(int $version): void
     {
         $this->db->execute(

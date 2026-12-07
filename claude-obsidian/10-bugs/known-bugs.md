@@ -1449,4 +1449,15 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
   `invoice_type`, `cancellation_reason`, `cancelled_at`, `cancelled_by`, `cancels_invoice_id`, `cancellation_invoice_id` idempotent an;
   erweitert das Status-ENUM um `cancelled`/`cancellation` (bestehende Werte bleiben). Das INSERT des Storno-Belegs nutzt nur
   vorhandene Spalten. Lokal getestet: Spalten gelöscht + ENUM verkürzt → Storno repariert Schema und erzeugt den Gegenbeleg.
-- TODO: Tenant-Anlage prüfen (warum fehlen Kern-Migrationen bei neuen Tenants?) und allgemeine Selbstheilung bei 1054/1146 erwägen.
+- **Grundursache gefunden:** `saas-platform/provisioning/tenant_schema.sql` hat Stand Migration 023, setzt aber `db_version = 48`
+  → bei allen so angelegten Tenants liefen die Migrationen 024–048 nie (u. a. 035 Storno, 047 Self-Healing).
+- **Allgemeine Schema-Selbstheilung** (`MigrationService::repairSchema()`): liest `tenant_schema.sql` + alle `migrations/*.sql`,
+  führt nur `CREATE TABLE IF NOT EXISTS` und `ALTER TABLE … ADD …` (Klausel für Klausel, AFTER-Fallback) aus. Nie UPDATE/DELETE/
+  INSERT/MODIFY/DROP, nie Fremdschlüssel, nur Tabellen mit Tenant-Präfix. Zählt echte Änderungen über Schema-Fingerprint.
+  - vorbeugend: `Application::runAutoMigrations` einmal pro Tenant und Migrationsstand (Setting `schema_repair_version`);
+    Sitzungsmarker `db_migration_checked` = `<latest>:r1`, damit auch laufende Sitzungen sofort prüfen.
+  - reaktiv: `Application::handleException` bei PDO 1054/1146 → Reparatur (max. alle 10 Min./Tenant, Lock in storage/cache),
+    dann Hinweis „Datenbank wurde automatisch repariert…“ + Redirect (AJAX: JSON 503 `self_healed`). Mobile-API repariert im
+    Exception-Handler ebenfalls, Antwortformat unverändert.
+  - Lokal getestet: fehlende Spalten/Tabelle werden ergänzt, Daten-Prüfsummen unverändert, zweiter Lauf = 0 Änderungen.
+- TODO: `tenant_schema.sql` auf aktuellen Stand bringen oder db_version dort korrekt (23) setzen.

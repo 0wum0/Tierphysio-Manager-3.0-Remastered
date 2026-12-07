@@ -346,14 +346,41 @@ class Application
 
             $svc    = new \App\Services\MigrationService($db);
             $latest = $svc->getLatestVersion();
-            $cached = (int)($session->get('db_migration_checked', -1) ?? -1);
+            /* ":r1" = Stand der Schema-Selbstheilung; Änderung erzwingt eine
+             * erneute Prüfung auch in bereits laufenden Sitzungen. */
+            $marker = $latest . ':r1';
+            $cached = (string)($session->get('db_migration_checked', '') ?? '');
 
-            if ($cached === $latest) {
+            if ($cached === $marker) {
                 return;
             }
 
             $ran = $svc->runPending();
-            $session->set('db_migration_checked', $latest);
+
+            /* Vorbeugende Schema-Selbstheilung: einmal pro Tenant und
+             * Migrationsstand fehlende Tabellen/Spalten ergänzen — auch wenn
+             * db_version schon "fertig" meldet (z. B. Tenant mit hohem
+             * Startstand angelegt). Nur additiv, keine Datenänderung. */
+            try {
+                $repairedFor = (int)($db->safeFetchColumn(
+                    "SELECT `value` FROM `{$db->prefix('settings')}` WHERE `key` = 'schema_repair_version'"
+                ) ?: 0);
+                if ($repairedFor !== $latest) {
+                    $fixed = $svc->repairSchema();
+                    $db->safeExecute(
+                        "INSERT INTO `{$db->prefix('settings')}` (`key`, `value`) VALUES ('schema_repair_version', ?)
+                         ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+                        [(string)$latest]
+                    );
+                    if ($fixed > 0) {
+                        $ran[] = 'schema-repair(' . $fixed . ')';
+                    }
+                }
+            } catch (\Throwable $re) {
+                error_log('[auto-migration] schema repair: ' . $re->getMessage());
+            }
+
+            $session->set('db_migration_checked', $marker);
 
             if (!empty($ran)) {
                 $logDir = $this->rootPath . '/storage/logs';
@@ -491,6 +518,12 @@ class Application
             FILE_APPEND
         );
 
+        /* Reaktive Selbstheilung: fehlende Spalte (1054) / Tabelle (1146) →
+         * Schema ergänzen und Nutzer die Aktion wiederholen lassen. */
+        if ($this->trySelfHealSchema($e)) {
+            return;
+        }
+
         http_response_code(500);
 
         /* For AJAX/API requests always return JSON so devtools shows the real error */
@@ -516,6 +549,80 @@ class Application
             echo '<!DOCTYPE html><html><body style="background:#0f0f1a;color:#fff;font-family:sans-serif;text-align:center;padding:100px;">';
             echo '<h1>500 - Interner Serverfehler</h1><p>Bitte versuchen Sie es später erneut.</p>';
             echo '</body></html>';
+        }
+    }
+
+    /**
+     * Repariert das Tenant-Schema bei "Unknown column"/"Table doesn't exist".
+     * Höchstens einmal je 10 Minuten pro Tenant (keine Schleifen).
+     * @return bool true, wenn repariert und eine Antwort gesendet wurde
+     */
+    private function trySelfHealSchema(\Throwable $e): bool
+    {
+        try {
+            $errno = 0;
+            for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+                if ($x instanceof \PDOException && isset($x->errorInfo[1])) {
+                    $errno = (int)$x->errorInfo[1];
+                    break;
+                }
+            }
+            if (!in_array($errno, [1054, 1146], true) || !$this->container->has(Database::class)) {
+                return false;
+            }
+            $db     = $this->container->get(Database::class);
+            $prefix = $db->getPrefix();
+            if ($prefix === '') {
+                return false;
+            }
+
+            $lockDir  = $this->rootPath . '/storage/cache';
+            if (!is_dir($lockDir)) { @mkdir($lockDir, 0755, true); }
+            $lockFile = $lockDir . '/schema_heal_' . preg_replace('/\W/', '', $prefix) . '.txt';
+            if (is_file($lockFile) && (time() - (int)@filemtime($lockFile)) < 600) {
+                return false;
+            }
+            @touch($lockFile);
+
+            $fixed = (new \App\Services\MigrationService($db))->repairSchema();
+            @file_put_contents(
+                $this->rootPath . '/storage/logs/migrations.log',
+                '[' . date('Y-m-d H:i:s') . '] tenant=' . $prefix . ' self-heal after ' . $errno
+                    . ' fixed=' . $fixed . ' msg=' . $e->getMessage() . "\n",
+                FILE_APPEND
+            );
+            if ($fixed === 0) {
+                return false;
+            }
+
+            $msg = 'Die Datenbank wurde automatisch repariert. Bitte führen Sie die Aktion noch einmal aus.';
+            $isAjax = strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest'
+                   || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+            if ($isAjax) {
+                http_response_code(503);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['error' => $msg, 'self_healed' => true, 'retry' => true]);
+                return true;
+            }
+
+            if ($this->container->has(Session::class)) {
+                $this->container->get(Session::class)->flash('info', $msg);
+            }
+            $method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+            $target = $method === 'GET'
+                ? ($_SERVER['REQUEST_URI'] ?? '/dashboard')
+                : ($_SERVER['HTTP_REFERER'] ?? '/dashboard');
+            /* Nur interne Ziele */
+            $path = (string)parse_url((string)$target, PHP_URL_PATH);
+            $qs   = (string)parse_url((string)$target, PHP_URL_QUERY);
+            $loc  = ($path !== '' && str_starts_with($path, '/') && !str_starts_with($path, '//'))
+                ? $path . ($qs !== '' ? '?' . $qs : '')
+                : '/dashboard';
+            header('Location: ' . $loc, true, 303);
+            return true;
+        } catch (\Throwable $inner) {
+            error_log('[self-heal] ' . $inner->getMessage());
+            return false;
         }
     }
 }

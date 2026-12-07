@@ -86,3 +86,9 @@ Immer `CREATE TABLE IF NOT EXISTS` mit Prefix-Platzhalter in der SQL-Datei.
 - [[01-architecture/domains]]
 - [[01-architecture/multi-tenant-and-domains]]
 - [[02-api/mobile-api]]
+
+## Schema-Selbstheilung (seit 2026-12-07)
+- `MigrationService::repairSchema()` ergänzt fehlende Tenant-Tabellen/-Spalten/-Indizes aus `tenant_schema.sql` + `migrations/`
+  (nur additiv, keine Daten, keine Fremdschlüssel). Läuft vorbeugend einmal pro Tenant/Migrationsstand und reaktiv bei
+  SQL-Fehler 1054/1146. Details: `10-bugs/known-bugs.md` (Storno Hundeschule).
+- Achtung: `tenant_schema.sql` (Stand 023) setzt `db_version = 48` → neue Tenants überspringen 024–048; die Selbstheilung fängt das ab.

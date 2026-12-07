@@ -445,6 +445,28 @@ class MobileApiController
         );
         error_log($logMsg);
 
+        /* Schema-Selbstheilung bei fehlender Spalte/Tabelle (max. alle 10 Min.
+         * pro Tenant). Antwortformat bleibt unverändert; der nächste Aufruf
+         * der App läuft dann gegen das reparierte Schema. */
+        try {
+            $errno = 0;
+            for ($x = $e; $x !== null; $x = $x->getPrevious()) {
+                if ($x instanceof \PDOException && isset($x->errorInfo[1])) { $errno = (int)$x->errorInfo[1]; break; }
+            }
+            if (in_array($errno, [1054, 1146], true) && $prefix !== '') {
+                $dir  = STORAGE_PATH . '/cache';
+                if (!is_dir($dir)) { @mkdir($dir, 0755, true); }
+                $lock = $dir . '/schema_heal_' . preg_replace('/\W/', '', $prefix) . '.txt';
+                if (!is_file($lock) || (time() - (int)@filemtime($lock)) >= 600) {
+                    @touch($lock);
+                    $fixed = (new \App\Services\MigrationService($this->db))->repairSchema();
+                    error_log("[MobileApi] self-heal after {$errno}: fixed={$fixed}");
+                }
+            }
+        } catch (\Throwable $healEx) {
+            error_log('[MobileApi] self-heal failed: ' . $healEx->getMessage());
+        }
+
         $msg = $e->getMessage() . ' in ' . basename($e->getFile()) . ':' . $e->getLine();
         $this->error('500 Internal Error: ' . $msg, 500);
     }
