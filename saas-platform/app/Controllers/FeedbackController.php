@@ -29,47 +29,64 @@ class FeedbackController extends Controller
 
         $filter   = $_GET['filter'] ?? 'all';
         $category = $_GET['category'] ?? '';
+        $q        = trim((string)($_GET['q'] ?? ''));
         $page     = max(1, (int)($_GET['page'] ?? 1));
-        $perPage  = 20;
+        $perPage  = 40;
         $offset   = ($page - 1) * $perPage;
 
         $where  = [];
         $bind   = [];
+        $unreadExpr = "(f.is_read = 0 OR EXISTS (SELECT 1 FROM feedback_replies ur WHERE ur.feedback_id = f.id AND ur.sender_type = 'tenant' AND ur.is_read = 0))";
 
         if ($filter === 'unread') {
-            $where[] = 'f.is_read = 0';
+            $where[] = $unreadExpr;
+        } elseif ($filter === 'open') {
+            $where[] = "COALESCE(f.status, 'open') IN ('open', 'in_progress')";
+        } elseif ($filter === 'done') {
+            $where[] = "f.status IN ('resolved', 'closed')";
         }
         if ($category && in_array($category, ['bug', 'feature', 'praise', 'other'], true)) {
             $where[] = 'f.category = ?';
             $bind[]  = $category;
         }
+        if ($q !== '') {
+            $where[] = '(t.practice_name LIKE ? OR f.tenant_name LIKE ? OR f.email LIKE ? OR f.message LIKE ? OR f.subject LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($bind, $like, $like, $like, $like, $like);
+        }
 
         $whereSQL = $where ? 'WHERE ' . implode(' AND ', $where) : '';
 
         $total = (int)$this->db->fetchColumn(
-            "SELECT COUNT(*) FROM feedback f {$whereSQL}", $bind
+            "SELECT COUNT(*) FROM feedback f LEFT JOIN tenants t ON t.id = f.tenant_id {$whereSQL}", $bind
         );
 
+        /* Messenger-Liste: letzte Nachricht des Verlaufs, Zeitpunkt, ungelesene Praxis-Nachrichten */
         $items = $this->db->fetchAll(
-            "SELECT f.*, t.practice_name, t.status AS tenant_status
+            "SELECT f.*, t.practice_name, t.status AS tenant_status,
+                    lr.message AS last_message, lr.sender_type AS last_sender, lr.created_at AS last_reply_at,
+                    lr.attachment_flag AS last_has_attachment,
+                    (SELECT COUNT(*) FROM feedback_replies ur WHERE ur.feedback_id = f.id AND ur.sender_type = 'tenant' AND ur.is_read = 0)
+                        + (CASE WHEN f.is_read = 0 THEN 1 ELSE 0 END) AS unread_count
              FROM feedback f
              LEFT JOIN tenants t ON t.id = f.tenant_id
+             LEFT JOIN (
+                 SELECT r.feedback_id, r.message, r.sender_type, r.created_at, 0 AS attachment_flag
+                 FROM feedback_replies r
+                 JOIN (SELECT feedback_id, MAX(id) AS max_id FROM feedback_replies GROUP BY feedback_id) m ON m.max_id = r.id
+             ) lr ON lr.feedback_id = f.id
              {$whereSQL}
-             ORDER BY f.created_at DESC
+             ORDER BY COALESCE(lr.created_at, f.created_at) DESC
              LIMIT {$perPage} OFFSET {$offset}",
             $bind
         );
 
-        $unreadCount = (int)$this->db->fetchColumn(
-            "SELECT COUNT(*) FROM feedback WHERE is_read = 0"
-        );
+        $unreadCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback f WHERE {$unreadExpr}");
 
         $stats = [
-            'total'   => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback"),
-            'unread'  => $unreadCount,
-            'bug'     => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback WHERE category = 'bug'"),
-            'feature' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback WHERE category = 'feature'"),
-            'praise'  => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback WHERE category = 'praise'"),
+            'total'  => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback"),
+            'unread' => $unreadCount,
+            'open'   => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback WHERE COALESCE(status, 'open') IN ('open', 'in_progress')"),
         ];
 
         $this->render('admin/feedback/index.twig', [
@@ -77,6 +94,7 @@ class FeedbackController extends Controller
             'stats'        => $stats,
             'filter'       => $filter,
             'category'     => $category,
+            'q'            => $q,
             'page'         => $page,
             'per_page'     => $perPage,
             'total'        => $total,
@@ -186,13 +204,26 @@ class FeedbackController extends Controller
         $id      = (int)($params['id'] ?? 0);
         $message = trim($_POST['reply_message'] ?? '');
 
-        if ($message === '' || $id === 0) {
+        /* Optionaler Anhang (Bild/PDF) aus dem Messenger-Eingabefeld */
+        $att = null;
+        try {
+            $att = $this->saveUpload('reply_file');
+        } catch (\RuntimeException $e) {
+            $this->session->flash('error', $e->getMessage());
+            $this->redirect('/admin/feedback/' . $id);
+            return;
+        }
+        if ($att !== null && !$this->ensureReplyAttachmentColumns()) {
+            $att = null;
+        }
+
+        if (($message === '' && $att === null) || $id === 0) {
             $this->session->flash('error', 'Nachricht darf nicht leer sein.');
             $this->redirect('/admin/feedback/' . $id);
             return;
         }
 
-        $this->storeAdminReply($id, $message);
+        $this->storeAdminReply($id, $message, $att);
 
         $this->session->flash('success', 'Antwort gesendet. ' . $this->lastDelivery['summary']);
         $this->redirect('/admin/feedback/' . $id);

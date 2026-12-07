@@ -1,146 +1,85 @@
 {% extends 'layouts/base.twig' %}
 
 {% block content %}
-{% import 'admin/_macros.twig' as ui %}
-{# ── Stats row ── #}
-<div class="row g-3 mb-3">
-    <div class="col-6 col-md-3">
-        <div class="card text-center">
-            <div class="card-body p-3">
-                <div class="h3 fw-700 mb-0">{{ stats.total }}</div>
-                <div class="text-muted fs-xs">Gesamt</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card text-center">
-            <div class="card-body p-3">
-                <div class="h3 fw-700 mb-0" style="color:#a78bfa;">{{ stats.unread }}</div>
-                <div class="text-muted fs-xs">Ungelesen</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card text-center">
-            <div class="card-body p-3">
-                <div class="h3 fw-700 mb-0 text-danger">{{ stats.bug }}</div>
-                <div class="text-muted fs-xs">🐛 Bugs</div>
-            </div>
-        </div>
-    </div>
-    <div class="col-6 col-md-3">
-        <div class="card text-center">
-            <div class="card-body p-3">
-                <div class="h3 fw-700 mb-0 text-success">{{ stats.praise }}</div>
-                <div class="text-muted fs-xs">⭐ Lob</div>
-            </div>
-        </div>
-    </div>
-</div>
+{% include 'admin/feedback/_messenger_css.twig' %}
+{% set typeLabels = {'bug':'Fehler','feature':'Wunsch','support':'Support','question':'Frage','praise':'Lob','other':'Sonstiges'} %}
+{% set typeIcons = {'bug':'🐛','feature':'💡','support':'🆘','question':'❓','praise':'⭐','other':'💬'} %}
+{% set sLabels   = {'open':'Offen','in_progress':'In Arbeit','resolved':'Erledigt','closed':'Geschlossen'} %}
 
-{# ── Filter bar ── #}
-<div class="card mb-3">
-    <div class="card-header d-flex align-items-center justify-content-between gap-2 flex-wrap py-2 px-3">
-        <div class="d-flex gap-2 flex-wrap">
-            <a href="/admin/feedback" class="btn btn-sm {% if filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">Alle</a>
-            <a href="/admin/feedback?filter=unread" class="btn btn-sm {% if filter == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
-                Ungelesen {% if stats.unread > 0 %}<span class="badge ms-1 bg-primary fs-nano">{{ stats.unread }}</span>{% endif %}
-            </a>
-            <a href="/admin/feedback?category=bug" class="btn btn-sm {% if category == 'bug' %}btn-danger{% else %}btn-outline-secondary{% endif %}">🐛 Bug</a>
-            <a href="/admin/feedback?category=feature" class="btn btn-sm {% if category == 'feature' %}btn-primary{% else %}btn-outline-secondary{% endif %}">💡 Feature</a>
-            <a href="/admin/feedback?category=praise" class="btn btn-sm {% if category == 'praise' %}btn-success{% else %}btn-outline-secondary{% endif %}">⭐ Lob</a>
-            <a href="/admin/feedback?category=other" class="btn btn-sm {% if category == 'other' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">💬 Sonstiges</a>
+<div class="fbm-wrap">
+    <div class="fbm-head">
+        <div>
+            <h1 class="fbm-title">Nachrichten</h1>
+            <div class="fbm-sub">{{ stats.open }} offen{% if stats.unread > 0 %} · <strong>{{ stats.unread }} ungelesen</strong>{% endif %}</div>
         </div>
-        <div class="d-flex gap-2">
+        <div class="fbm-head-actions">
             {% if stats.unread > 0 %}
-            <form method="POST" action="/admin/feedback/mark-all-read" class="mb-0">
+            <form method="POST" action="/admin/feedback/mark-all-read" class="m-0">
                 {{ csrf_field()|raw }}
-                <button class="btn btn-sm btn-outline-secondary">✓ Alle gelesen</button>
+                <button class="fbm-icon-btn" title="Alle als gelesen markieren">✓✓</button>
             </form>
             {% endif %}
-            <a href="/admin/feedback/broadcast" class="btn btn-sm btn-primary">
-                📢 Massen-Nachricht
-            </a>
+            <a href="/admin/feedback/broadcast" class="fbm-icon-btn" title="Nachricht an alle Praxen">📢</a>
         </div>
     </div>
-</div>
 
-{# ── Table ── #}
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover table-sm mb-0">
-            <thead>
-                <tr>
-                    <th class="px-3" style="width:28%">Von</th>
-                    <th style="width:8%">Typ</th>
-                    <th style="width:9%">Status</th>
-                    <th>Nachricht</th>
-                    <th style="width:9%">Plattform</th>
-                    <th style="width:11%">Datum</th>
-                    <th style="width:5%"></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for item in items %}
-                <tr class="{% if not item.is_read %}table-active border-start border-3 border-primary{% endif %}">
-                    <td class="px-4">
-                        <div class="fw-600 fs-sm">{{ item.practice_name ?? item.tenant_name ?? 'Anonym' }}{{ ui.state(item.tenant_status ?? '') }}</div>
-                        {% if item.email %}<div class="text-muted fs-xs">{{ item.email }}</div>{% endif %}
-                    </td>
-                    <td>
-                        {% set typeIcons = {'bug':'🐛','feature':'💡','support':'🆘','question':'❓','praise':'⭐','other':'💬'} %}
-                        <span class="text-muted fs-xs">{{ typeIcons[item.type ?? item.category] ?? '💬' }} {{ item.type ?? item.category }}</span>
-                    </td>
-                    <td>
-                        {% set sColors = {'open':'warning','in_progress':'primary','resolved':'success','closed':'secondary'} %}
-                        {% set sLabels = {'open':'Offen','in_progress':'Läuft','resolved':'Fertig','closed':'Zu'} %}
-                        {% set st = item.status ?? 'open' %}
-                        <span class="badge bg-{{ sColors[st] ?? 'secondary' }} bg-opacity-75 fs-nano">{{ sLabels[st] ?? st }}</span>
-                    </td>
-                    <td style="max-width:280px;">
-                        <div class="text-muted fs-sm text-truncate">
-                            {% if item.attachment_path %}<span title="Mit Anhang">📎</span> {% endif %}{{ item.message }}
-                        </div>
-                    </td>
-                    <td>
-                        <span class="badge bg-secondary bg-opacity-50 fs-nano">{{ item.platform ?? 'web' }}</span>
-                        {% if item.app_version %}<div class="text-muted fs-nano">v{{ item.app_version }}</div>{% endif %}
-                    </td>
-                    <td class="text-muted text-nowrap fs-sm">{{ item.created_at|date('d.m.Y') }}<br><span class="fs-xs">{{ item.created_at|date('H:i') }}</span></td>
-                    <td>
-                        <a href="/admin/feedback/{{ item.id }}" class="btn btn-sm btn-outline-secondary" title="Ansehen">
-                            <svg class="sa-icon"><use href="/sa/icons/sprite.svg#eye"></use></svg>
-                        </a>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" class="text-center text-muted py-5">
-                    <svg class="sa-icon sa-icon-3x mb-2 d-block mx-auto opacity-25"><use href="/sa/icons/sprite.svg#message-square"></use></svg>
-                    Noch kein Feedback eingegangen.
-                </td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <form method="GET" action="/admin/feedback" class="fbm-search">
+        <input type="hidden" name="filter" value="{{ filter }}">
+        <input type="search" name="q" value="{{ q }}" placeholder="Praxis oder Nachricht suchen …" aria-label="Suchen">
+    </form>
+
+    <div class="fbm-chips">
+        {% for key, label in {'all':'Alle','unread':'Ungelesen','open':'Offen','done':'Erledigt'} %}
+        <a href="/admin/feedback?filter={{ key }}{% if q %}&q={{ q|url_encode }}{% endif %}" class="fbm-chip {% if filter == key %}is-active{% endif %}">
+            {{ label }}{% if key == 'unread' and stats.unread > 0 %} <span class="fbm-chip-count">{{ stats.unread }}</span>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+
+    <div class="fbm-list">
+        {% for item in items %}
+            {% set name = item.practice_name ?? item.tenant_name ?? 'Anonym' %}
+            {% set st = item.status ?? 'open' %}
+            {% set unread = (item.unread_count ?? 0) > 0 %}
+            {% set lastAt = item.last_reply_at ?? item.created_at %}
+            {% set preview = item.last_message ?? item.message %}
+            <a href="/admin/feedback/{{ item.id }}" class="fbm-row {% if unread %}is-unread{% endif %}">
+                <div class="fbm-avatar" style="--h: {{ (name|length * 47) % 360 }};">{{ name|first|upper }}</div>
+                <div class="fbm-row-main">
+                    <div class="fbm-row-top">
+                        <span class="fbm-name">{{ name }}</span>
+                        <span class="fbm-time">
+                            {% if lastAt|date('Y-m-d') == 'now'|date('Y-m-d') %}{{ lastAt|date('H:i') }}
+                            {% elseif lastAt|date('Y') == 'now'|date('Y') %}{{ lastAt|date('d.m.') }}
+                            {% else %}{{ lastAt|date('d.m.y') }}{% endif %}
+                        </span>
+                    </div>
+                    <div class="fbm-row-bottom">
+                        <span class="fbm-preview">
+                            {% if item.last_sender == 'admin' %}<span class="fbm-you">Du:</span> {% endif %}
+                            {% if not item.last_message and item.attachment_path %}📎 {% endif %}{{ preview|striptags|slice(0, 140) }}
+                        </span>
+                        {% if unread %}<span class="fbm-badge">{{ item.unread_count }}</span>{% endif %}
+                    </div>
+                    <div class="fbm-meta">
+                        <span class="fbm-status fbm-status--{{ st }}">{{ sLabels[st] ?? st }}</span>
+                        <span>{{ typeIcons[item.type ?? item.category] ?? '💬' }} {{ item.subject ?: (typeLabels[item.type ?? item.category] ?? (item.type ?? item.category)) }}</span>
+                    </div>
+                </div>
+            </a>
+        {% else %}
+            <div class="fbm-empty">
+                <div style="font-size:2.4rem;">💬</div>
+                {% if filter != 'all' or q %}Keine Nachrichten für diesen Filter.{% else %}Noch keine Nachrichten.{% endif %}
+            </div>
+        {% endfor %}
     </div>
 
     {% if total_pages > 1 %}
-    <div class="card-footer d-flex align-items-center justify-content-between py-2 px-4">
-        <span class="text-muted fs-sm">{{ total }} Einträge gesamt</span>
-        <nav>
-            <ul class="pagination pagination-sm mb-0">
-                {% if page > 1 %}
-                <li class="page-item"><a class="page-link" href="?page={{ page - 1 }}&filter={{ filter }}&category={{ category }}">‹</a></li>
-                {% endif %}
-                {% for p in 1..total_pages %}
-                <li class="page-item {% if p == page %}active{% endif %}">
-                    <a class="page-link" href="?page={{ p }}&filter={{ filter }}&category={{ category }}">{{ p }}</a>
-                </li>
-                {% endfor %}
-                {% if page < total_pages %}
-                <li class="page-item"><a class="page-link" href="?page={{ page + 1 }}&filter={{ filter }}&category={{ category }}">›</a></li>
-                {% endif %}
-            </ul>
-        </nav>
+    <div class="fbm-pager">
+        {% if page > 1 %}<a href="?page={{ page - 1 }}&filter={{ filter }}&q={{ q|url_encode }}">‹ Neuere</a>{% else %}<span></span>{% endif %}
+        <span>Seite {{ page }} von {{ total_pages }}</span>
+        {% if page < total_pages %}<a href="?page={{ page + 1 }}&filter={{ filter }}&q={{ q|url_encode }}">Ältere ›</a>{% else %}<span></span>{% endif %}
     </div>
     {% endif %}
 </div>

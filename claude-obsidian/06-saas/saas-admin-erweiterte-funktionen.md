@@ -45,3 +45,14 @@ On-Premise-Betrieb, Features + Offline-Tage werden im Lizenz-Token mitgegeben.
 - [[06-saas/plan-system]]
 - [[06-saas/saas-platform-overview]]
 - [[08-billing/billing-and-stripe]]
+
+## Support-Nachrichten im Messenger-Stil (seit 2026-12-07)
+- `/admin/feedback` = Gesprächsliste wie ein Messenger: Avatar (Initiale, Farbe aus Namenslänge), Praxis, letzte Nachricht
+  („Du:“ bei eigener), Uhrzeit/Datum, Zähler ungelesen (Erstnachricht ungelesen + ungelesene Praxis-Antworten), Status-Chip, Betreff.
+  Suche (`q`: Praxis, E-Mail, Betreff, Text) und Filter-Chips Alle/Ungelesen/Offen/Erledigt. Sortierung nach letzter Aktivität.
+  Statistik-Kacheln und Kategorie-Filter entfallen; Massen-Nachricht = 📢-Knopf.
+- `/admin/feedback/{id}` = Chat: Kopfzeile mit Status-Auswahl (sendet sofort, behält interne Notiz), Sprechblasen mit
+  Tagestrennern, ✓✓ (blau = gelesen), Anhänge als Vorschau. Eingabe unten mit 📎 (`reply_file`, gleiche Prüfung wie Support-Bubble,
+  `saveUpload`), Strg/Cmd+Enter sendet. Details (E-Mail, Plattform, Seite, interne Notiz, Löschen) eingeklappt.
+- CSS: `templates/admin/feedback/_messenger_css.twig` (Bootstrap-Variablen, hell/dunkel). Getestet mit Test-DB (Migrationen 001/011/069–074)
+  und Screenshots bei 412 px.
