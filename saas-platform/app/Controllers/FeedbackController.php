@@ -107,13 +107,26 @@ class FeedbackController extends Controller
     {
         $this->requireAuth();
         $id   = (int)($params['id'] ?? 0);
-        $item = $this->db->fetch(
-            "SELECT f.*, t.practice_name, t.status AS tenant_status, t.email AS tenant_email
-             FROM feedback f
-             LEFT JOIN tenants t ON t.id = f.tenant_id
-             WHERE f.id = ?",
-            [$id]
-        );
+        try {
+            /* inkl. Tarif + Tenant-Kennung für "Für Claude kopieren" */
+            $item = $this->db->fetch(
+                "SELECT f.*, t.practice_name, t.status AS tenant_status, t.email AS tenant_email,
+                        t.tid AS tenant_tid, p.name AS plan_name, p.slug AS plan_slug
+                 FROM feedback f
+                 LEFT JOIN tenants t ON t.id = f.tenant_id
+                 LEFT JOIN plans p ON p.id = t.plan_id
+                 WHERE f.id = ?",
+                [$id]
+            );
+        } catch (\Throwable) {
+            $item = $this->db->fetch(
+                "SELECT f.*, t.practice_name, t.status AS tenant_status, t.email AS tenant_email
+                 FROM feedback f
+                 LEFT JOIN tenants t ON t.id = f.tenant_id
+                 WHERE f.id = ?",
+                [$id]
+            );
+        }
         if (!$item) {
             $this->session->flash('error', 'Feedback nicht gefunden.');
             $this->redirect('/admin/feedback');

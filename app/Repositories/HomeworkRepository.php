@@ -253,7 +253,7 @@ class HomeworkRepository
                 $data['therapist_notes'] ?? null,
             ]
         );
-        return $this->db->lastInsertId();
+        return (int)$this->db->lastInsertId();
     }
 
     public function updateTemplate(int $id, array $data): bool

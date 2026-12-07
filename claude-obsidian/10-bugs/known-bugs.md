@@ -1468,3 +1468,11 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
   war mit ihm versteckt → leere Seite.
 - Fix: `</div>` an der richtigen Stelle, überzähliges entfernt. Lokal per Playwright geprüft (Textfeld sichtbar, Integrationen ok).
 - Merke: Beim Auskommentieren mit `{# … #}` darauf achten, dass keine schließenden Tags mit auskommentiert werden.
+
+## Neu 2026-12-07 – Übungsvorlage (Hausaufgaben-Template) speichern „nicht möglich“
+- Meldung einer Hundeschule: „Speichern des ausgefüllten Template nicht möglich“.
+- Ursache (sehr wahrscheinlich): `HomeworkRepository::createTemplate(): int` gab `lastInsertId()` (string) zurück → bei
+  strict_types TypeError NACH dem INSERT → Controller fing ihn ab und zeigte „Template konnte nicht gespeichert werden“
+  (Vorlage war trotzdem angelegt). Fix: `(int)`-Cast (gleicher Fehler war in Zeile 117 schon früher behoben).
+- Projektweit nach `int`-Methoden mit `lastInsertId()`/`db->insert()` ohne Cast gesucht: keine weiteren Treffer.
+- E-Mail-/PDF-Vorlagen: Speicherweg geprüft (Formulare, erlaubte Felder) – kein Fehler gefunden.

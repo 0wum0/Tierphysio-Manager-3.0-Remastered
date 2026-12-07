@@ -29,6 +29,7 @@
                 {% if item.user_name %} · {{ item.user_name }}{% endif %}
             </div>
         </div>
+        <button type="button" class="fbm-copy" id="fbm-copy" title="Meldung mit allen Infos kopieren – zum Einfügen im Claude-Chat">📋 <span>Für Claude kopieren</span></button>
         <form method="POST" action="/admin/feedback/{{ item.id }}/status" class="m-0">
             {{ csrf_field()|raw }}
             <input type="hidden" name="admin_note" value="{{ item.admin_note ?? '' }}">
@@ -118,8 +119,70 @@
     </details>
 </div>
 
+
+{# ── Kopiertext für den Claude-Chat (alle wichtigen Infos, keine E-Mail-Adressen) ── #}
+{% set tplabel = typeLabels[item.type ?? item.category] ?? (item.type ?? item.category ?? '–') %}
+{% set report %}
+TheraPano Support-Meldung #{{ item.id }} – bitte untersuchen und beheben
+==================================================
+Praxis/Hundeschule: {{ name }}
+Tenant-ID: {{ item.tenant_id ?? '–' }}{% if item.tenant_tid ?? false %} · Kennung: {{ item.tenant_tid }}{% endif %} · Konto-Status: {{ item.tenant_status ?? '–' }}
+Tarif: {{ item.plan_name ?? '–' }}{% if item.plan_slug ?? false %} ({{ item.plan_slug }}){% endif %}
+
+Art: {{ tplabel }}{% if item.subject %} – {{ item.subject }}{% endif %}
+
+Gemeldet von: {{ item.user_name ?: '–' }}
+Plattform: {{ item.platform ?: 'web' }}{% if item.app_version %} · App-Version {{ item.app_version }}{% endif %}
+
+Seite: {% if item.current_url %}https://app.therapano.de{{ item.current_url }}{% else %}–{% endif %}
+
+Eingegangen: {{ item.created_at|date('d.m.Y H:i') }} · Ticket-Status: {{ statusLabels[st] ?? st }}
+{% if item.rating %}Bewertung: {{ item.rating }}/5
+{% endif %}
+{% if item.attachment_path %}Anhang zur Meldung: ja ({{ item.attachment_path|split('.')|last|lower }}) – Screenshot bitte zusätzlich in den Chat einfügen
+{% endif %}
+
+Nachricht:
+{{ item.message }}
+{% if replies|length %}
+
+Verlauf:
+{% for reply in replies %}
+[{{ reply.created_at|date('d.m.Y H:i') }}] {{ reply.sender_type == 'admin' ? 'Support' : (reply.sender_name ?: name) }}: {{ reply.message ?: '' }}{% if reply.attachment_path is defined and reply.attachment_path %} [Anhang: {{ reply.attachment_name ?: 'Datei' }}]{% endif %}
+
+{% endfor %}
+{% endif %}
+{% if item.admin_note %}
+
+Interne Notiz: {{ item.admin_note }}
+{% endif %}
+{% endset %}
+<textarea id="fbm-report" hidden readonly aria-hidden="true">{{ report|trim }}</textarea>
+
 <script>
 (function () {
+    /* "Für Claude kopieren" */
+    var copyBtn = document.getElementById('fbm-copy');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+        var text = document.getElementById('fbm-report').value.replace(/\n{3,}/g, '\n\n');
+        function done(ok) {
+            var span = copyBtn.querySelector('span');
+            span.textContent = ok ? 'Kopiert ✓' : 'Kopieren fehlgeschlagen';
+            copyBtn.classList.toggle('is-done', ok);
+            setTimeout(function () { span.textContent = 'Für Claude kopieren'; copyBtn.classList.remove('is-done'); }, 2200);
+        }
+        function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = text; ta.style.cssText = 'position:fixed;top:-1000px;opacity:0;';
+            document.body.appendChild(ta); ta.select();
+            var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+            ta.remove(); done(ok);
+        }
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+        } else { fallback(); }
+    });
+
     var t = document.getElementById('fbm-thread');
     if (t) t.scrollTop = t.scrollHeight;
     var input = document.getElementById('fbm-input');

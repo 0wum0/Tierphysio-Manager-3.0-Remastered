@@ -56,3 +56,10 @@ On-Premise-Betrieb, Features + Offline-Tage werden im Lizenz-Token mitgegeben.
   `saveUpload`), Strg/Cmd+Enter sendet. Details (E-Mail, Plattform, Seite, interne Notiz, Löschen) eingeklappt.
 - CSS: `templates/admin/feedback/_messenger_css.twig` (Bootstrap-Variablen, hell/dunkel). Getestet mit Test-DB (Migrationen 001/011/069–074)
   und Screenshots bei 412 px.
+
+### „Für Claude kopieren“ (seit 2026-12-07)
+- Im geöffneten Feedback-Gespräch (`admin/feedback/show.twig`) kopiert ein Knopf die Meldung als Klartext: Praxis, Tenant-ID,
+  Kennung (tid), Konto-Status, Tarif, Art/Betreff, Melder, Plattform/App-Version, Seite (volle URL), Datum, Ticket-Status,
+  Anhang-Hinweis, Nachricht, kompletten Verlauf, interne Notiz. Keine E-Mail-Adressen.
+- `FeedbackController::show()` lädt dafür zusätzlich `tenants.tid` und `plans.name/slug` (Fallback-Query ohne Join bei Fehler).
+- Kopieren über `navigator.clipboard`, Fallback `execCommand('copy')`.
