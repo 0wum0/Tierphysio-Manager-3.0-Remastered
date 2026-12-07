@@ -253,12 +253,20 @@
                     <div class="text-sm" style="color:var(--bs-secondary-color);margin-top:0.25rem;font-size:0.72rem;">
                         Bestimmt, welchem Monat der Umsatz zugeordnet wird (steuerrelevant).
                     </div>
+                    <label class="text-sm" style="display:block;margin:0.6rem 0 0.25rem;color:var(--bs-secondary-color);">Bezahlt per</label>
+                    <select name="payment_method" class="form-control">
+                        <option value="rechnung" {{ (invoice.payment_method ?? 'rechnung') != 'bar' ? 'selected' : '' }}>Überweisung (Rechnung)</option>
+                        <option value="bar" {{ (invoice.payment_method ?? '') == 'bar' ? 'selected' : '' }}>Bar</option>
+                    </select>
+                    <div class="text-sm" style="color:var(--bs-secondary-color);margin-top:0.25rem;font-size:0.72rem;">
+                        „Bar“ verbucht die Rechnung bei den Barzahlungen – ohne Storno, Rechnungsnummer bleibt.
+                    </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm w-full">{{ t('common.save') }}</button>
             </form>
             {% if invoice.status == 'paid' and invoice.paid_at %}
             <div class="text-sm" style="color:var(--bs-secondary-color);">
-                ✅ Bezahlt am <strong>{{ invoice.paid_at|date('d.m.Y') }}</strong>
+                ✅ Bezahlt am <strong>{{ invoice.paid_at|date('d.m.Y') }}</strong>{% if (invoice.payment_method ?? '') == 'bar' %} (bar){% endif %}
                 — Umsatz zählt zu {{ invoice.paid_at|date('m/Y') }}
             </div>
             {% endif %}

@@ -429,6 +429,12 @@ class InvoiceController extends Controller
 
         $this->invoiceService->updateStatus((int)$params['id'], $status, $paidAt);
 
+        /* Zahlungsart beim Zahlungseingang: „bar“ verbucht die Rechnung bei Barzahlungen (ohne Storno) */
+        $paidVia = (string)$this->post('payment_method', '');
+        if ($status === 'paid' && in_array($paidVia, ['rechnung', 'bar'], true)) {
+            $this->invoiceService->setPaymentMethod((int)$params['id'], $paidVia);
+        }
+
         /* ── Push-Notification: Besitzer bei Statusänderung / Bezahlung ── */
         try {
             $tenantId = $this->push->currentTenantId(); // crc32(prefix) — identisch zum Browser-JWT
@@ -507,6 +513,11 @@ class InvoiceController extends Controller
             : null;
 
         $this->invoiceService->updateStatus((int)$params['id'], $status, $paidAt);
+
+        $paidVia = (string)$this->post('payment_method', '');
+        if ($status === 'paid' && in_array($paidVia, ['rechnung', 'bar'], true)) {
+            $this->invoiceService->setPaymentMethod((int)$params['id'], $paidVia);
+        }
 
         if ($status === 'paid' && $invoice['patient_id']) {
             try {

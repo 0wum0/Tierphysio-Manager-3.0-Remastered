@@ -169,6 +169,22 @@ class InvoiceService
         }
     }
 
+    /**
+     * Zahlungsart beim Zahlungseingang festhalten (z. B. Rechnung verschickt, beim nächsten Termin bar bezahlt).
+     * Ändert nur, wie bezahlt wurde – Rechnungsnummer und Beträge bleiben, kein Storno nötig.
+     */
+    public function setPaymentMethod(int $id, string $method): void
+    {
+        if (!in_array($method, ['rechnung', 'bar'], true)) {
+            return;
+        }
+        try {
+            $this->invoiceRepository->update($id, ['payment_method' => $method]);
+        } catch (\Throwable) {
+            /* payment_method column not yet migrated — ignore */
+        }
+    }
+
     public function markEmailSent(int $id): void
     {
         $this->invoiceRepository->markEmailSent($id);

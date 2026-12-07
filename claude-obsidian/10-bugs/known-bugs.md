@@ -1426,3 +1426,9 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
   (bestehende Felder unverändert). `guard()` setzt das Präfix ausdrücklich; Abhaken prüft, dass die Aufgabe zum Plan gehört (404).
   Lokal getestet (Häkchen aus DB erscheinen, Abhaken speichert, fehlende Tabelle wird angelegt). Ursache live nicht direkt
   nachgewiesen (kein DB-Zugriff). Portal-App 2.0.3+10 zeigt den Fehlertext beim Abhaken an.
+
+## Neu 2026-12-07 – Rechnung verschickt, beim nächsten Termin bar bezahlt
+- Wunsch Praxis: offene Rechnung als Barzahlung verbuchen, ohne Storno.
+- Rechnungsdetail → Status „Bezahlt“ zeigt jetzt „Bezahlt per: Überweisung (Rechnung) / Bar“. `InvoiceController::updateStatus` und
+  `updateStatusInline` übernehmen `payment_method` (nur `rechnung|bar`, nur bei Status paid) über `InvoiceService::setPaymentMethod`.
+  Statistik/DATEV/Steuer-Export zählen danach automatisch unter Bar (`payment_method = 'bar'`). Rechnungsnummer und Beträge bleiben.
