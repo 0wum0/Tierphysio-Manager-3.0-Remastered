@@ -366,6 +366,72 @@ class FeedbackController
     }
 
     /**
+     * POST /feedback/{id}/status — Praxis markiert eigene Anfrage als erledigt oder öffnet sie wieder.
+     * Body: status=resolved|open. Legt zusätzlich eine kurze Verlaufsnotiz an, damit der Support es sieht.
+     */
+    public function setStatus(array $params = []): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+
+        $user = Auth::user();
+        if (!$user) {
+            http_response_code(401);
+            echo json_encode(['error' => 'Nicht authentifiziert.']);
+            return;
+        }
+        $token = (string)($this->post('_csrf_token') ?: ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
+        if (!$this->session->validateCsrfToken($token)) {
+            http_response_code(403);
+            echo json_encode(['error' => 'Ungültiger CSRF-Token.']);
+            return;
+        }
+
+        $feedbackId = (int)($params['id'] ?? 0);
+        $status     = (string)$this->post('status', '');
+        if ($feedbackId === 0 || !in_array($status, ['resolved', 'open'], true)) {
+            http_response_code(422);
+            echo json_encode(['error' => 'Ungültiger Status.']);
+            return;
+        }
+
+        $tenantId = $this->resolveTenantInfo()['tenant_id'];
+        try {
+            $pdo = $this->getSaasDb();
+            if ($pdo === null) {
+                http_response_code(500);
+                echo json_encode(['error' => 'Datenbankfehler.']);
+                return;
+            }
+            $check = $pdo->prepare("SELECT status, type FROM feedback WHERE id = ? AND tenant_id = ? LIMIT 1");
+            $check->execute([$feedbackId, $tenantId]);
+            $row = $check->fetch();
+            if (!$row || ($row['type'] ?? '') === 'broadcast') {
+                http_response_code(403);
+                echo json_encode(['error' => 'Kein Zugriff.']);
+                return;
+            }
+            if (($row['status'] ?? '') === $status) {
+                echo json_encode(['success' => true, 'status' => $status, 'reply' => null]);
+                return;
+            }
+
+            $pdo->prepare("UPDATE feedback SET status = ? WHERE id = ?")->execute([$status, $feedbackId]);
+            $note = $status === 'resolved'
+                ? '✅ Als erledigt markiert – vielen Dank für die Hilfe!'
+                : '🔄 Anfrage wieder geöffnet.';
+            $pdo->prepare("INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message) VALUES (?, 'tenant', ?, ?)")
+                ->execute([$feedbackId, $user['name'] ?? 'Praxis', $note]);
+            $reply = $this->fetchReply($pdo, (int)$pdo->lastInsertId());
+
+            echo json_encode(['success' => true, 'status' => $status, 'reply' => $reply]);
+        } catch (\Throwable $e) {
+            error_log('[FeedbackController::setStatus] ' . $e->getMessage());
+            http_response_code(500);
+            echo json_encode(['error' => 'Status konnte nicht geändert werden.']);
+        }
+    }
+
+    /**
      * GET /feedback/history
      * Returns the last 10 feedback items (any status) for the current tenant.
      */
@@ -405,8 +471,10 @@ class FeedbackController
             } catch (\Throwable) {}
 
             $stmt = $pdo->prepare("
-                SELECT f.id, f.subject, f.type, f.status, f.created_at,
+                SELECT f.id, f.subject, f.type, f.status, f.priority, f.created_at,
                        f.unread_replies,
+                       COALESCE((SELECT MAX(r4.created_at) FROM feedback_replies r4 WHERE r4.feedback_id = f.id), f.created_at) AS last_at,
+                       (SELECT r5.sender_type FROM feedback_replies r5 WHERE r5.feedback_id = f.id ORDER BY r5.created_at DESC, r5.id DESC LIMIT 1) AS last_sender,
                        (SELECT COUNT(*) FROM feedback_replies r WHERE r.feedback_id = f.id) AS reply_count,
                        COALESCE(
                            (SELECT r2.message FROM feedback_replies r2 WHERE r2.feedback_id = f.id ORDER BY r2.created_at DESC LIMIT 1),

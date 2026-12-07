@@ -28,6 +28,33 @@ Das Feedback-System ist gleichzeitig das Support-System für Praxisinhaber, Ther
 - **Mit Chat-/Send-Bar**: `<body data-chat-bar="1">` → FAB rutscht auf `bottom: 5rem`
 - Alle Seiten über `layouts/base.twig` — nur für eingeloggte Nutzer sichtbar (`{% if current_user %}`)
 
+## Praxis-Messenger „Hilfe & Support“ (Neubau Dezember 2026)
+
+Aktives Theme `smart-tierphysio` bindet die Oberfläche über
+`templates/partials/support_messenger.twig` ein (vorher Inline-Block in `storage/themes/smart-tierphysio/layout.twig`).
+`templates/layouts/base.twig` (nicht aktives Standard-Layout) hat noch die alte Variante.
+
+- **FAB**: Verlauf-Button, beim Überfahren Text „Hilfe & Support“, Puls-Ring + Zähler bei ungelesenen Antworten.
+  Klick bei ungelesenen Antworten öffnet direkt „Meine Anfragen“. FAB wird ausgeblendet, solange das Fenster offen ist (`body.fbx-open`).
+- **Fenster**: Desktop schwebend unten rechts (420 px, per Knopf auf 760 px vergrößerbar, gemerkt in `localStorage tp_fb_wide`), Handy Vollbild.
+  Bootstrap-Modal `#feedback-modal`; Tab-IDs `fb-tab-new|inbox|news` unverändert (Glocke in der Topbar nutzt sie).
+- **Neue Anfrage**: Kategorie-Kacheln (Radio `type`), Priorität als Segment (Radio `priority`), Platzhalter/Tipp je Kategorie,
+  Zeichenzähler, mehrere Anhänge mit Vorschau (Auswahl, Drag & Drop, Strg+V), Entwurf in `localStorage tp_fb_draft`,
+  Strg+Enter sendet. Erste Datei geht mit `/feedback/submit`, weitere als Folge-Antworten. Nach dem Senden „Zur Unterhaltung →“ öffnet direkt den neuen Verlauf.
+- **Meine Anfragen**: Suche, Filter (Alle/Ungelesen/Offen/Erledigt mit Zählern), letzte Nachricht mit „Du:/Support:“, relative Zeit, Status-/Prioritäts-Pills.
+- **Unterhaltung**: gruppierte Blasen mit Avatar, Tagestrenner, Trenner „Neue Nachrichten“ (springt dorthin), Links klickbar, Bild-Lightbox
+  (Esc schließt nur die Vorschau), mehrere Anhänge (Auswahl/Drag & Drop/Einfügen), Schnellantworten, Enter sendet, Shift+Enter Zeilenumbruch,
+  „Unterhaltung kopieren“, **Als erledigt markieren / Wieder öffnen**. Offener Verlauf aktualisiert sich alle 8 s.
+- **Neuigkeiten**: Ankündigungen von TheraPano.de als Liste + Verlauf mit Antwortfeld.
+- Erfolgs-Toasts werden unterdrückt, solange das Fenster offen ist (würden sonst das Eingabefeld verdecken); Fehler-Toasts erscheinen.
+- `window.TPSupport.open('new'|'inbox'|'news', id?)` öffnet das Fenster von anderen Stellen aus.
+
+### Endpunkte (Praxis)
+- `GET /feedback/history` liefert zusätzlich (additiv) `priority`, `last_at` (letzte Aktivität), `last_sender` (`admin`/`tenant`).
+- **Neu** `POST /feedback/{id}/status` (`status=resolved|open`, CSRF) → `FeedbackController::setStatus`: nur eigene, keine Ankündigungen;
+  setzt Status und legt eine Verlaufsnotiz der Praxis an („✅ Als erledigt markiert …“ / „🔄 Anfrage wieder geöffnet.“), die der Support im Admin sieht
+  und die im Praxis-Chat als mittige Statuszeile erscheint. Kein Mail-Alarm.
+
 ## Formularfelder
 
 | Feld | Pflicht | Beschreibung |
@@ -101,3 +128,5 @@ Neue Felder (v069):
 - [ ] E-Mail-Benachrichtigung an Betreiber bei neuem Feedback
 - [ ] Filterschaltflächen im Admin für `status=open`, `type=support`, `priority=high`
 - [ ] Anhang-Preview im SaaS-Admin (derzeit nur externer Link)
+- [ ] `templates/layouts/base.twig` (Standard-Layout ohne Theme) auf `partials/support_messenger.twig` umstellen
+- [ ] Praxis-App (Flutter): Support-Chat an neue Funktionen angleichen (Erledigt/Wieder öffnen über `/feedback/{id}/status` braucht Mobile-API-Pendant)

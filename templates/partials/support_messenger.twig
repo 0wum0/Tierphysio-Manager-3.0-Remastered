@@ -1,0 +1,1156 @@
+{# ══════════════════════════════════════════════════════════════════════════
+   HILFE & SUPPORT — Praxis-Messenger (Chat-Bubble + Support-Nachrichten)
+   - FAB unten rechts mit Badge + Puls bei ungelesenen Antworten
+   - Fenster: Desktop als schwebendes Messenger-Fenster (vergrößerbar), Handy Vollbild
+   - Tabs: Neue Anfrage · Meine Anfragen · Neuigkeiten (IDs fb-tab-* bleiben gleich, Glocke nutzt sie)
+   - Anfragen: Suche, Filter, letzte Nachricht, relative Zeit, Status, Erledigt/Wieder öffnen
+   - Chat: Bilder-Vorschau (Lightbox), mehrere Anhänge, Drag & Drop, Einfügen aus Zwischenablage,
+           Schnellantworten, Links klickbar, "Neue Nachrichten"-Trenner, Verlauf kopieren
+   - Neue Anfrage: Kategorie-Kacheln, Priorität, Anhänge mit Vorschau, Entwurf wird gemerkt
+   Endpunkte: /feedback/submit, /history, /{id}/thread, /{id}/reply, /{id}/status
+   ══════════════════════════════════════════════════════════════════════════ #}
+<style>
+/* ── FAB ── */
+#feedback-fab-wrap { position:fixed !important;right:1.25rem;bottom:1.25rem;z-index:9999;pointer-events:none;transition:bottom .2s ease; }
+body[data-chat-bar="1"] #feedback-fab-wrap { bottom:5rem; }
+#feedback-fab { position:relative !important;pointer-events:auto;height:50px;min-width:50px;padding:0 !important;margin:0;border:0 !important;border-radius:999px;
+  display:flex !important;align-items:center;gap:0;cursor:pointer;color:#fff !important;outline:none;line-height:1;
+  background:linear-gradient(135deg,var(--bs-primary,#2563eb),#7c3aed) !important;box-shadow:0 8px 24px rgba(37,99,235,.38),0 2px 6px rgba(0,0,0,.18);
+  transition:transform .18s ease,box-shadow .18s ease; }
+#feedback-fab .fbx-fab-ico { width:50px;height:50px;display:grid;place-items:center;flex:none; }
+#feedback-fab .fbx-fab-label { max-width:0;overflow:hidden;white-space:nowrap;font-size:.84rem;font-weight:600;transition:max-width .25s ease,padding .25s ease;padding:0; }
+#feedback-fab:hover .fbx-fab-label,#feedback-fab:focus-visible .fbx-fab-label { max-width:160px;padding-right:1.1rem; }
+#feedback-fab:hover { transform:translateY(-2px);box-shadow:0 12px 30px rgba(37,99,235,.45),0 3px 8px rgba(0,0,0,.2); }
+#feedback-fab:active { transform:scale(.96); }
+#feedback-fab.has-unread::before { content:"";position:absolute;inset:-4px;border-radius:999px;border:2px solid rgba(239,68,68,.55);animation:fbx-pulse 1.8s ease-out infinite;pointer-events:none; }
+#fb-badge { position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#ef4444;color:#fff;font-size:.68rem;font-weight:700;
+  display:none;align-items:center;justify-content:center;border:2px solid var(--bs-body-bg,#0f172a);pointer-events:none;z-index:2; }
+@keyframes fbx-pulse { 0%{transform:scale(.95);opacity:1} 100%{transform:scale(1.25);opacity:0} }
+@media (max-width:600px) {
+  #feedback-fab-wrap { right:.9rem;bottom:.9rem; }
+  body[data-chat-bar="1"] #feedback-fab-wrap { bottom:4.5rem; }
+  #feedback-fab { height:46px;min-width:46px; } #feedback-fab .fbx-fab-ico { width:46px;height:46px; }
+  #feedback-fab:hover .fbx-fab-label { max-width:0;padding:0; }
+}
+@media (prefers-reduced-motion:reduce) { #feedback-fab.has-unread::before { animation:none; } }
+
+/* ── Fenster ── */
+.fbx-modal { --fx-bg:#0f1623;--fx-surface:#161f2e;--fx-surface2:#1d283a;--fx-line:rgba(255,255,255,.08);--fx-tx:#e7ecf3;--fx-dim:rgba(231,236,243,.58);
+  --fx-chat:#0b111b;--fx-dot:rgba(255,255,255,.035);--fx-them:#1f2a3c;--fx-me1:var(--bs-primary,#2563eb);--fx-me2:#4f46e5;--fx-accent:var(--bs-primary,#2563eb); }
+html[data-bs-theme="light"] .fbx-modal { --fx-bg:#ffffff;--fx-surface:#f6f8fc;--fx-surface2:#eef2f8;--fx-line:rgba(15,23,42,.09);--fx-tx:#0f172a;--fx-dim:rgba(15,23,42,.55);
+  --fx-chat:#f3f5fa;--fx-dot:rgba(15,23,42,.05);--fx-them:#ffffff; }
+.fbx-modal .modal-content { background:var(--fx-bg);color:var(--fx-tx);border:1px solid var(--fx-line);border-radius:1.15rem;overflow:hidden;display:flex;flex-direction:column;
+  box-shadow:0 24px 60px rgba(0,0,0,.35); }
+@media (min-width:768px) {
+  .fbx-modal .modal-dialog { margin:0 1.25rem 1.25rem auto;position:fixed;right:0;bottom:0;width:420px;max-width:calc(100vw - 2.5rem);height:min(720px,calc(100vh - 2.5rem));transition:width .25s ease,transform .3s ease !important; }
+  .fbx-modal.fade .modal-dialog { transform:translateY(24px) scale(.98); }
+  .fbx-modal.show .modal-dialog { transform:none; }
+  .fbx-modal .modal-content { height:100%; }
+  .fbx-modal.fbx-wide .modal-dialog { width:760px; }
+}
+@media (max-width:767.98px) { .fbx-modal .modal-content { border-radius:0 !important;border:0 !important;box-shadow:none; } }
+.fbx-modal .form-control,.fbx-modal .form-select { background:var(--fx-surface);border-color:var(--fx-line);color:var(--fx-tx); }
+.fbx-modal .form-control:focus,.fbx-modal .form-select:focus { background:var(--fx-surface);color:var(--fx-tx);border-color:var(--fx-accent);box-shadow:0 0 0 3px rgba(37,99,235,.18); }
+.fbx-modal ::placeholder { color:var(--fx-dim);opacity:1; }
+
+/* Kopf */
+.fbx-head { position:relative;padding:1rem 1rem .65rem;color:#fff;flex:none;
+  background:radial-gradient(120% 140% at 0% 0%,rgba(255,255,255,.18),transparent 55%),linear-gradient(135deg,var(--bs-primary,#2563eb),#7c3aed); }
+.fbx-head-top { display:flex;align-items:center;gap:.7rem; }
+.fbx-avs { display:flex;flex:none; }
+.fbx-avs span { width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.9rem;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.22);backdrop-filter:blur(4px); }
+.fbx-avs span + span { margin-left:-12px;background:rgba(255,255,255,.32); }
+.fbx-title { flex:1;min-width:0; }
+.fbx-title h6 { margin:0;font-weight:700;font-size:1rem;color:#fff; }
+.fbx-title small { display:flex;align-items:center;gap:.35rem;font-size:.72rem;opacity:.9;white-space:nowrap;overflow:hidden; }
+.fbx-title small span { overflow:hidden;text-overflow:ellipsis; }
+.fbx-title small i { width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.25);flex:none; }
+.fbx-hbtn { width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;transition:background .15s; }
+.fbx-hbtn:hover { background:rgba(255,255,255,.28); }
+@media (max-width:767.98px) { #fbx-expand,.fbx-foot .fbx-hint kbd { display:none; } .fbx-foot .fbx-hint { visibility:hidden; } }
+.fbx-tabs { display:flex;gap:.25rem;margin:.8rem 0 0;padding:.25rem;border-radius:.8rem;background:rgba(0,0,0,.18);list-style:none;border:0; }
+.fbx-tabs .nav-item { flex:1; }
+.fbx-tabs .nav-link { width:100%;border:0 !important;border-radius:.6rem !important;color:rgba(255,255,255,.85) !important;font-size:.78rem;font-weight:600;padding:.42rem .3rem;
+  display:flex;align-items:center;justify-content:center;gap:.35rem;background:transparent;white-space:nowrap;transition:background .15s,color .15s; }
+.fbx-tabs .nav-link:hover { background:rgba(255,255,255,.1); }
+.fbx-tabs .nav-link.active { background:#fff !important;color:#1e293b !important;box-shadow:0 2px 8px rgba(0,0,0,.15); }
+.fbx-tbadge { display:none;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#ef4444;color:#fff;font-size:.62rem;font-weight:700;align-items:center;justify-content:center; }
+#fb-news-badge { background:#a855f7; }
+
+/* Körper */
+.fbx-body { flex:1;min-height:0;display:flex;flex-direction:column; }
+.fbx-body > .tab-pane { flex:1;min-height:0;flex-direction:column; }
+.fbx-body > .tab-pane.active { display:flex; }
+.fbx-scroll { flex:1;min-height:0;overflow-y:auto;padding:1rem; }
+.fbx-scroll::-webkit-scrollbar,.fb-thread::-webkit-scrollbar { width:8px; }
+.fbx-scroll::-webkit-scrollbar-thumb,.fb-thread::-webkit-scrollbar-thumb { background:var(--fx-line);border-radius:8px; }
+.fbx-label { display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--fx-dim);margin:0 0 .4rem; }
+
+/* Neue Anfrage */
+.fbx-cats { display:grid;grid-template-columns:repeat(3,1fr);gap:.45rem;margin-bottom:1rem; }
+.fbx-modal.fbx-wide .fbx-cats { grid-template-columns:repeat(6,1fr); }
+.fbx-cat { position:relative;margin:0;cursor:pointer; }
+.fbx-cat input { position:absolute;opacity:0;pointer-events:none; }
+.fbx-cat span { display:flex;flex-direction:column;align-items:center;gap:.2rem;padding:.6rem .3rem;border-radius:.8rem;border:1.5px solid var(--fx-line);background:var(--fx-surface);
+  font-size:.74rem;font-weight:600;text-align:center;transition:border-color .15s,background .15s,transform .15s; }
+.fbx-cat span b { font-size:1.25rem;line-height:1; }
+.fbx-cat:hover span { transform:translateY(-1px);border-color:rgba(37,99,235,.45); }
+.fbx-cat input:checked + span { border-color:var(--fx-accent);background:rgba(37,99,235,.12);box-shadow:0 0 0 3px rgba(37,99,235,.12); }
+.fbx-cat input:focus-visible + span { outline:2px solid var(--fx-accent);outline-offset:2px; }
+.fbx-seg { display:flex;padding:.2rem;border-radius:.7rem;background:var(--fx-surface);border:1px solid var(--fx-line);margin-bottom:1rem; }
+.fbx-seg label { flex:1;margin:0;cursor:pointer; }
+.fbx-seg input { position:absolute;opacity:0;pointer-events:none; }
+.fbx-seg span { display:block;text-align:center;padding:.38rem .2rem;border-radius:.55rem;font-size:.76rem;font-weight:600;color:var(--fx-dim);transition:background .15s,color .15s; }
+.fbx-seg input:checked + span { background:var(--fx-bg);color:var(--fx-tx);box-shadow:0 1px 4px rgba(0,0,0,.15); }
+.fbx-seg input[value="high"]:checked + span { color:#f59e0b; }
+.fbx-seg input[value="critical"]:checked + span { color:#ef4444; }
+.fbx-seg input:focus-visible + span { outline:2px solid var(--fx-accent); }
+.fbx-field { margin-bottom:.9rem; }
+.fbx-field textarea { min-height:120px;resize:vertical; }
+.fbx-fieldfoot { display:flex;justify-content:space-between;gap:.5rem;font-size:.7rem;color:var(--fx-dim);margin-top:.25rem; }
+.fbx-drop-new { display:flex;align-items:center;gap:.7rem;padding:.75rem .9rem;border-radius:.8rem;border:1.5px dashed var(--fx-line);background:var(--fx-surface);cursor:pointer;
+  font-size:.8rem;color:var(--fx-dim);transition:border-color .15s,background .15s; }
+.fbx-drop-new:hover,.fbx-drop-new.over { border-color:var(--fx-accent);background:rgba(37,99,235,.08);color:var(--fx-tx); }
+.fbx-drop-new svg { flex:none;color:var(--fx-accent); }
+.fbx-drop-new b { color:var(--fx-tx);font-weight:600; }
+.fbx-chips { display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.55rem; }
+.fbx-chips:empty { display:none; }
+.fbx-chip { position:relative;display:flex;align-items:center;gap:.45rem;max-width:100%;padding:.3rem .35rem .3rem .3rem;border-radius:.6rem;background:var(--fx-surface2);font-size:.74rem; }
+.fbx-chip img,.fbx-chip .fbx-chip-ico { width:34px;height:34px;border-radius:.45rem;object-fit:cover;flex:none;display:grid;place-items:center;background:rgba(37,99,235,.15);color:var(--fx-accent); }
+.fbx-chip span { max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.fbx-chip small { display:block;color:var(--fx-dim);font-size:.66rem; }
+.fbx-chip button { border:0;background:none;color:var(--fx-dim);font-size:1.05rem;line-height:1;cursor:pointer;padding:0 .2rem; }
+.fbx-chip button:hover { color:#ef4444; }
+.fbx-ctx { display:flex;align-items:center;gap:.4rem;margin-top:.9rem;font-size:.72rem;color:var(--fx-dim); }
+.fbx-ctx code { color:inherit;background:var(--fx-surface2);padding:.05rem .35rem;border-radius:.3rem;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.fbx-draft { display:none;align-items:center;gap:.5rem;margin-bottom:.8rem;padding:.45rem .7rem;border-radius:.6rem;background:rgba(245,158,11,.12);color:#d97706;font-size:.75rem; }
+.fbx-draft.on { display:flex; }
+.fbx-draft button { margin-left:auto;border:0;background:none;color:inherit;font-weight:700;font-size:.72rem;cursor:pointer;text-decoration:underline; }
+.fbx-foot { flex:none;display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;border-top:1px solid var(--fx-line);background:var(--fx-bg); }
+.fbx-foot .fbx-hint { margin-right:auto;font-size:.7rem;color:var(--fx-dim); }
+.fbx-foot kbd { font-size:.62rem;padding:.05rem .3rem;background:var(--fx-surface2);color:var(--fx-dim);border:1px solid var(--fx-line);border-radius:.25rem; }
+.fbx-primary { border:0;border-radius:.7rem;padding:.55rem 1.1rem;font-weight:600;font-size:.84rem;color:#fff;cursor:pointer;display:inline-flex;align-items:center;gap:.45rem;
+  background:linear-gradient(135deg,var(--bs-primary,#2563eb),#4f46e5);box-shadow:0 4px 14px rgba(37,99,235,.3);transition:transform .15s,opacity .15s; }
+.fbx-primary:hover { transform:translateY(-1px); } .fbx-primary:disabled { opacity:.6;transform:none;cursor:default; }
+.fbx-ghost { border:1px solid var(--fx-line);border-radius:.7rem;padding:.5rem .9rem;font-weight:600;font-size:.8rem;background:var(--fx-surface);color:var(--fx-tx);cursor:pointer; }
+.fbx-ghost:hover { background:var(--fx-surface2); }
+#feedback-error { display:none;margin-top:.6rem;padding:.55rem .75rem;border-radius:.6rem;background:rgba(239,68,68,.12);color:#ef4444;font-size:.8rem; }
+#fb-message-err { display:none;color:#ef4444;font-size:.74rem; }
+#feedback-success { display:none;text-align:center;padding:2.2rem 1rem 1rem; }
+.fbx-ok { width:72px;height:72px;margin:0 auto 1rem;border-radius:50%;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#10b981,#059669);
+  box-shadow:0 12px 30px rgba(16,185,129,.35);animation:fbx-pop .45s cubic-bezier(.2,1.4,.4,1); }
+@keyframes fbx-pop { from{transform:scale(.4);opacity:0} to{transform:none;opacity:1} }
+
+/* Listen */
+.fbx-listview { flex:1;min-height:0;display:flex;flex-direction:column; }
+.fbx-toolbar { flex:none;padding:.8rem 1rem .5rem;border-bottom:1px solid var(--fx-line); }
+.fbx-search { position:relative; }
+.fbx-search svg { position:absolute;left:.7rem;top:50%;transform:translateY(-50%);color:var(--fx-dim);pointer-events:none; }
+.fbx-search input { width:100%;padding:.5rem .8rem .5rem 2.1rem;border-radius:.7rem;border:1px solid var(--fx-line);background:var(--fx-surface);color:var(--fx-tx);font-size:.82rem;outline:none; }
+.fbx-search input:focus { border-color:var(--fx-accent); }
+.fbx-filters { display:flex;gap:.35rem;margin-top:.55rem;overflow-x:auto;scrollbar-width:none; }
+.fbx-filters::-webkit-scrollbar { display:none; }
+.fbx-filters button { border:1px solid var(--fx-line);background:transparent;color:var(--fx-dim);border-radius:999px;padding:.22rem .7rem;font-size:.72rem;font-weight:600;white-space:nowrap;cursor:pointer; }
+.fbx-filters button.on { background:var(--fx-accent);border-color:var(--fx-accent);color:#fff; }
+.fbx-filters button i { font-style:normal;opacity:.75;margin-left:.2rem; }
+.fbx-items { flex:1;min-height:0;overflow-y:auto;padding:.4rem .5rem; }
+.fbx-item { display:flex;gap:.7rem;width:100%;text-align:left;border:0;background:transparent;color:inherit;padding:.65rem .6rem;border-radius:.8rem;cursor:pointer;transition:background .15s;align-items:flex-start; }
+.fbx-item + .fbx-item { margin-top:.1rem; }
+.fbx-item:hover,.fbx-item:focus-visible { background:var(--fx-surface);outline:none; }
+.fbx-av { width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:1.15rem;flex:none;background:var(--fx-surface2); }
+.fbx-av.t-bug { background:rgba(239,68,68,.15); } .fbx-av.t-support { background:rgba(37,99,235,.15); } .fbx-av.t-feature { background:rgba(245,158,11,.16); }
+.fbx-av.t-question { background:rgba(14,165,233,.15); } .fbx-av.t-praise { background:rgba(234,179,8,.18); } .fbx-av.t-broadcast { background:rgba(168,85,247,.18); }
+.fbx-item-main { flex:1;min-width:0; }
+.fbx-item-top,.fbx-item-bot { display:flex;align-items:center;gap:.5rem; }
+.fbx-item-top b { flex:1;min-width:0;font-size:.85rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.fbx-item-top time { flex:none;font-size:.68rem;color:var(--fx-dim); }
+.fbx-item.unread .fbx-item-top time { color:var(--fx-accent);font-weight:700; }
+.fbx-item-bot { margin-top:.12rem; }
+.fbx-prev { flex:1;min-width:0;font-size:.77rem;color:var(--fx-dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.fbx-item.unread .fbx-prev { color:var(--fx-tx);font-weight:600; }
+.fbx-dot { flex:none;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--fx-accent);color:#fff;font-size:.64rem;font-weight:700;display:grid;place-items:center; }
+.fbx-tags { display:flex;gap:.3rem;margin-top:.35rem;flex-wrap:wrap; }
+.fbx-pill { display:inline-flex;align-items:center;gap:.25rem;padding:.08rem .5rem;border-radius:999px;font-size:.64rem;font-weight:700;background:var(--fx-surface2);color:var(--fx-dim); }
+.fbx-pill::before { content:"";width:6px;height:6px;border-radius:50%;background:currentColor; }
+.fbx-pill.st-open { color:#f59e0b;background:rgba(245,158,11,.13); } .fbx-pill.st-in_progress { color:#3b82f6;background:rgba(59,130,246,.13); }
+.fbx-pill.st-resolved { color:#10b981;background:rgba(16,185,129,.13); } .fbx-pill.st-closed { color:#94a3b8;background:rgba(148,163,184,.15); }
+.fbx-pill.pr-high { color:#f59e0b; } .fbx-pill.pr-critical { color:#ef4444;background:rgba(239,68,68,.12); }
+.fbx-pill.news { color:#a855f7;background:rgba(168,85,247,.13); }
+.fbx-empty { text-align:center;padding:2.5rem 1.2rem;color:var(--fx-dim);font-size:.82rem; }
+.fbx-empty b { display:block;font-size:2rem;margin-bottom:.4rem; }
+.fbx-empty strong { display:block;color:var(--fx-tx);font-size:.92rem;margin-bottom:.25rem; }
+.fbx-skel { display:flex;gap:.7rem;padding:.65rem .6rem; }
+.fbx-skel i { display:block;border-radius:.4rem;background:linear-gradient(90deg,var(--fx-surface) 0%,var(--fx-surface2) 50%,var(--fx-surface) 100%);background-size:200% 100%;animation:fbx-sh 1.2s infinite linear; }
+@keyframes fbx-sh { to { background-position:-200% 0; } }
+.fbx-listfoot { flex:none;padding:.6rem 1rem;border-top:1px solid var(--fx-line); }
+.fbx-listfoot .fbx-primary { width:100%;justify-content:center; }
+
+/* Unterhaltung */
+.fbx-threadview { flex:1;min-height:0;display:flex;flex-direction:column;position:relative; }
+.fbx-thead { flex:none;display:flex;align-items:center;gap:.6rem;padding:.6rem .75rem;border-bottom:1px solid var(--fx-line);background:var(--fx-bg); }
+.fbx-back { width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:var(--fx-tx);display:grid;place-items:center;cursor:pointer;flex:none; }
+.fbx-back:hover { background:var(--fx-surface); }
+.fbx-thead .fbx-av { width:36px;height:36px;font-size:1rem; }
+.fbx-thead-main { flex:1;min-width:0; }
+.fbx-thead-main b { display:block;font-size:.88rem;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.fbx-thead-main div { display:flex;align-items:center;gap:.35rem;margin-top:.1rem;font-size:.68rem;color:var(--fx-dim); }
+.fbx-tact { width:34px;height:34px;border-radius:.6rem;border:0;background:transparent;color:var(--fx-dim);display:grid;place-items:center;cursor:pointer;flex:none; }
+.fbx-tact:hover { background:var(--fx-surface);color:var(--fx-tx); }
+.fbx-tact.ok:hover { color:#10b981; }
+.fb-thread { flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:.9rem .9rem .6rem;
+  background-color:var(--fx-chat);background-image:radial-gradient(var(--fx-dot) 1px,transparent 1px);background-size:18px 18px; }
+.fb-day { align-self:center;margin:.6rem 0 .45rem;padding:.2rem .75rem;border-radius:999px;background:var(--fx-bg);color:var(--fx-dim);font-size:.67rem;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.1); }
+.fbx-newdiv { display:flex;align-items:center;gap:.6rem;margin:.6rem 0;color:var(--fx-accent);font-size:.68rem;font-weight:700; }
+.fbx-newdiv::before,.fbx-newdiv::after { content:"";flex:1;height:1px;background:currentColor;opacity:.35; }
+.fbx-sys { align-self:center;max-width:85%;margin:.45rem 0;padding:.3rem .8rem;border-radius:.7rem;background:rgba(16,185,129,.12);color:#10b981;font-size:.72rem;font-weight:600;text-align:center; }
+.fbx-sys.reopen { background:rgba(59,130,246,.12);color:#3b82f6; }
+.fb-row { display:flex;align-items:flex-end;gap:.4rem;margin-top:.5rem; }
+.fb-row.cont { margin-top:.15rem; }
+.fb-row.me { justify-content:flex-end; }
+.fbx-mav { width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:.62rem;font-weight:800;color:#fff;background:linear-gradient(135deg,#7c3aed,var(--bs-primary,#2563eb)); }
+.fb-row.cont .fbx-mav { visibility:hidden; }
+.fb-bub { position:relative;max-width:78%;padding:.5rem .7rem .35rem;border-radius:1rem;font-size:.86rem;line-height:1.45;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.12); }
+.fbx-modal.fbx-wide .fb-bub { max-width:66%; }
+.fb-row.me .fb-bub { color:#fff;background:linear-gradient(135deg,var(--fx-me1),var(--fx-me2));border-bottom-right-radius:.3rem; }
+.fb-row.them .fb-bub { background:var(--fx-them);color:var(--fx-tx);border-bottom-left-radius:.3rem;border:1px solid var(--fx-line); }
+.fb-row.me.cont .fb-bub { border-top-right-radius:.45rem; } .fb-row.them.cont .fb-bub { border-top-left-radius:.45rem; }
+.fb-who { display:block;font-size:.7rem;font-weight:700;color:#a855f7;margin-bottom:.1rem; }
+.fb-txt { white-space:pre-wrap; }
+.fb-txt a { color:inherit;text-decoration:underline;text-underline-offset:2px; }
+.fb-time { float:right;margin:.4rem 0 0 .7rem;font-size:.62rem;opacity:.7;display:inline-flex;gap:.2rem;align-items:center;line-height:1; }
+.fb-tick.read { color:#7dd3fc;opacity:1; }
+.fb-row.them .fb-tick.read { color:#0ea5e9; }
+.fb-img { display:block;max-width:100%;max-height:240px;border-radius:.65rem;margin:.1rem 0 .35rem;cursor:zoom-in;background:rgba(0,0,0,.1); }
+.fb-doc { display:flex;align-items:center;gap:.6rem;padding:.5rem .6rem;margin:.1rem 0 .35rem;border-radius:.65rem;background:rgba(127,127,127,.18);color:inherit;text-decoration:none; }
+.fb-doc:hover { background:rgba(127,127,127,.28);color:inherit; }
+.fb-doc b { display:block;font-size:.8rem;font-weight:600;word-break:break-all; } .fb-doc small { opacity:.7;font-size:.68rem; }
+.fbx-bar { flex:none;display:none;align-items:center;gap:.6rem;padding:.55rem .9rem;font-size:.76rem;border-top:1px solid var(--fx-line);background:rgba(16,185,129,.09);color:#10b981; }
+.fbx-bar.on { display:flex; }
+.fbx-bar.closed { background:var(--fx-surface);color:var(--fx-dim); }
+.fbx-bar button { margin-left:auto;border:0;border-radius:.5rem;padding:.25rem .6rem;font-size:.72rem;font-weight:700;background:rgba(16,185,129,.18);color:inherit;cursor:pointer; }
+.fbx-composer { flex:none;padding:.55rem .7rem .7rem;border-top:1px solid var(--fx-line);background:var(--fx-bg); }
+.fbx-quick { display:flex;gap:.35rem;overflow-x:auto;scrollbar-width:none;margin-bottom:.5rem; }
+.fbx-quick::-webkit-scrollbar { display:none; }
+.fbx-quick.off { display:none; }
+.fbx-quick button { flex:none;border:1px solid var(--fx-line);background:var(--fx-surface);color:var(--fx-tx);border-radius:999px;padding:.22rem .7rem;font-size:.72rem;cursor:pointer;white-space:nowrap; }
+.fbx-quick button:hover { border-color:var(--fx-accent); }
+.fb-compose { display:flex;align-items:flex-end;gap:.4rem;padding:.3rem;border-radius:1.4rem;background:var(--fx-surface);border:1px solid var(--fx-line);transition:border-color .15s; }
+.fb-compose:focus-within { border-color:var(--fx-accent); }
+.fb-compose textarea { flex:1;min-width:0;border:0 !important;background:transparent !important;box-shadow:none !important;resize:none;color:var(--fx-tx) !important;font-size:.86rem;line-height:1.4;
+  padding:.45rem .3rem;max-height:140px;outline:none; }
+.fb-clip { flex:none;width:2.25rem;height:2.25rem;border-radius:50%;border:0;background:transparent;color:var(--fx-dim);display:grid;place-items:center;cursor:pointer; }
+.fb-clip:hover { background:var(--fx-surface2);color:var(--fx-tx); }
+.fbx-send { flex:none;width:2.25rem;height:2.25rem;border-radius:50%;border:0;display:grid;place-items:center;color:#fff;cursor:pointer;
+  background:linear-gradient(135deg,var(--bs-primary,#2563eb),#4f46e5);transition:transform .15s,opacity .15s; }
+.fbx-send:hover { transform:scale(1.06); } .fbx-send:disabled { opacity:.5;transform:none;cursor:default; }
+.fb-err { display:none;color:#ef4444;font-size:.75rem;margin-bottom:.4rem; }
+#fb-pending { margin:0 0 .5rem; }
+.fbx-dropzone { position:absolute;inset:0;z-index:5;display:none;align-items:center;justify-content:center;flex-direction:column;gap:.5rem;
+  background:rgba(37,99,235,.14);backdrop-filter:blur(2px);border:2px dashed var(--fx-accent);border-radius:.6rem;color:var(--fx-accent);font-weight:700;font-size:.9rem;pointer-events:none; }
+.fbx-dropzone.on { display:flex; }
+.fb-thread-loading { text-align:center;padding:2rem 1rem;color:var(--fx-dim);font-size:.82rem; }
+
+/* Lightbox */
+.fbx-lb { position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:rgba(5,8,15,.88);padding:3.5rem 1rem 1rem; }
+.fbx-lb.on { display:flex; }
+.fbx-lb img { max-width:100%;max-height:100%;border-radius:.6rem;box-shadow:0 20px 60px rgba(0,0,0,.5); }
+.fbx-lb-bar { position:absolute;top:.8rem;right:.8rem;display:flex;gap:.4rem; }
+.fbx-lb-bar a,.fbx-lb-bar button { width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;display:grid;place-items:center;cursor:pointer;text-decoration:none; }
+.fbx-lb-bar a:hover,.fbx-lb-bar button:hover { background:rgba(255,255,255,.26);color:#fff; }
+body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
+#feedback-fab-wrap { transition:bottom .2s ease,opacity .2s ease; }
+@keyframes fb-spin { to { transform:rotate(360deg); } }
+.fbx-spin { animation:fb-spin .8s linear infinite; }
+</style>
+
+<div id="feedback-fab-wrap">
+    <button id="feedback-fab" type="button" title="Hilfe &amp; Support" aria-label="Hilfe und Support öffnen" data-no-ripple>
+        <span id="fb-badge"></span>
+        <span class="fbx-fab-ico">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.6"/>
+            </svg>
+        </span>
+        <span class="fbx-fab-label">Hilfe &amp; Support</span>
+    </button>
+</div>
+<span id="support-bell-badge" style="display:none;" aria-hidden="true"></span>
+
+<div class="modal fade fbx-modal" id="feedback-modal" tabindex="-1" aria-labelledby="feedback-modal-label" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen-md-down">
+        <div class="modal-content">
+            <div class="fbx-head">
+                <div class="fbx-head-top">
+                    <div class="fbx-avs" aria-hidden="true"><span>TP</span><span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1v-6h3zM3 19a2 2 0 0 0 2 2h1v-6H3z"/></svg>
+                    </span></div>
+                    <div class="fbx-title">
+                        <h6 id="feedback-modal-label">Hilfe &amp; Support</h6>
+                        <small><i></i><span>Wir antworten meist innerhalb eines Werktags</span></small>
+                    </div>
+                    <button type="button" class="fbx-hbtn" id="fbx-expand" title="Größer anzeigen" aria-label="Fenster vergrößern">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>
+                    </button>
+                    <button type="button" class="fbx-hbtn" data-bs-dismiss="modal" aria-label="Schließen">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <ul class="nav fbx-tabs" id="fbModalTabs" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link active" id="fb-tab-new" data-bs-toggle="tab" data-bs-target="#fb-pane-new" type="button" role="tab">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Neue Anfrage
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="fb-tab-inbox" data-bs-toggle="tab" data-bs-target="#fb-pane-inbox" type="button" role="tab">
+                            Meine Anfragen <span id="fb-inbox-badge" class="fbx-tbadge"></span>
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link" id="fb-tab-news" data-bs-toggle="tab" data-bs-target="#fb-pane-news" type="button" role="tab">
+                            Neuigkeiten <span id="fb-news-badge" class="fbx-tbadge"></span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+
+            <div class="tab-content fbx-body">
+                {# ── Neue Anfrage ── #}
+                <div class="tab-pane fade show active" id="fb-pane-new" role="tabpanel">
+                    <form id="feedback-form" enctype="multipart/form-data" novalidate style="display:flex;flex-direction:column;flex:1;min-height:0;">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="current_url" id="feedback-current-url">
+                        <div class="fbx-scroll">
+                            <div id="feedback-success">
+                                <div class="fbx-ok"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+                                <div style="font-size:1.1rem;font-weight:700;margin-bottom:.25rem;">Danke, deine Nachricht ist angekommen!</div>
+                                <div style="font-size:.76rem;color:var(--fx-dim);margin-bottom:.6rem;" id="fb-sent-time"></div>
+                                <div style="font-size:.82rem;color:var(--fx-dim);max-width:320px;margin:0 auto;">Wir melden uns so schnell wie möglich. Die Antwort findest du unter „Meine Anfragen“ – sobald wir deine Nachricht gelesen haben, siehst du dort ✓✓.</div>
+                                <div style="display:flex;gap:.5rem;justify-content:center;margin-top:1.3rem;flex-wrap:wrap;">
+                                    <button type="button" class="fbx-primary" id="fb-goto-inbox">Zur Unterhaltung →</button>
+                                    <button type="button" class="fbx-ghost" id="fbx-another">Weitere Anfrage</button>
+                                </div>
+                            </div>
+                            <div id="feedback-fields">
+                                <div class="fbx-draft" id="fbx-draft">📝 Dein Entwurf wurde wiederhergestellt.<button type="button" id="fbx-draft-clear">Verwerfen</button></div>
+                                <span class="fbx-label">Worum geht es?</span>
+                                <div class="fbx-cats" role="radiogroup" aria-label="Art der Anfrage">
+                                    <label class="fbx-cat"><input type="radio" name="type" value="support" checked><span><b>🆘</b>Hilfe</span></label>
+                                    <label class="fbx-cat"><input type="radio" name="type" value="bug"><span><b>🐛</b>Fehler</span></label>
+                                    <label class="fbx-cat"><input type="radio" name="type" value="question"><span><b>❓</b>Frage</span></label>
+                                    <label class="fbx-cat"><input type="radio" name="type" value="feature"><span><b>💡</b>Idee</span></label>
+                                    <label class="fbx-cat"><input type="radio" name="type" value="praise"><span><b>⭐</b>Lob</span></label>
+                                    <label class="fbx-cat"><input type="radio" name="type" value="other"><span><b>💬</b>Sonstiges</span></label>
+                                </div>
+                                <span class="fbx-label">Wie dringend?</span>
+                                <div class="fbx-seg" role="radiogroup" aria-label="Priorität">
+                                    <label><input type="radio" name="priority" value="low"><span>Niedrig</span></label>
+                                    <label><input type="radio" name="priority" value="normal" checked><span>Normal</span></label>
+                                    <label><input type="radio" name="priority" value="high"><span>Hoch</span></label>
+                                    <label><input type="radio" name="priority" value="critical"><span>🚨 Kritisch</span></label>
+                                </div>
+                                <div class="fbx-field">
+                                    <label class="fbx-label" for="fb-subject">Betreff</label>
+                                    <input type="text" class="form-control" id="fb-subject" name="subject" placeholder="Kurz in einem Satz…" maxlength="255" autocomplete="off">
+                                </div>
+                                <div class="fbx-field">
+                                    <label class="fbx-label" for="fb-message">Nachricht *</label>
+                                    <textarea class="form-control" id="fb-message" name="message" rows="5" required maxlength="5000"></textarea>
+                                    <div class="fbx-fieldfoot"><span id="fb-message-err">Bitte beschreibe kurz dein Anliegen.</span><span id="fbx-tip"></span><span id="fbx-count">0 / 5000</span></div>
+                                </div>
+                                <span class="fbx-label">Screenshots &amp; Dateien <span style="text-transform:none;letter-spacing:0;font-weight:500;">(optional)</span></span>
+                                <label class="fbx-drop-new" id="fbx-drop-new" for="fb-attachment">
+                                    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                                    <span><b>Dateien auswählen</b> oder hierher ziehen<br><small>Bilder &amp; PDF · auch Einfügen mit Strg+V · max. 10 MB</small></span>
+                                </label>
+                                <input type="file" id="fb-attachment" name="attachment" multiple hidden accept="image/jpeg,image/png,image/webp,image/gif,application/pdf">
+                                <div class="fbx-chips" id="fbx-new-files"></div>
+                                <div id="feedback-error" role="alert"></div>
+                                <div class="fbx-ctx">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                                    Wird mitgesendet: <code id="fbx-page"></code>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="fbx-foot" id="feedback-footer">
+                            <span class="fbx-hint"><kbd>Strg</kbd> + <kbd>Enter</kbd> zum Senden</span>
+                            <button type="submit" class="fbx-primary" id="fb-submit-btn">
+                                <span id="fb-btn-text">Absenden</span>
+                                <span id="fb-btn-spinner" style="display:none;"><svg class="fbx-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg></span>
+                                <svg id="fbx-send-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                {# ── Meine Anfragen ── #}
+                <div class="tab-pane fade" id="fb-pane-inbox" role="tabpanel">
+                    <div id="fb-ticket-list" class="fbx-listview">
+                        <div class="fbx-toolbar">
+                            <div class="fbx-search">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input type="search" id="fbx-search" placeholder="Anfragen durchsuchen…" autocomplete="off" aria-label="Anfragen durchsuchen">
+                            </div>
+                            <div class="fbx-filters" id="fbx-filters">
+                                <button type="button" class="on" data-f="all">Alle<i data-c="all"></i></button>
+                                <button type="button" data-f="unread">Ungelesen<i data-c="unread"></i></button>
+                                <button type="button" data-f="open">Offen<i data-c="open"></i></button>
+                                <button type="button" data-f="done">Erledigt<i data-c="done"></i></button>
+                            </div>
+                        </div>
+                        <div class="fbx-items" id="fbx-items"></div>
+                        <div class="fbx-listfoot"><button type="button" class="fbx-primary" id="fbx-new-from-list">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>Neue Anfrage starten</button></div>
+                    </div>
+
+                    <div id="fb-thread-view" class="fbx-threadview" style="display:none;">
+                        <div class="fbx-thead">
+                            <button type="button" class="fbx-back" id="fb-back-btn" aria-label="Zurück zur Übersicht">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                            <span class="fbx-av" id="fbx-thread-av">💬</span>
+                            <div class="fbx-thead-main">
+                                <b id="fb-thread-subject"></b>
+                                <div><span id="fb-thread-status" class="fbx-pill"></span><span id="fbx-thread-meta"></span></div>
+                            </div>
+                            <button type="button" class="fbx-tact" id="fbx-copy" title="Unterhaltung kopieren" aria-label="Unterhaltung kopieren">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                            </button>
+                            <button type="button" class="fbx-tact ok" id="fbx-resolve" title="Als erledigt markieren" aria-label="Als erledigt markieren">
+                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4 12 14.01l-3-3"/></svg>
+                            </button>
+                        </div>
+                        <div class="fb-thread" id="fb-thread-messages" aria-live="polite"></div>
+                        <div class="fbx-bar" id="fbx-bar"><span id="fbx-bar-text"></span><button type="button" id="fbx-reopen">Wieder öffnen</button></div>
+                        <div class="fbx-composer" id="fb-reply-area">
+                            <div class="fb-err" id="fb-reply-err" role="alert"></div>
+                            <div class="fbx-chips" id="fb-pending"></div>
+                            <div class="fbx-quick" id="fbx-quick">
+                                <button type="button">Danke! 🙏</button>
+                                <button type="button">Hat funktioniert ✓</button>
+                                <button type="button">Das Problem besteht leider weiterhin.</button>
+                                <button type="button">Ich habe noch eine Frage:</button>
+                            </div>
+                            <div class="fb-compose">
+                                <input type="file" id="fb-reply-file" hidden multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+                                <button type="button" class="fb-clip" id="fb-reply-clip" aria-label="Bild oder Dokument anhängen" title="Bild oder Dokument anhängen">
+                                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
+                                </button>
+                                <textarea id="fb-reply-input" rows="1" placeholder="Nachricht schreiben…" aria-label="Nachricht schreiben"></textarea>
+                                <button type="button" class="fbx-send" id="fb-reply-send" aria-label="Senden" title="Senden (Enter)">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="fbx-dropzone" id="fbx-dropzone">
+                            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                            Dateien hier ablegen
+                        </div>
+                    </div>
+                </div>
+
+                {# ── Neuigkeiten ── #}
+                <div class="tab-pane fade" id="fb-pane-news" role="tabpanel">
+                    <div id="fb-news-list" class="fbx-listview">
+                        <div class="fbx-items" id="fbx-news-items"></div>
+                    </div>
+                    <div id="fb-news-thread-view" class="fbx-threadview" style="display:none;">
+                        <div class="fbx-thead">
+                            <button type="button" class="fbx-back" id="fb-news-back-btn" aria-label="Zurück zu den Neuigkeiten">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+                            </button>
+                            <span class="fbx-av t-broadcast">📢</span>
+                            <div class="fbx-thead-main">
+                                <b id="fb-news-thread-subject"></b>
+                                <div><span id="fb-news-thread-status" class="fbx-pill news">Neuigkeit</span><span>von TheraPano.de</span></div>
+                            </div>
+                        </div>
+                        <div class="fb-thread" id="fb-news-thread-messages"></div>
+                        <div class="fbx-composer" id="fb-news-reply-area">
+                            <div class="fb-err" id="fbx-news-err" role="alert"></div>
+                            <div class="fb-compose">
+                                <textarea id="fb-news-reply-input" rows="1" placeholder="Antwort an TheraPano.de…" aria-label="Antwort schreiben"></textarea>
+                                <button type="button" class="fbx-send" id="fb-news-reply-send" aria-label="Senden">
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="fbx-lb" id="fbx-lb" role="dialog" aria-label="Bildvorschau">
+                <div class="fbx-lb-bar">
+                    <a id="fbx-lb-open" href="#" target="_blank" rel="noopener" title="In neuem Tab öffnen / herunterladen" aria-label="Bild öffnen">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+                    </a>
+                    <button type="button" id="fbx-lb-x" aria-label="Vorschau schließen">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    </button>
+                </div>
+                <img id="fbx-lb-img" alt="">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var $ = function (id) { return document.getElementById(id); };
+    var CSRF   = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+    var fab    = $('feedback-fab'), modal = $('feedback-modal');
+    if (!fab || !modal || typeof bootstrap === 'undefined') return;
+
+    var bsModal    = bootstrap.Modal.getOrCreateInstance(modal);
+    var fbBadge    = $('fb-badge'), inboxBadge = $('fb-inbox-badge'), newsBadge = $('fb-news-badge'), bellBadge = $('support-bell-badge');
+    var tabNew     = $('fb-tab-new'), tabInbox = $('fb-tab-inbox'), tabNews = $('fb-tab-news');
+    var form       = $('feedback-form'), fields = $('feedback-fields'), success = $('feedback-success'), footer = $('feedback-footer');
+    var errBox     = $('feedback-error'), msgErr = $('fb-message-err'), msgEl = $('fb-message'), subjEl = $('fb-subject');
+    var submitBtn  = $('fb-submit-btn'), btnText = $('fb-btn-text'), btnSpinner = $('fb-btn-spinner'), sendIco = $('fbx-send-ico');
+    var urlInput   = $('feedback-current-url');
+    var ticketList = $('fb-ticket-list'), itemsEl = $('fbx-items'), searchEl = $('fbx-search'), filtersEl = $('fbx-filters');
+    var threadView = $('fb-thread-view'), threadMsgs = $('fb-thread-messages'), threadSubj = $('fb-thread-subject'), threadStat = $('fb-thread-status');
+    var threadAv   = $('fbx-thread-av'), threadMeta = $('fbx-thread-meta'), resolveBtn = $('fbx-resolve'), copyBtn = $('fbx-copy');
+    var bar        = $('fbx-bar'), barText = $('fbx-bar-text'), reopenBtn = $('fbx-reopen'), replyArea = $('fb-reply-area');
+    var replyInput = $('fb-reply-input'), replySend = $('fb-reply-send'), quick = $('fbx-quick'), errEl = $('fb-reply-err');
+    var newsList   = $('fb-news-list'), newsItems = $('fbx-news-items'), newsThreadView = $('fb-news-thread-view'), newsThreadMsgs = $('fb-news-thread-messages');
+    var newsThreadSubj = $('fb-news-thread-subject'), newsReplyInput = $('fb-news-reply-input'), newsReplySend = $('fb-news-reply-send'), newsErr = $('fbx-news-err');
+
+    var currentFbId = null, currentNewsId = null, currentThread = null, unreadCount = 0, lastTotal = -1;
+    var allItems = [], filter = 'all', newFbId = null;
+
+    var statusLabel = { open: 'Offen', in_progress: 'In Bearbeitung', resolved: 'Erledigt', closed: 'Geschlossen' };
+    var typeIco     = { bug: '🐛', support: '🆘', feature: '💡', question: '❓', praise: '⭐', other: '💬', broadcast: '📢' };
+    var typeLabel   = { bug: 'Fehler', support: 'Hilfe', feature: 'Idee', question: 'Frage', praise: 'Lob', other: 'Sonstiges', broadcast: 'Neuigkeit' };
+    var prioLabel   = { high: 'Hoch', critical: 'Kritisch' };
+    var placeholders = {
+        support:  'Wobei können wir helfen? Beschreibe kurz, was du machen möchtest und wo es hakt.',
+        bug:      'Was ist passiert? Was hast du vorher angeklickt, und was hättest du erwartet?',
+        question: 'Stell uns deine Frage – gern auch ganz kurz.',
+        feature:  'Welche Funktion wünschst du dir, und wobei würde sie dir helfen?',
+        praise:   'Was gefällt dir besonders gut? Wir freuen uns sehr über dein Lob!',
+        other:    'Schreib uns, was du auf dem Herzen hast.'
+    };
+    var tips = { bug: 'Tipp: Ein Screenshot hilft uns enorm.', support: '', question: '', feature: '', praise: '', other: '' };
+
+    /* ─── Helfer ─── */
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function escHtml(s) { return esc(s).replace(/\n/g, '<br>'); }
+    function linkify(s) {
+        return esc(s).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+    }
+    function parseTs(ts) { var d = new Date(String(ts || '').replace(' ', 'T')); return isNaN(d) ? null : d; }
+    function relTime(ts) {
+        var d = parseTs(ts); if (!d) return '';
+        var diff = (Date.now() - d.getTime()) / 1000, now = new Date();
+        if (diff < 60) return 'gerade';
+        if (diff < 3600) return 'vor ' + Math.floor(diff / 60) + ' Min.';
+        if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+        var y = new Date(now.getTime() - 864e5);
+        if (d.toDateString() === y.toDateString()) return 'Gestern';
+        if (diff < 6 * 864e5) return d.toLocaleDateString('de-DE', { weekday: 'short' });
+        return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+    }
+    function dayLabel(ts) {
+        var d = parseTs(ts); if (!d) return '';
+        var t = new Date(), y = new Date(Date.now() - 864e5);
+        if (d.toDateString() === t.toDateString()) return 'Heute';
+        if (d.toDateString() === y.toDateString()) return 'Gestern';
+        return d.toLocaleDateString('de-DE', { day: '2-digit', month: 'long', year: 'numeric' });
+    }
+    function fmtSize(n) { if (!n) return ''; return n > 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+    /* Erfolgs-Hinweise nur, wenn das Fenster zu ist – sonst würden sie das Eingabefeld verdecken (das Fenster zeigt den Erfolg selbst) */
+    function toast(type, title, message) {
+        if (typeof window.showAppToast !== 'function') return;
+        if (type === 'success' && modal.classList.contains('show')) return;
+        window.showAppToast({ type: type, title: title, message: message }, 3500);
+    }
+    function getJson(url) { return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) { return r.ok ? r.json() : null; }); }
+    function autoGrow(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 140) + 'px'; }
+    function skeleton(n) {
+        var h = ''; for (var i = 0; i < (n || 4); i++) h += '<div class="fbx-skel"><i style="width:42px;height:42px;border-radius:50%"></i><div style="flex:1"><i style="height:12px;width:60%;margin:.2rem 0 .5rem"></i><i style="height:10px;width:85%"></i></div></div>';
+        return h;
+    }
+    function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+        return new Promise(function (res, rej) {
+            var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+            modal.appendChild(ta); ta.select(); try { document.execCommand('copy') ? res() : rej(); } catch (e) { rej(e); } ta.remove();
+        });
+    }
+    var shrinkFile = function (f) { return (window.TPFiles && window.TPFiles.shrink) ? window.TPFiles.shrink(f) : Promise.resolve(f); };
+
+    /* ─── Badges ─── */
+    function setBadge(n, broadcastUnread) {
+        unreadCount = n;
+        var bu = broadcastUnread || 0, total = n + bu, txt = function (x) { return x > 9 ? '9+' : String(x); };
+        fbBadge.textContent = txt(total); fbBadge.style.display = total > 0 ? 'flex' : 'none';
+        fab.classList.toggle('has-unread', total > 0);
+        if (bellBadge) { bellBadge.textContent = txt(total); bellBadge.style.display = total > 0 ? '' : 'none'; }
+        inboxBadge.textContent = txt(n); inboxBadge.style.display = n > 0 ? 'inline-flex' : 'none';
+        if (newsBadge) { newsBadge.textContent = txt(bu); newsBadge.style.display = bu > 0 ? 'inline-flex' : 'none'; }
+    }
+    function countUnread(items) {
+        return {
+            inbox: items.filter(function (it) { return it.type !== 'broadcast' && parseInt(it.unread_replies, 10) > 0; }).length,
+            news:  items.filter(function (it) { return it.type === 'broadcast' && parseInt(it.unread_replies, 10) > 0; }).length
+        };
+    }
+
+    /* ─── Glocke (Topbar) ─── */
+    var bellSupportSection = $('bell-support-section'), bellSupportList = $('bell-support-list'), bellSupportCount = $('bell-support-count');
+    var bellAllSupport = $('bell-all-support'), cachedBellItems = [];
+    function renderBellSupport(items, unread) {
+        cachedBellItems = items || [];
+        if (!bellSupportSection || !bellSupportList) return;
+        var relevant = cachedBellItems.filter(function (it) { return parseInt(it.unread_replies, 10) > 0 || it.type === 'broadcast'; });
+        if (relevant.length === 0 && !unread) { bellSupportSection.style.display = 'none'; return; }
+        bellSupportSection.style.display = '';
+        if (bellSupportCount) bellSupportCount.textContent = unread > 0 ? unread + ' neu' : relevant.length + ' Nachrichten';
+        var html = '', shown = relevant.length > 0 ? relevant : cachedBellItems.slice(0, 5);
+        shown.slice(0, 6).forEach(function (it) {
+            var isBc = it.type === 'broadcast', hasUnrd = parseInt(it.unread_replies, 10) > 0;
+            var title = esc(it.subject || (isBc ? 'Nachricht von TheraPano.de' : 'Support #' + it.id));
+            var lm = it.last_message || '', preview = esc(lm.substr(0, 80) + (lm.length > 80 ? '…' : ''));
+            var dot = hasUnrd ? '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ef4444;margin-left:4px;flex-shrink:0;"></span>' : '';
+            html += '<li class="alert alert-dismissable' + (hasUnrd ? ' unread' : '') + '" style="cursor:pointer;" data-fb-id="' + it.id + '" data-type="' + esc(it.type || '') + '">' +
+                '<span class="d-flex align-items-start gap-2"><span style="font-size:1rem;line-height:1;margin-top:1px;">' + (isBc ? '📢' : '💬') + '</span>' +
+                '<span class="d-flex flex-column flex-1 overflow-hidden"><span class="name d-flex align-items-center">' + title + dot + '</span>' +
+                (preview ? '<span class="msg-a fs-xs text-muted text-truncate">' + preview + '</span>' : '') +
+                '<span class="fs-nano text-muted mt-1">' + esc(relTime(it.last_at || it.created_at)) + '</span></span></span></li>';
+        });
+        bellSupportList.innerHTML = html || '<li class="p-3 text-center text-muted fs-sm">Keine neuen Nachrichten</li>';
+        bellSupportList.querySelectorAll('li[data-fb-id]').forEach(function (el) {
+            el.addEventListener('click', function (e) {
+                e.stopPropagation();
+                var dd = bootstrap.Dropdown.getInstance($('bell-btn-topbar')); if (dd) dd.hide();
+                openSupport(el.dataset.type === 'broadcast' ? 'news' : 'inbox', parseInt(el.dataset.fbId, 10));
+            });
+        });
+    }
+
+    /* ─── Polling ─── */
+    function applyHistory(d, fromPoll) {
+        if (!d) return;
+        var items = d.items || [], c = countUnread(items), total = c.inbox + c.news;
+        if (fromPoll && lastTotal >= 0 && total > lastTotal && typeof window.showAppToast === 'function') {
+            window.showAppToast({ id: 'support_' + Date.now(), type: 'support',
+                message: c.news > 0 && c.inbox === 0 ? '📢 Neue Neuigkeit von TheraPano.de' : '💬 Neue Support-Antwort eingegangen', url: '#' });
+        }
+        lastTotal = total;
+        allItems = items;
+        setBadge(c.inbox, c.news);
+        renderBellSupport(items, total);
+        if (modal.classList.contains('show')) {
+            if (ticketList.style.display !== 'none' && tabInbox.classList.contains('active')) renderTicketList();
+            if (newsList.style.display !== 'none' && tabNews.classList.contains('active')) renderNewsList();
+        }
+    }
+    function pollReplies() { getJson('/feedback/history').then(function (d) { applyHistory(d, true); }).catch(function () {}); }
+    var bellBtn = $('bell-btn-topbar');
+    if (bellBtn) bellBtn.addEventListener('show.bs.dropdown', function () { renderBellSupport(cachedBellItems, lastTotal > 0 ? lastTotal : 0); pollReplies(); });
+    if (bellAllSupport) bellAllSupport.addEventListener('click', function (e) {
+        e.preventDefault();
+        var dd = bootstrap.Dropdown.getInstance($('bell-btn-topbar')); if (dd) dd.hide();
+        openSupport('inbox');
+    });
+    pollReplies();
+    setInterval(function () { if (!document.hidden) pollReplies(); }, 20000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) pollReplies(); });
+
+    /* ─── Öffnen / Navigation ─── */
+    function showTab(t) { bootstrap.Tab.getOrCreateInstance(t).show(); }
+    function openSupport(where, id) {
+        if (urlInput) urlInput.value = window.location.pathname;
+        if (where === 'news') showTab(tabNews); else if (where === 'inbox') showTab(tabInbox);
+        bsModal.show();
+        if (id) setTimeout(function () { where === 'news' ? openNewsThread(id) : openThread(id); }, 120);
+    }
+    window.TPSupport = { open: openSupport };   /* z. B. TPSupport.open('new') aus anderen Seiten */
+
+    fab.addEventListener('click', function () {
+        if (urlInput) urlInput.value = window.location.pathname;
+        /* Ungelesene Antworten? Dann direkt die Anfragen zeigen */
+        if (unreadCount > 0 && tabNew.classList.contains('active')) showTab(tabInbox);
+        bsModal.show();
+    });
+    modal.addEventListener('show.bs.modal', function () {
+        document.body.classList.add('fbx-open');
+        $('fbx-page').textContent = window.location.pathname;
+        if (urlInput) urlInput.value = window.location.pathname;
+        try { modal.classList.toggle('fbx-wide', localStorage.getItem('tp_fb_wide') === '1' && window.innerWidth >= 900); } catch (e) {}
+    });
+    modal.addEventListener('shown.bs.modal', function () { if (tabNew.classList.contains('active') && success.style.display !== 'block') msgEl.focus(); });
+    tabInbox.addEventListener('shown.bs.tab', function () { if (!currentFbId) loadTicketList(); });
+    tabNews.addEventListener('shown.bs.tab', function () { if (!currentNewsId) loadNewsList(); });
+    tabNew.addEventListener('shown.bs.tab', function () { if (success.style.display !== 'block') msgEl.focus(); });
+    modal.addEventListener('hidden.bs.modal', function () {
+        document.body.classList.remove('fbx-open');
+        if (success.style.display === 'block') resetForm();
+        showTicketList(); showNewsList(); closeLightbox();
+    });
+    $('fbx-expand').addEventListener('click', function () {
+        var on = !modal.classList.contains('fbx-wide');
+        modal.classList.toggle('fbx-wide', on);
+        try { localStorage.setItem('tp_fb_wide', on ? '1' : '0'); } catch (e) {}
+    });
+    $('fbx-new-from-list').addEventListener('click', function () { showTab(tabNew); });
+
+    /* ─── Lightbox ─── */
+    var lb = $('fbx-lb'), lbImg = $('fbx-lb-img'), lbOpen = $('fbx-lb-open');
+    function openLightbox(src) { lbImg.src = src; lbOpen.href = src; lb.classList.add('on'); }
+    function closeLightbox() { lb.classList.remove('on'); lbImg.removeAttribute('src'); }
+    $('fbx-lb-x').addEventListener('click', closeLightbox);
+    lb.addEventListener('click', function (e) { if (e.target === lb) closeLightbox(); });
+    modal.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lb.classList.contains('on')) { e.stopPropagation(); e.preventDefault(); closeLightbox(); } }, true);
+    modal.addEventListener('click', function (e) {
+        var img = e.target.closest && e.target.closest('.fb-img');
+        if (img) { e.preventDefault(); openLightbox(img.getAttribute('data-full') || img.src); }
+    });
+
+    /* ═══ Neue Anfrage ═══ */
+    var newFiles = [], DRAFT = 'tp_fb_draft';
+    function curType() { var r = form.querySelector('input[name="type"]:checked'); return r ? r.value : 'support'; }
+    function updateTypeUi() { var t = curType(); msgEl.placeholder = placeholders[t] || placeholders.other; $('fbx-tip').textContent = tips[t] || ''; }
+    function updateCount() { $('fbx-count').textContent = msgEl.value.length + ' / 5000'; }
+    function saveDraft() {
+        try {
+            if (!msgEl.value.trim() && !subjEl.value.trim()) { localStorage.removeItem(DRAFT); return; }
+            var p = form.querySelector('input[name="priority"]:checked');
+            localStorage.setItem(DRAFT, JSON.stringify({ t: curType(), p: p ? p.value : 'normal', s: subjEl.value, m: msgEl.value }));
+        } catch (e) {}
+    }
+    function clearDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} $('fbx-draft').classList.remove('on'); }
+    function setRadio(name, val) { var r = form.querySelector('input[name="' + name + '"][value="' + val + '"]'); if (r) r.checked = true; }
+    (function restoreDraft() {
+        try {
+            var d = JSON.parse(localStorage.getItem(DRAFT) || 'null');
+            if (d && (d.m || d.s)) { setRadio('type', d.t); setRadio('priority', d.p); subjEl.value = d.s || ''; msgEl.value = d.m || ''; $('fbx-draft').classList.add('on'); }
+        } catch (e) {}
+        updateTypeUi(); updateCount();
+    })();
+    $('fbx-draft-clear').addEventListener('click', function () { form.reset(); newFiles = []; renderNewFiles(); clearDraft(); updateTypeUi(); updateCount(); msgEl.focus(); });
+    form.addEventListener('change', function (e) { if (e.target.name === 'type') updateTypeUi(); saveDraft(); });
+    msgEl.addEventListener('input', function () { updateCount(); msgErr.style.display = 'none'; saveDraft(); });
+    subjEl.addEventListener('input', saveDraft);
+    form.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); form.requestSubmit ? form.requestSubmit() : submitBtn.click(); } });
+
+    function fileChip(f, idx, kind) {
+        var isImg = /^image\//.test(f.type), url = isImg ? URL.createObjectURL(f) : '';
+        return '<div class="fbx-chip">' + (isImg ? '<img src="' + url + '" alt="">' : '<span class="fbx-chip-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg></span>') +
+            '<span>' + esc(f.name || 'Datei') + '<small>' + fmtSize(f.size) + '</small></span>' +
+            '<button type="button" data-' + kind + '="' + idx + '" aria-label="Datei entfernen">&times;</button></div>';
+    }
+    function addFilesTo(list, files, max, errTarget) {
+        Array.prototype.slice.call(files || []).forEach(function (f) {
+            if (!list.some(function (x) { return x.name === f.name && x.size === f.size && x.lastModified === f.lastModified; })) list.push(f);
+        });
+        if (list.length > max) { list.length = max; if (errTarget) { errTarget.textContent = 'Maximal ' + max + ' Dateien auf einmal.'; errTarget.style.display = 'block'; } }
+        return list;
+    }
+    function renderNewFiles() { $('fbx-new-files').innerHTML = newFiles.map(function (f, i) { return fileChip(f, i, 'nf'); }).join(''); }
+    var attInput = $('fb-attachment'), dropNew = $('fbx-drop-new');
+    attInput.addEventListener('change', function () { addFilesTo(newFiles, attInput.files, 10, errBox); attInput.value = ''; renderNewFiles(); });
+    $('fbx-new-files').addEventListener('click', function (e) { var b = e.target.closest('button[data-nf]'); if (b) { newFiles.splice(+b.getAttribute('data-nf'), 1); renderNewFiles(); } });
+    ['dragenter', 'dragover'].forEach(function (ev) { dropNew.addEventListener(ev, function (e) { e.preventDefault(); dropNew.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { dropNew.addEventListener(ev, function (e) { e.preventDefault(); dropNew.classList.remove('over'); }); });
+    dropNew.addEventListener('drop', function (e) { addFilesTo(newFiles, e.dataTransfer && e.dataTransfer.files, 10, errBox); renderNewFiles(); });
+    msgEl.addEventListener('paste', function (e) {
+        var items = (e.clipboardData || {}).items || [], got = [];
+        for (var i = 0; i < items.length; i++) if (items[i].kind === 'file') { var f = items[i].getAsFile(); if (f) got.push(f); }
+        if (got.length) { e.preventDefault(); addFilesTo(newFiles, got, 10, errBox); renderNewFiles(); }
+    });
+
+    function resetForm() {
+        form.reset(); newFiles = []; renderNewFiles(); newFbId = null;
+        fields.style.display = ''; success.style.display = 'none'; footer.style.display = '';
+        errBox.style.display = 'none'; errBox.textContent = ''; msgErr.style.display = 'none';
+        setSubmitting(false); updateTypeUi(); updateCount();
+    }
+    function setSubmitting(on) { submitBtn.disabled = on; btnText.style.display = on ? 'none' : ''; btnSpinner.style.display = on ? '' : 'none'; sendIco.style.display = on ? 'none' : ''; }
+    $('fbx-another').addEventListener('click', function () { resetForm(); msgEl.focus(); });
+    $('fb-goto-inbox').addEventListener('click', function () {
+        var id = newFbId; showTab(tabInbox);
+        if (id) setTimeout(function () { openThread(id); }, 60);
+    });
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (!msgEl.value.trim()) { msgErr.style.display = 'inline'; msgEl.focus(); return; }
+        if (urlInput) urlInput.value = window.location.pathname;
+        setSubmitting(true); errBox.style.display = 'none';
+        var files = newFiles.slice();
+        Promise.all(files.map(shrinkFile)).then(function (sh) {
+            var big = sh.filter(function (f) { return f.size > 10 * 1048576; })[0];
+            if (big) throw new Error('„' + big.name + '“ ist zu groß (max. 10 MB).');
+            var fd = new FormData(form);
+            fd.delete('attachment');
+            if (sh[0]) fd.append('attachment', sh[0], sh[0].name);
+            return fetch('/feedback/submit', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: fd })
+                .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, data: d, extra: sh.slice(1) }; }); });
+        }).then(function (res) {
+            if (!(res.ok && res.data && res.data.success)) throw new Error((res.data && res.data.error) || 'Unbekannter Fehler.');
+            var fid = res.data.feedback_id;
+            newFbId = fid || null;
+            var chain = Promise.resolve();
+            if (res.extra.length && fid) {
+                var csrfV = (form.querySelector('[name="_csrf_token"]') || {}).value || CSRF;
+                res.extra.forEach(function (f) {
+                    chain = chain.then(function () {
+                        var fd2 = new FormData(); fd2.append('_csrf_token', csrfV); fd2.append('message', ''); fd2.append('file', f, f.name);
+                        return fetch('/feedback/' + fid + '/reply', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': csrfV }, body: fd2 }).catch(function () {});
+                    });
+                });
+            }
+            clearDraft();
+            fields.style.display = 'none'; success.style.display = 'block'; footer.style.display = 'none';
+            var at = new Date();
+            $('fb-sent-time').textContent = 'Gesendet am ' + at.toLocaleDateString('de-DE') + ' um ' + at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+            $('fb-goto-inbox').textContent = fid ? 'Zur Unterhaltung →' : 'Zu meinen Anfragen →';
+            toast('success', 'Gesendet', 'Deine Nachricht wurde übermittelt.');
+            chain.then(pollReplies);
+        }).catch(function (err) {
+            errBox.textContent = (err && err.message && err.message !== 'Failed to fetch') ? err.message : 'Netzwerkfehler. Bitte versuche es erneut.';
+            errBox.style.display = 'block';
+            setSubmitting(false);
+        });
+    });
+
+    /* ═══ Meine Anfragen ═══ */
+    function showTicketList() {
+        ticketList.style.display = ''; threadView.style.display = 'none';
+        currentFbId = null; currentThread = null; threadSig = '';
+    }
+    function loadTicketList() {
+        showTicketList();
+        if (!allItems.length) itemsEl.innerHTML = skeleton(4);
+        else renderTicketList();
+        getJson('/feedback/history').then(function (d) {
+            if (!d) throw 0; applyHistory(d, false); renderTicketList();
+        }).catch(function () { itemsEl.innerHTML = '<div class="fbx-empty"><b>⚠️</b><strong>Konnte nicht geladen werden</strong>Bitte prüfe deine Verbindung.</div>'; });
+    }
+    function isDone(it) { return it.status === 'resolved' || it.status === 'closed'; }
+    function previewText(it) {
+        var who = it.last_sender === 'admin' ? 'Support: ' : (it.last_sender === 'tenant' ? 'Du: ' : '');
+        var m = (it.last_message || '').replace(/\s+/g, ' ').trim();
+        return who + (m || '📎 Anhang');
+    }
+    function renderTicketList() {
+        var inbox = allItems.filter(function (it) { return it.type !== 'broadcast'; });
+        var cnt = { all: inbox.length, unread: 0, open: 0, done: 0 };
+        inbox.forEach(function (it) { if (parseInt(it.unread_replies, 10) > 0) cnt.unread++; if (isDone(it)) cnt.done++; else cnt.open++; });
+        filtersEl.querySelectorAll('i[data-c]').forEach(function (i) { var c = cnt[i.getAttribute('data-c')]; i.textContent = c ? c : ''; });
+        if (!inbox.length) {
+            itemsEl.innerHTML = '<div class="fbx-empty"><b>💬</b><strong>Noch keine Anfragen</strong>Starte unten eine neue Anfrage – wir helfen dir gern weiter.</div>';
+            return;
+        }
+        var q = (searchEl.value || '').trim().toLowerCase();
+        var list = inbox.filter(function (it) {
+            if (filter === 'unread' && !(parseInt(it.unread_replies, 10) > 0)) return false;
+            if (filter === 'open' && isDone(it)) return false;
+            if (filter === 'done' && !isDone(it)) return false;
+            if (q && ((it.subject || '') + ' ' + (it.last_message || '') + ' #' + it.id + ' ' + (typeLabel[it.type] || '')).toLowerCase().indexOf(q) === -1) return false;
+            return true;
+        });
+        if (!list.length) { itemsEl.innerHTML = '<div class="fbx-empty"><b>🔍</b><strong>Nichts gefunden</strong>Passe Suche oder Filter an.</div>'; return; }
+        itemsEl.innerHTML = list.map(function (it) {
+            var unread = parseInt(it.unread_replies, 10) > 0, st = it.status || 'open';
+            var title = it.subject || ((typeLabel[it.type] || 'Anfrage') + ' #' + it.id);
+            return '<button type="button" class="fbx-item' + (unread ? ' unread' : '') + '" data-id="' + it.id + '">' +
+                '<span class="fbx-av t-' + esc(it.type || 'other') + '">' + (typeIco[it.type] || '💬') + '</span>' +
+                '<span class="fbx-item-main">' +
+                  '<span class="fbx-item-top"><b>' + esc(title) + '</b><time>' + esc(relTime(it.last_at || it.created_at)) + '</time></span>' +
+                  '<span class="fbx-item-bot"><span class="fbx-prev">' + esc(previewText(it)) + '</span>' + (unread ? '<span class="fbx-dot">Neu</span>' : '') + '</span>' +
+                  '<span class="fbx-tags"><span class="fbx-pill st-' + esc(st) + '">' + esc(statusLabel[st] || st) + '</span>' +
+                    (prioLabel[it.priority] ? '<span class="fbx-pill pr-' + esc(it.priority) + '">' + prioLabel[it.priority] + '</span>' : '') +
+                    '<span class="fbx-pill">#' + it.id + '</span></span>' +
+                '</span></button>';
+        }).join('');
+    }
+    itemsEl.addEventListener('click', function (e) { var b = e.target.closest('.fbx-item'); if (b) openThread(parseInt(b.getAttribute('data-id'), 10)); });
+    searchEl.addEventListener('input', renderTicketList);
+    filtersEl.addEventListener('click', function (e) {
+        var b = e.target.closest('button[data-f]'); if (!b) return;
+        filter = b.getAttribute('data-f');
+        filtersEl.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+        renderTicketList();
+    });
+    $('fb-back-btn').addEventListener('click', function () { loadTicketList(); });
+
+    function openThread(feedbackId) {
+        if (!tabInbox.classList.contains('active')) showTab(tabInbox);
+        currentFbId = feedbackId; threadSig = ''; currentThread = null;
+        ticketList.style.display = 'none'; threadView.style.display = '';
+        threadMsgs.innerHTML = '<div class="fb-thread-loading">Lädt…</div>';
+        threadSubj.textContent = 'Lädt…'; threadStat.textContent = ''; threadStat.className = 'fbx-pill'; threadMeta.textContent = '';
+        errEl.style.display = 'none';
+        getJson('/feedback/' + feedbackId + '/thread').then(function (d) {
+            if (currentFbId !== feedbackId) return;
+            if (!d || d.error || !d.original) { threadMsgs.innerHTML = '<div class="fb-thread-loading" style="color:#ef4444">Fehler beim Laden.</div>'; return; }
+            renderThread(d.original, d.replies || [], true);
+            setTimeout(pollReplies, 400);
+            if (window.matchMedia('(min-width:768px)').matches) replyInput.focus();
+        }).catch(function () { threadMsgs.innerHTML = '<div class="fb-thread-loading" style="color:#ef4444">Netzwerkfehler.</div>'; });
+    }
+
+    /* Offene Unterhaltung aktualisiert sich selbst (alle 8 s bei sichtbarem Fenster) */
+    var threadSig = '';
+    function sigOf(original, reps) {
+        var last = reps.length ? reps[reps.length - 1] : null;
+        return reps.length + ':' + (last ? (last.id || last.created_at) : '') + ':' + reps.filter(function (x) { return parseInt(x.is_read, 10); }).length + ':' + ((original && original.status) || '');
+    }
+    setInterval(function () {
+        if (!currentFbId || document.hidden || !modal.classList.contains('show') || threadSig === '') return;
+        var openId = currentFbId;
+        getJson('/feedback/' + openId + '/thread').then(function (d) {
+            if (!d || d.error || !d.original || currentFbId !== openId) return;
+            var reps = d.replies || [];
+            if (sigOf(d.original, reps) !== threadSig) {
+                var atBottom = threadMsgs.scrollHeight - threadMsgs.scrollTop - threadMsgs.clientHeight < 80;
+                renderThread(d.original, reps, false);
+                if (atBottom) threadMsgs.scrollTop = threadMsgs.scrollHeight;
+            }
+        }).catch(function () {});
+    }, 8000);
+
+    function isSysNote(r) { return r.sender_type !== 'admin' && /^(✅ Als erledigt markiert|🔄 Anfrage wieder geöffnet)/.test(r.message || ''); }
+
+    function renderThread(original, replies, initial) {
+        threadSig = sigOf(original, replies);
+        var st = original.status || 'open', isBc = original.type === 'broadcast';
+        currentThread = { original: original, replies: replies };
+        threadSubj.textContent = original.subject || ((typeLabel[original.type] || 'Anfrage') + ' #' + original.id);
+        threadStat.textContent = statusLabel[st] || st;
+        threadStat.className = 'fbx-pill st-' + st;
+        threadMeta.textContent = (typeLabel[original.type] || '') + ' · #' + original.id;
+        threadAv.textContent = typeIco[original.type] || '💬';
+        threadAv.className = 'fbx-av t-' + (original.type || 'other');
+
+        var done = st === 'resolved' || st === 'closed';
+        resolveBtn.style.display = (done || isBc) ? 'none' : '';
+        bar.classList.toggle('on', done);
+        bar.classList.toggle('closed', st === 'closed');
+        barText.textContent = st === 'closed' ? '🔒 Diese Anfrage ist geschlossen. Für ein neues Anliegen starte bitte eine neue Anfrage.' : '✅ Diese Anfrage ist erledigt.';
+        reopenBtn.style.display = st === 'resolved' ? '' : 'none';
+        replyArea.style.display = st === 'closed' ? 'none' : '';
+
+        var first = {
+            sender_type: original.sender_type || (isBc ? 'admin' : 'tenant'),
+            sender_name: original.sender_name || (isBc ? 'TheraPano.de' : 'Du'),
+            message: original.message, created_at: original.created_at, attachment: original.attachment || null,
+            is_read: (original.seen === undefined || original.seen === null) ? 1 : (parseInt(original.seen, 10) ? 1 : 0)
+        };
+        var list = replies;
+        if (isBc && list.length && list[0].message === original.message) list = list.slice(1);
+        threadMsgs.innerHTML = renderMessages([first].concat(list), initial);
+        var nd = initial && threadMsgs.querySelector('.fbx-newdiv');
+        if (nd) threadMsgs.scrollTop = Math.max(0, nd.offsetTop - 40); else threadMsgs.scrollTop = threadMsgs.scrollHeight;
+        updateQuick();
+    }
+
+    function attHtml(a) {
+        if (!a) return '';
+        var u = esc(a.url);
+        if (a.image) return '<img class="fb-img" src="' + u + '" data-full="' + u + '" alt="' + esc(a.name) + '" loading="lazy">';
+        return '<a class="fb-doc" href="' + u + '" target="_blank" rel="noopener"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span><b>' + esc(a.name) + '</b><small>' + esc((a.ext || '').toUpperCase()) + (a.size ? ' · ' + fmtSize(a.size) : '') + ' · öffnen</small></span></a>';
+    }
+    /* Nachrichtenliste: Tagestrenner, "Neue Nachrichten", Gruppierung aufeinanderfolgender Nachrichten */
+    function renderMessages(msgs, markNew) {
+        var out = '', lastDay = '', prev = null, newShown = false;
+        msgs.forEach(function (r) {
+            var day = dayLabel(r.created_at);
+            if (day && day !== lastDay) { out += '<div class="fb-day">' + esc(day) + '</div>'; lastDay = day; prev = null; }
+            if (markNew && !newShown && r.sender_type === 'admin' && r.id && !parseInt(r.is_read, 10)) { out += '<div class="fbx-newdiv">Neue Nachrichten</div>'; newShown = true; prev = null; }
+            if (isSysNote(r)) { out += '<div class="fbx-sys' + (/^🔄/.test(r.message) ? ' reopen' : '') + '">' + esc(r.message) + '</div>'; prev = null; return; }
+            var cont = prev && prev.sender_type === r.sender_type && (prev.sender_name || '') === (r.sender_name || '') &&
+                       Math.abs((parseTs(r.created_at) || 0) - (parseTs(prev.created_at) || 0)) < 5 * 60000;
+            out += bubble(r, cont);
+            prev = r;
+        });
+        return out;
+    }
+    function initials(n) { var p = String(n || 'TP').trim().split(/\s+/); return ((p[0] || '')[0] || 'T').toUpperCase() + ((p[1] || '')[0] || '').toUpperCase(); }
+    function bubble(r, cont) {
+        var mine = r.sender_type !== 'admin';
+        var time = r.created_at ? String(r.created_at).replace('T', ' ').substr(11, 5) : '';
+        var read = parseInt(r.is_read, 10) ? 1 : 0;
+        var tick = mine ? '<span class="fb-tick ' + (read ? 'read' : '') + '" title="' + (read ? 'Gelesen' : 'Gesendet') + '">' + (read ? '✓✓' : '✓') + '</span>' : '';
+        var who = (!mine && !cont) ? '<span class="fb-who">' + esc(r.sender_name || 'TheraPano Support') + '</span>' : '';
+        var txt = r.message ? '<span class="fb-txt">' + linkify(r.message) + '</span>' : '';
+        var av = mine ? '' : '<span class="fbx-mav" aria-hidden="true">' + esc(initials(r.sender_name || 'TheraPano')) + '</span>';
+        return '<div class="fb-row ' + (mine ? 'me' : 'them') + (cont ? ' cont' : '') + '">' + av + '<div class="fb-bub">' + who + attHtml(r.attachment) + txt +
+            '<span class="fb-time">' + esc(time) + ' ' + tick + '</span></div></div>';
+    }
+    /* Kompatibel zur alten Schnittstelle: einzelne Blase anhängen */
+    function appendReply(r) {
+        if (!currentThread) return;
+        currentThread.replies.push(r);
+        renderThread(currentThread.original, currentThread.replies, false);
+        threadMsgs.scrollTop = threadMsgs.scrollHeight;
+    }
+
+    /* Erledigt / Wieder öffnen */
+    function setStatus(status) {
+        if (!currentFbId) return;
+        var id = currentFbId; resolveBtn.disabled = reopenBtn.disabled = true;
+        fetch('/feedback/' + id + '/status', {
+            method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': CSRF },
+            body: new URLSearchParams({ _csrf_token: CSRF, status: status }).toString()
+        }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+            resolveBtn.disabled = reopenBtn.disabled = false;
+            if (!d || !d.success) { toast('danger', 'Nicht möglich', (d && d.error) || 'Status konnte nicht geändert werden.'); return; }
+            if (currentFbId === id && currentThread) {
+                currentThread.original.status = d.status;
+                if (d.reply) currentThread.replies.push(d.reply);
+                renderThread(currentThread.original, currentThread.replies, false);
+                threadMsgs.scrollTop = threadMsgs.scrollHeight;
+            }
+            allItems.forEach(function (it) { if (+it.id === id) it.status = d.status; });
+            toast('success', d.status === 'resolved' ? 'Erledigt' : 'Wieder geöffnet', d.status === 'resolved' ? 'Danke! Die Anfrage ist als erledigt markiert.' : 'Du kannst jetzt weiterschreiben.');
+        }).catch(function () { resolveBtn.disabled = reopenBtn.disabled = false; toast('danger', 'Fehler', 'Netzwerkfehler.'); });
+    }
+    resolveBtn.addEventListener('click', function () { setStatus('resolved'); });
+    reopenBtn.addEventListener('click', function () { setStatus('open'); });
+
+    /* Verlauf kopieren */
+    copyBtn.addEventListener('click', function () {
+        if (!currentThread) return;
+        var o = currentThread.original, lines = ['Anfrage #' + o.id + ' – ' + (o.subject || typeLabel[o.type] || '') + ' (' + (statusLabel[o.status] || o.status || '') + ')', ''];
+        [{ sender_name: o.sender_name || 'Praxis', sender_type: 'tenant', message: o.message, created_at: o.created_at, attachment: o.attachment }].concat(currentThread.replies).forEach(function (r) {
+            var who = r.sender_type === 'admin' ? (r.sender_name || 'Support') : (r.sender_name || 'Praxis');
+            lines.push('[' + String(r.created_at || '').substr(0, 16) + '] ' + who + ': ' + (r.message || '') + (r.attachment ? ' (Anhang: ' + r.attachment.name + ')' : ''));
+        });
+        copyText(lines.join('\n')).then(function () { toast('info', 'Kopiert', 'Die Unterhaltung liegt in der Zwischenablage.'); }, function () { toast('danger', 'Fehler', 'Kopieren nicht möglich.'); });
+    });
+
+    /* Schnellantworten */
+    function updateQuick() { quick.classList.toggle('off', !!replyInput.value.trim() || pendingFiles.length > 0); }
+    quick.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        replyInput.value = b.textContent + (/:$/.test(b.textContent) ? ' ' : '');
+        autoGrow(replyInput); updateQuick(); replyInput.focus();
+    });
+
+    /* Anhänge im Chat */
+    var fileInput = $('fb-reply-file'), pend = $('fb-pending'), pendingFiles = [];
+    function renderPending() { pend.innerHTML = pendingFiles.map(function (f, i) { return fileChip(f, i, 'pf'); }).join(''); updateQuick(); }
+    function addPending(files) { errEl.style.display = 'none'; addFilesTo(pendingFiles, files, 10, errEl); renderPending(); }
+    pend.addEventListener('click', function (e) { var b = e.target.closest('button[data-pf]'); if (b) { pendingFiles.splice(+b.getAttribute('data-pf'), 1); renderPending(); } });
+    $('fb-reply-clip').addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function () { addPending(fileInput.files); fileInput.value = ''; });
+    replyInput.addEventListener('paste', function (e) {
+        var items = (e.clipboardData || {}).items || [], got = [];
+        for (var i = 0; i < items.length; i++) if (items[i].kind === 'file') { var f = items[i].getAsFile(); if (f) got.push(f); }
+        if (got.length) { e.preventDefault(); addPending(got); }
+    });
+    var dz = $('fbx-dropzone'), dragDepth = 0;
+    threadView.addEventListener('dragenter', function (e) { if (!e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') < 0 || replyArea.style.display === 'none') return; e.preventDefault(); dragDepth++; dz.classList.add('on'); });
+    threadView.addEventListener('dragover', function (e) { if (dz.classList.contains('on')) e.preventDefault(); });
+    threadView.addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; dz.classList.remove('on'); } });
+    threadView.addEventListener('drop', function (e) { if (!dz.classList.contains('on')) return; e.preventDefault(); dragDepth = 0; dz.classList.remove('on'); addPending(e.dataTransfer.files); });
+
+    replyInput.addEventListener('input', function () { autoGrow(replyInput); updateQuick(); });
+    replyInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); replySend.click(); } });
+
+    replySend.addEventListener('click', async function () {
+        if (!currentFbId || replySend.disabled) return;
+        var msg = replyInput.value.trim();
+        if (!msg && !pendingFiles.length) { replyInput.focus(); return; }
+        replySend.disabled = true; errEl.style.display = 'none';
+        var queue = pendingFiles.length ? pendingFiles.slice() : [null], sent = 0, fbId = currentFbId;
+        try {
+            for (var i = 0; i < queue.length; i++) {
+                var fd = new FormData();
+                fd.append('_csrf_token', CSRF); fd.append('message', i === 0 ? msg : '');
+                if (queue[i]) {
+                    var up = await shrinkFile(queue[i]);
+                    if (up.size > 10 * 1048576) throw new Error('„' + queue[i].name + '“ ist zu groß (max. 10 MB).');
+                    fd.append('file', up, up.name);
+                }
+                var r = await fetch('/feedback/' + fbId + '/reply', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }, body: fd });
+                var res = await r.json().catch(function () { return { error: 'Unerwartete Antwort des Servers.' }; });
+                if (!(res.success && res.reply)) throw new Error(res.error || 'Senden fehlgeschlagen.');
+                sent++;
+                if (i === 0) { replyInput.value = ''; autoGrow(replyInput); }
+                if (currentFbId === fbId) appendReply(res.reply);
+                if (queue[i]) { var qf = queue[i]; pendingFiles = pendingFiles.filter(function (f) { return f !== qf; }); renderPending(); }
+            }
+            pendingFiles = []; renderPending();
+        } catch (e) {
+            errEl.textContent = (e && e.message ? e.message : 'Senden fehlgeschlagen.') + (sent > 0 ? ' (' + sent + ' von ' + queue.length + ' gesendet)' : '');
+            errEl.style.display = 'block';
+        }
+        replySend.disabled = false; updateQuick(); replyInput.focus();
+    });
+
+    /* ═══ Neuigkeiten ═══ */
+    function showNewsList() { newsList.style.display = ''; newsThreadView.style.display = 'none'; currentNewsId = null; }
+    function loadNewsList() {
+        showNewsList();
+        if (!allItems.length) newsItems.innerHTML = skeleton(3); else renderNewsList();
+        getJson('/feedback/history').then(function (d) { if (!d) throw 0; applyHistory(d, false); renderNewsList(); })
+            .catch(function () { newsItems.innerHTML = '<div class="fbx-empty"><b>⚠️</b><strong>Konnte nicht geladen werden</strong>Bitte prüfe deine Verbindung.</div>'; });
+    }
+    function renderNewsList() {
+        var items = allItems.filter(function (it) { return it.type === 'broadcast'; });
+        if (!items.length) { newsItems.innerHTML = '<div class="fbx-empty"><b>📢</b><strong>Keine Neuigkeiten</strong>Hier erscheinen Ankündigungen und Updates von TheraPano.de.</div>'; return; }
+        newsItems.innerHTML = items.map(function (it) {
+            var unread = parseInt(it.unread_replies, 10) > 0, m = (it.last_message || '').replace(/\s+/g, ' ').trim();
+            return '<button type="button" class="fbx-item' + (unread ? ' unread' : '') + '" data-id="' + it.id + '">' +
+                '<span class="fbx-av t-broadcast">📢</span><span class="fbx-item-main">' +
+                '<span class="fbx-item-top"><b>' + esc(it.subject || 'Neuigkeit von TheraPano.de') + '</b><time>' + esc(relTime(it.last_at || it.created_at)) + '</time></span>' +
+                '<span class="fbx-item-bot"><span class="fbx-prev">' + esc(m.substr(0, 140)) + '</span>' + (unread ? '<span class="fbx-dot">Neu</span>' : '') + '</span>' +
+                '<span class="fbx-tags"><span class="fbx-pill news">TheraPano.de</span></span></span></button>';
+        }).join('');
+    }
+    newsItems.addEventListener('click', function (e) { var b = e.target.closest('.fbx-item'); if (b) openNewsThread(parseInt(b.getAttribute('data-id'), 10)); });
+    var newsThread = null;
+    function openNewsThread(id) {
+        if (!tabNews.classList.contains('active')) showTab(tabNews);
+        currentNewsId = id; newsThread = null;
+        newsList.style.display = 'none'; newsThreadView.style.display = '';
+        newsThreadMsgs.innerHTML = '<div class="fb-thread-loading">Lädt…</div>'; newsThreadSubj.textContent = 'Lädt…'; newsErr.style.display = 'none';
+        getJson('/feedback/' + id + '/thread').then(function (d) {
+            if (currentNewsId !== id) return;
+            if (!d || d.error || !d.original) { newsThreadMsgs.innerHTML = '<div class="fb-thread-loading" style="color:#ef4444">Fehler beim Laden.</div>'; return; }
+            newsThread = d;
+            renderNews();
+            setTimeout(pollReplies, 400);
+        }).catch(function () { newsThreadMsgs.innerHTML = '<div class="fb-thread-loading" style="color:#ef4444">Netzwerkfehler.</div>'; });
+    }
+    function renderNews() {
+        var d = newsThread; if (!d) return;
+        newsThreadSubj.textContent = d.original.subject || 'Neuigkeit von TheraPano.de';
+        var reps = d.replies || [];
+        if (reps.length && reps[0].message === d.original.message) reps = reps.slice(1);
+        newsThreadMsgs.innerHTML = renderMessages([{ sender_type: 'admin', sender_name: 'TheraPano.de', message: d.original.message, created_at: d.original.created_at, attachment: d.original.attachment || null }].concat(reps), false);
+        newsThreadMsgs.scrollTop = 0;
+    }
+    $('fb-news-back-btn').addEventListener('click', loadNewsList);
+    newsReplyInput.addEventListener('input', function () { autoGrow(newsReplyInput); });
+    newsReplyInput.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); newsReplySend.click(); } });
+    newsReplySend.addEventListener('click', function () {
+        var msg = newsReplyInput.value.trim();
+        if (!msg || !currentNewsId || newsReplySend.disabled) return;
+        newsReplySend.disabled = true; newsErr.style.display = 'none';
+        fetch('/feedback/' + currentNewsId + '/reply', {
+            method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ _csrf_token: CSRF, message: msg }).toString()
+        }).then(function (r) { return r.json().catch(function () { return {}; }); }).then(function (d) {
+            newsReplySend.disabled = false;
+            if (d && d.success && d.reply && newsThread) {
+                newsReplyInput.value = ''; autoGrow(newsReplyInput);
+                newsThread.replies = (newsThread.replies || []).concat([d.reply]); renderNews();
+                newsThreadMsgs.scrollTop = newsThreadMsgs.scrollHeight;
+                toast('success', 'Gesendet', 'Deine Antwort ist beim TheraPano-Team angekommen.');
+            } else { newsErr.textContent = (d && d.error) || 'Senden fehlgeschlagen.'; newsErr.style.display = 'block'; }
+        }).catch(function () { newsReplySend.disabled = false; newsErr.textContent = 'Netzwerkfehler.'; newsErr.style.display = 'block'; });
+    });
+
+    /* Relative Zeiten in Listen aktuell halten */
+    setInterval(function () { if (!modal.classList.contains('show')) return; if (ticketList.style.display !== 'none') renderTicketList(); if (newsList.style.display !== 'none') renderNewsList(); }, 60000);
+})();
+</script>
