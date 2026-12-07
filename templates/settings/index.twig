@@ -5,61 +5,76 @@
     <h1 class="page-title">{{ t('settings.title') }}</h1>
 </div>
 
-{# ── Tab Navigation ── #}
-<div class="settings-tabs" id="settingsTabs">
-    <button class="settings-tab" data-tab="firma">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Firma
+{# ── Navigation (gruppiert; Klassen settings-tabs/settings-tab + data-tab bleiben für die Umschalt-Logik) ── #}
+<div class="stg-shell" id="stgShell">
+<aside class="stg-side">
+    <button type="button" class="stg-picker" id="stgPicker" aria-expanded="false" aria-controls="settingsTabs">
+        <span class="stg-picker-icon" id="stgPickerIcon"></span>
+        <span class="stg-picker-text"><small>Bereich</small><strong id="stgPickerLabel">Firma</strong></span>
+        <svg class="stg-picker-chev" width="18" height="18" fill="none" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
-    <button class="settings-tab" data-tab="finanzen">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        Finanzen & Rechnungen
-    </button>
-    <button class="settings-tab" data-tab="smtp">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="22,6 12,13 2,6"/></svg>
-        E-Mail / SMTP
-    </button>
-    <button class="settings-tab" data-tab="darstellung">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        Darstellung
-    </button>
-    <button class="settings-tab" data-tab="pdf">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="10 9 9 9 8 9"/></svg>
-        PDF-Design
-    </button>
-    <button class="settings-tab" data-tab="benutzer">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        Benutzer
-    </button>
-    <button class="settings-tab" data-tab="plugins">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="17.5" y1="15" x2="9" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Plugins
-    </button>
-    <button class="settings-tab" data-tab="behandlungsarten">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-        {% if is_trainer ?? false %}Trainingsarten{% else %}Behandlungsarten{% endif %}
-    </button>
-    <button class="settings-tab" data-tab="hausaufgaben">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-        {% if is_trainer ?? false %}Übungsvorlagen{% else %}Hausaufgaben{% endif %}
-    </button>
-    <button class="settings-tab" data-tab="email-templates">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="22,6 12,13 2,6"/></svg>
-        E-Mail Templates
-    </button>
-    <button class="settings-tab" data-tab="geburtstag">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/></svg>
-        Geburtstag
-    </button>
-    <button class="settings-tab" data-tab="integrationen">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="2"/><line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Integrationen
-    </button>
-    <button class="settings-tab" data-tab="datenschutz">
-        <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg>
-        Datenschutz
-    </button>
-</div>
+    <nav class="settings-tabs stg-nav" id="settingsTabs" aria-label="Einstellungsbereiche">
+        <div class="stg-group">Praxis & Team</div>
+        <button type="button" class="settings-tab" data-tab="firma" data-desc="Logo, Name, Adresse, Kontakt">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" stroke="currentColor" stroke-width="2"/><line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Firma</span><span class="stg-desc">Logo, Name, Adresse, Kontakt</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="benutzer" data-desc="Mitarbeiter & Zugänge verwalten">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Benutzer</span><span class="stg-desc">Mitarbeiter & Zugänge verwalten</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="datenschutz" data-desc="Eigene Datenschutzerklärung">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Datenschutz</span><span class="stg-desc">Eigene Datenschutzerklärung</span></span>
+        </button>
+        <div class="stg-group">Finanzen</div>
+        <button type="button" class="settings-tab" data-tab="finanzen" data-desc="Bank, Steuer, Nummern, Online-Zahlung">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Finanzen & Rechnungen</span><span class="stg-desc">Bank, Steuer, Nummern, Online-Zahlung</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="pdf" data-desc="Aussehen von Rechnung & Quittung">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="17" x2="8" y2="17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="10 9 9 9 8 9"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">PDF-Design</span><span class="stg-desc">Aussehen von Rechnung & Quittung</span></span>
+        </button>
+        <div class="stg-group">Kommunikation</div>
+        <button type="button" class="settings-tab" data-tab="smtp" data-desc="Postausgang (SMTP) einrichten">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="22,6 12,13 2,6"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">E-Mail-Versand</span><span class="stg-desc">Postausgang (SMTP) einrichten</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="email-templates" data-desc="Texte für Rechnung, Erinnerung …">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="22,6 12,13 2,6"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">E-Mail-Vorlagen</span><span class="stg-desc">Texte für Rechnung, Erinnerung …</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="geburtstag" data-desc="Automatische Glückwünsche">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4" stroke="currentColor" stroke-width="2"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Geburtstagsgrüße</span><span class="stg-desc">Automatische Glückwünsche</span></span>
+        </button>
+        <div class="stg-group">{% if is_trainer ?? false %}Training{% else %}Behandlung{% endif %}</div>
+        <button type="button" class="settings-tab" data-tab="behandlungsarten" data-desc="Arten, Farben & Preise">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">{% if is_trainer ?? false %}Trainingsarten{% else %}Behandlungsarten{% endif %}</span><span class="stg-desc">Arten, Farben & Preise</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="hausaufgaben" data-desc="Vorlagen für Übungen zu Hause">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">{% if is_trainer ?? false %}Übungsvorlagen{% else %}Hausaufgaben{% endif %}</span><span class="stg-desc">Vorlagen für Übungen zu Hause</span></span>
+        </button>
+        <div class="stg-group">System</div>
+        <button type="button" class="settings-tab" data-tab="darstellung" data-desc="Sprache, Hell/Dunkel, Praxistyp">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Darstellung</span><span class="stg-desc">Sprache, Hell/Dunkel, Praxistyp</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="integrationen" data-desc="Kalender & externe Dienste">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="2"/><line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Integrationen</span><span class="stg-desc">Kalender & externe Dienste</span></span>
+        </button>
+        <button type="button" class="settings-tab" data-tab="plugins" data-desc="Zusatzfunktionen an/aus">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="17.5" y1="15" x2="9" y2="15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Plugins</span><span class="stg-desc">Zusatzfunktionen an/aus</span></span>
+        </button>
+    </nav>
+</aside>
+<div class="stg-main">
+    <div class="stg-head" id="stgHead"><div class="stg-head-ico" id="stgHeadIcon"></div><div><h2 id="stgHeadTitle">Firma</h2><p id="stgHeadDesc"></p></div></div>
 
 {# ════════════════════════════════════════════════════
    TAB: FIRMA
@@ -2284,6 +2299,9 @@ function openEditTT(tt) {
     </form>
 </div>
 
+</div>{# /.stg-main #}
+</div>{# /.stg-shell #}
+
 <script>
 function selectPracticeType(type) {
     document.querySelectorAll('input[name="practice_type"]').forEach(function(r) {
@@ -2374,6 +2392,144 @@ function selectPracticeType(type) {
             requestAnimationFrame(function () { window.scrollTo(0, parseInt(y, 10) || 0); });
         }
     });
+})();
+</script>
+
+{# ════ Einstellungen: Layout & Bedienung (nur Optik, Inhalte unverändert) ════ #}
+<style>
+.stg-shell { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 1.5rem; align-items: start; }
+.stg-side { position: sticky; top: 1rem; }
+.stg-nav.settings-tabs {
+    display: flex; flex-direction: column; gap: 2px; flex-wrap: nowrap;
+    border: 1px solid var(--glass-border, var(--bs-border-color)); border-bottom: 1px solid var(--glass-border, var(--bs-border-color));
+    border-radius: 16px; padding: .6rem; margin: 0;
+    background: var(--glass-bg, var(--bs-body-bg)); box-shadow: 0 4px 18px rgba(15, 23, 42, .05);
+    max-height: calc(100vh - 2rem); overflow-y: auto;
+}
+.stg-group { font-size: .68rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+    color: var(--text-muted, var(--bs-secondary-color)); padding: .85rem .7rem .35rem; }
+.stg-group:first-child { padding-top: .35rem; }
+.stg-nav .settings-tab {
+    display: flex !important; align-items: center; gap: .7rem; width: 100%; text-align: left;
+    padding: .55rem .65rem !important; border: 0 !important; border-radius: 11px !important;
+    background: transparent !important; color: var(--bs-body-color) !important; white-space: normal !important;
+    border-bottom: 0 !important; transition: background .15s, color .15s; font-weight: 500;
+}
+.stg-nav .settings-tab:hover { background: var(--bs-tertiary-bg, rgba(79,124,255,.06)) !important; }
+.stg-nav .settings-tab.active { background: rgba(79,124,255,.12) !important; color: var(--accent, #4f7cff) !important; }
+.stg-ico { flex: 0 0 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+    background: var(--bs-tertiary-bg, rgba(79,124,255,.07)); color: var(--text-muted, #64748b); }
+.stg-nav .settings-tab.active .stg-ico { background: var(--accent, #4f7cff); color: #fff; }
+.stg-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.stg-label { font-size: .88rem; font-weight: 650; }
+.stg-desc { font-size: .72rem; color: var(--text-muted, var(--bs-secondary-color)); font-weight: 400;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stg-nav .settings-tab.active .stg-desc { color: inherit; opacity: .75; }
+
+.stg-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.1rem; }
+.stg-head-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: 0 0 46px;
+    background: linear-gradient(135deg, var(--accent, #4f7cff), #8b5cf6); color: #fff; box-shadow: 0 6px 18px rgba(79,124,255,.28); }
+.stg-head-ico svg { width: 22px; height: 22px; }
+.stg-head h2 { font-size: 1.25rem; font-weight: 800; margin: 0; }
+.stg-head p { margin: .1rem 0 0; font-size: .85rem; color: var(--text-muted, var(--bs-secondary-color)); }
+
+/* Inhalte: ruhigere, einheitliche Karten */
+.stg-main .glass-card { border-radius: 16px; padding: 1.35rem 1.4rem; margin-bottom: 1.1rem; }
+.stg-main .section-title { font-size: 1rem; font-weight: 750; margin-bottom: 1rem; padding-bottom: .6rem;
+    border-bottom: 1px solid var(--glass-border, var(--bs-border-color)); }
+.stg-main .form-label { font-weight: 600; font-size: .82rem; }
+.stg-main .form-control, .stg-main .form-select { border-radius: 10px; }
+.stg-main .btn-primary[type="submit"] { padding: .55rem 1.2rem; border-radius: 10px; font-weight: 650; }
+.stg-main .settings-tab-content.active { animation: stgFade .18s ease-out; }
+@keyframes stgFade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Mittlere Bildschirme: Menü kompakter, breite Editoren (PDF/E-Mail) untereinander */
+@media (max-width: 1599.98px) and (min-width: 992px) {
+    .stg-shell { grid-template-columns: 236px minmax(0, 1fr); gap: 1.1rem; }
+    .stg-desc { display: none; }
+    .stg-ico { flex-basis: 30px; height: 30px; }
+    .stg-nav .settings-tab { padding: .45rem .55rem !important; }
+}
+@media (max-width: 1499.98px) {
+    #email-tpl-layout { grid-template-columns: 1fr !important; }
+    #pdf-settings-form > .flex > div { flex: 1 1 100% !important; }
+    #pdf-settings-form > .flex > div[style*="sticky"] { position: static !important; }
+}
+/* Handy-Auswahl (nur klein) */
+.stg-picker { display: none; }
+@media (max-width: 991.98px) {
+    .stg-shell { grid-template-columns: 1fr; gap: 1rem; }
+    .stg-side { position: relative; top: 0; z-index: 20; }
+    .stg-picker { display: flex; align-items: center; gap: .75rem; width: 100%; text-align: left; cursor: pointer;
+        padding: .7rem .85rem; border-radius: 14px; border: 1px solid var(--glass-border, var(--bs-border-color));
+        background: var(--glass-bg, var(--bs-body-bg)); color: var(--bs-body-color); box-shadow: 0 4px 14px rgba(15,23,42,.06); }
+    .stg-picker-icon { flex: 0 0 36px; height: 36px; border-radius: 10px; display: grid; place-items: center;
+        background: var(--accent, #4f7cff); color: #fff; }
+    .stg-picker-text { display: flex; flex-direction: column; flex: 1; line-height: 1.2; }
+    .stg-picker-text small { font-size: .7rem; color: var(--text-muted, var(--bs-secondary-color)); text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+    .stg-picker-text strong { font-size: 1rem; }
+    .stg-picker-chev { transition: transform .2s; color: var(--text-muted, #64748b); }
+    .stg-picker[aria-expanded="true"] .stg-picker-chev { transform: rotate(180deg); }
+    .stg-nav.settings-tabs { display: none; position: absolute; left: 0; right: 0; top: calc(100% + .4rem);
+        max-height: 70vh; box-shadow: 0 16px 40px rgba(15,23,42,.18); }
+    .stg-side.is-open .stg-nav.settings-tabs { display: flex; }
+    .stg-head { display: none; }
+    .stg-main .glass-card { padding: 1.1rem 1rem; }
+}
+</style>
+<script>
+(function () {
+    var shell = document.getElementById('stgShell');
+    if (!shell) return;
+    var side = shell.querySelector('.stg-side');
+    var picker = document.getElementById('stgPicker');
+    var tabs = Array.prototype.slice.call(shell.querySelectorAll('.settings-tab'));
+
+    function show(tab) {
+        if (!tab) return;
+        var id = tab.getAttribute('data-tab');
+        /* Umschalten (auch ohne Theme-Skript); identisch zur Theme-Logik */
+        tabs.forEach(function (t) { t.classList.toggle('active', t === tab); });
+        document.querySelectorAll('.settings-tab-content').forEach(function (c) { c.classList.toggle('active', c.id === 'tab-' + id); });
+        try { sessionStorage.setItem('activeSettingsTab', id); } catch (e) {}
+        var label = tab.querySelector('.stg-label').textContent.trim();
+        var icon = tab.querySelector('.stg-ico').innerHTML;
+        document.getElementById('stgHeadTitle').textContent = label;
+        document.getElementById('stgHeadDesc').textContent = tab.getAttribute('data-desc') || '';
+        document.getElementById('stgHeadIcon').innerHTML = icon;
+        document.getElementById('stgPickerLabel').textContent = label;
+        document.getElementById('stgPickerIcon').innerHTML = icon;
+    }
+    function close() { side.classList.remove('is-open'); picker.setAttribute('aria-expanded', 'false'); }
+
+    shell.addEventListener('click', function (e) {
+        var tab = e.target.closest('.settings-tab');
+        if (tab && shell.contains(tab)) {
+            show(tab);
+            if (side.classList.contains('is-open')) {
+                close();
+                document.getElementById('stgShell').scrollIntoView({ block: 'start', behavior: 'smooth' });
+            }
+        }
+    });
+    picker.addEventListener('click', function () {
+        var open = !side.classList.contains('is-open');
+        side.classList.toggle('is-open', open);
+        picker.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) { if (!side.contains(e.target)) close(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+
+    /* Start: ?tab=… (z. B. nach dem Speichern) > zuletzt geöffneter Bereich > erster */
+    function initial() {
+        var want = null;
+        try { want = new URLSearchParams(location.search).get('tab'); } catch (e) {}
+        if (!want) { try { want = sessionStorage.getItem('activeSettingsTab'); } catch (e) {} }
+        var t = want ? shell.querySelector('.settings-tab[data-tab="' + want + '"]') : null;
+        show(t || shell.querySelector('.settings-tab.active') || tabs[0]);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(initial, 0); });
+    else setTimeout(initial, 0);
 })();
 </script>
 {% endblock %}
