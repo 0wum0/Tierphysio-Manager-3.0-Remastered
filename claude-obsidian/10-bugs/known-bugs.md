@@ -1461,3 +1461,10 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
     Exception-Handler ebenfalls, Antwortformat unverändert.
   - Lokal getestet: fehlende Spalten/Tabelle werden ergänzt, Daten-Prüfsummen unverändert, zweiter Lauf = 0 Änderungen.
 - TODO: `tenant_schema.sql` auf aktuellen Stand bringen oder db_version dort korrekt (23) setzen.
+
+## Neu 2026-12-07 – Einstellungen → Datenschutz-Reiter leer
+- Ursache: In `templates/settings/index.twig` fehlte das schließende `</div>` des Reiters „Integrationen“ (nach dem auskommentierten
+  Google-Formular); dafür stand ein überzähliges `</div>` am Ende. `#tab-datenschutz` lag dadurch IN `#tab-integrationen` und
+  war mit ihm versteckt → leere Seite.
+- Fix: `</div>` an der richtigen Stelle, überzähliges entfernt. Lokal per Playwright geprüft (Textfeld sichtbar, Integrationen ok).
+- Merke: Beim Auskommentieren mit `{# … #}` darauf achten, dass keine schließenden Tags mit auskommentiert werden.
