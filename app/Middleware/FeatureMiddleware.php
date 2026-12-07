@@ -44,8 +44,29 @@ class FeatureMiddleware
             return;
         }
 
+        /* Hundeschulen: Kursrechnungen (dogschool_invoicing) werden über die
+         * gemeinsame Detailseite /rechnungen/{id} angezeigt, storniert, als
+         * PDF geladen usw. Ohne das Praxis-Feature "invoices" im Tarif wäre
+         * das sonst gesperrt (Storno nicht möglich). Nur Einzelrechnungs-
+         * Routen, nur für Trainer-Tenants mit dogschool_invoicing. */
+        if ($this->featureKey === 'invoices'
+            && $this->isSingleInvoiceRoute()
+            && !$this->gate->isEnabled('invoices')
+            && $this->gate->isEnabled('dogschool_invoicing')
+        ) {
+            $next();
+            return;
+        }
+
         /* Delegiert an den zentralen Gate-Service — stoppt bei Bedarf mit 403/Redirect */
         $this->gate->requireFeature($this->featureKey);
         $next();
+    }
+
+    /** /rechnungen/{id} und deren Unterseiten (stornieren, pdf, storno-pdf, status …). */
+    private function isSingleInvoiceRoute(): bool
+    {
+        $path = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+        return (bool)preg_match('#^/rechnungen/\d+(/[a-z\-]+)?/?$#', $path);
     }
 }

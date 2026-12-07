@@ -1432,3 +1432,13 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
 - Rechnungsdetail → Status „Bezahlt“ zeigt jetzt „Bezahlt per: Überweisung (Rechnung) / Bar“. `InvoiceController::updateStatus` und
   `updateStatusInline` übernehmen `payment_method` (nur `rechnung|bar`, nur bei Status paid) über `InvoiceService::setPaymentMethod`.
   Statistik/DATEV/Steuer-Export zählen danach automatisch unter Bar (`payment_method = 'bar'`). Rechnungsnummer und Beträge bleiben.
+
+## Neu 2026-12-07 – Hundeschule: Kursrechnung lässt sich nicht stornieren
+- Ursache (wahrscheinlich): Kursrechnungen öffnen die gemeinsame Detailseite `/rechnungen/{id}`. `FeatureRouteMap` gated
+  `/rechnungen` mit `invoices`; Hundeschul-Tarife haben aber nur `dogschool_invoicing` → Detailseite/Storno wurden zum Dashboard
+  umgeleitet („im aktuellen Tarif nicht verfügbar“).
+- Fix: `FeatureMiddleware` lässt bei `feature:invoices` Einzelrechnungs-Routen (`/rechnungen/{id}` + Unterseiten wie
+  stornieren, pdf, storno-pdf, status) durch, wenn der Tenant `invoices` nicht hat, aber `dogschool_invoicing` (nur Trainer-Tenants).
+  Liste `/rechnungen` und Praxis-Rechnungsanlage bleiben gesperrt.
+- Lokal getestet mit simuliertem Tarif (invoices=false, dogschool_invoicing=true): Detail/PDF 200, Storno erzeugt Gegenbeleg,
+  Liste weiter gesperrt; Praxis-Tenant ohne invoices weiter gesperrt. Live nicht mit dem echten Tarif der Hundeschule nachgeprüft.
