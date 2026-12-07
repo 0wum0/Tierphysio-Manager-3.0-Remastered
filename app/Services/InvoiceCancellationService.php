@@ -72,6 +72,12 @@ class InvoiceCancellationService
             );
         }
 
+        // ── 1b. Schema-Selbstheilung (vor Transaktion: ALTER committet implizit)
+        // Manche Tenants (z. B. neu angelegte Hundeschulen) haben die Storno-
+        // Spalten aus Migration 035/047 nie bekommen → "Unknown column
+        // 'cancellation_invoice_id'". Fehlende Spalten hier idempotent anlegen.
+        $this->ensureSchema();
+
         // ── 2. DB-Transaktion ─────────────────────────────────────────────────
         $cancellationId     = 0;
         $cancellationNumber = '';
@@ -128,6 +134,10 @@ class InvoiceCancellationService
             ];
 
             // Nur vorhandene Spalten verwenden
+            $existing = $this->invoiceColumns();
+            if ($existing !== []) {
+                $cancellationData = array_intersect_key($cancellationData, array_flip($existing));
+            }
             $columns     = implode(', ', array_map(fn($k) => "`$k`", array_keys($cancellationData)));
             $placeholders = implode(', ', array_fill(0, count($cancellationData), '?'));
             $this->db->execute(
@@ -226,6 +236,67 @@ class InvoiceCancellationService
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
+
+    /** Legt fehlende Storno-Spalten an und erweitert das Status-ENUM (idempotent). */
+    private function ensureSchema(): void
+    {
+        $table = $this->t('invoices');
+        $cols  = [
+            'invoice_type'            => "ENUM('normal','cancellation') NOT NULL DEFAULT 'normal'",
+            'cancellation_reason'     => 'TEXT NULL',
+            'cancelled_at'            => 'DATETIME NULL DEFAULT NULL',
+            'cancelled_by'            => 'INT UNSIGNED NULL DEFAULT NULL',
+            'cancels_invoice_id'      => 'INT UNSIGNED NULL DEFAULT NULL',
+            'cancellation_invoice_id' => 'INT UNSIGNED NULL DEFAULT NULL',
+        ];
+        foreach ($cols as $col => $def) {
+            $this->db->ensureColumn($table, $col, $def);
+        }
+
+        /* Status-ENUM muss 'cancelled' und 'cancellation' kennen, sonst schlägt
+         * das INSERT/UPDATE mit "Data truncated" fehl. Bestehende Werte bleiben. */
+        try {
+            $type = (string)$this->db->fetchColumn(
+                "SELECT COLUMN_TYPE FROM information_schema.columns
+                 WHERE table_schema = DATABASE() AND table_name = ? AND column_name = 'status'",
+                [$table]
+            );
+            if (str_starts_with(strtolower($type), 'enum(')
+                && preg_match_all("/'((?:[^'\\\\]|\\\\.|'')*)'/", substr($type, 5, -1), $m)
+            ) {
+                $values  = $m[1];
+                $missing = array_diff(['cancelled', 'cancellation'], $values);
+                if ($missing !== []) {
+                    $all  = array_merge($values, array_values($missing));
+                    $list = implode(',', array_map(fn($v) => "'" . str_replace("'", "''", $v) . "'", $all));
+                    $this->db->execute("ALTER TABLE `{$table}` MODIFY COLUMN `status` ENUM({$list}) NOT NULL DEFAULT 'draft'");
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[InvoiceCancellation] status enum: ' . $e->getMessage());
+        }
+        $this->columnsCache = null;
+    }
+
+    private ?array $columnsCache = null;
+
+    /** @return string[] Spaltennamen der Rechnungstabelle (leer bei Fehler) */
+    private function invoiceColumns(): array
+    {
+        if ($this->columnsCache === null) {
+            try {
+                $rows = $this->db->fetchAll(
+                    "SELECT column_name AS c FROM information_schema.columns
+                     WHERE table_schema = DATABASE() AND table_name = ?",
+                    [$this->t('invoices')]
+                );
+                $this->columnsCache = array_map(fn($r) => (string)($r['c'] ?? $r['COLUMN_NAME'] ?? ''), $rows);
+            } catch (\Throwable) {
+                $this->columnsCache = [];
+            }
+        }
+        return $this->columnsCache;
+    }
 
     private function t(string $table): string
     {

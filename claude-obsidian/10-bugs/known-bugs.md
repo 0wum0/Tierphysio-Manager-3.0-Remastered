@@ -1442,3 +1442,11 @@ error_log (`[ReminderService] FAILED ...`) und im Cron-Log.
   Liste `/rechnungen` und Praxis-Rechnungsanlage bleiben gesperrt.
 - Lokal getestet mit simuliertem Tarif (invoices=false, dogschool_invoicing=true): Detail/PDF 200, Storno erzeugt Gegenbeleg,
   Liste weiter gesperrt; Praxis-Tenant ohne invoices weiter gesperrt. Live nicht mit dem echten Tarif der Hundeschule nachgeprüft.
+- **Tatsächliche Ursache (Screenshot der Hundeschule):** `SQLSTATE[42S22] Unknown column 'cancellation_invoice_id'` – die
+  Rechnungstabelle dieses Tenants hatte die Storno-Spalten aus Migration 035/047 nie bekommen (Tenant vermutlich mit
+  db_version bereits auf neuestem Stand angelegt, sodass 035 nie lief).
+- Fix (Selbstheilung): `InvoiceCancellationService::ensureSchema()` läuft vor jeder Stornierung (vor der Transaktion) und legt
+  `invoice_type`, `cancellation_reason`, `cancelled_at`, `cancelled_by`, `cancels_invoice_id`, `cancellation_invoice_id` idempotent an;
+  erweitert das Status-ENUM um `cancelled`/`cancellation` (bestehende Werte bleiben). Das INSERT des Storno-Belegs nutzt nur
+  vorhandene Spalten. Lokal getestet: Spalten gelöscht + ENUM verkürzt → Storno repariert Schema und erzeugt den Gegenbeleg.
+- TODO: Tenant-Anlage prüfen (warum fehlen Kern-Migrationen bei neuen Tenants?) und allgemeine Selbstheilung bei 1054/1146 erwägen.
