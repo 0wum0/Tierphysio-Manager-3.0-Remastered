@@ -34,6 +34,11 @@ class OwnerService
         return $this->ownerRepository->create($data);
     }
 
+    public function setGdprConsent(int $id, bool $given): void
+    {
+        $this->ownerRepository->setGdprConsent($id, $given);
+    }
+
     public function update(int $id, array $data): void
     {
         $data['updated_at'] = date('Y-m-d H:i:s');

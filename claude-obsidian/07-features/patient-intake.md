@@ -75,3 +75,12 @@ Praxis-Wunsch: keine Bogen-Auswahl, ausführlicher Fragebogen und Datenschutz im
   Absagefrist 48 h erscheint im Formular.
 - Offen: globales `/datenschutz` ohne Login bleibt leer; Kurzformular-Notnagel `patient-invite/templates/form.twig` verlinkt noch
   `/datenschutz`; Default-`gdpr_text` in `SettingsController` ist ein Software-Text, keine Praxis-DSE.
+
+## Datenschutz beim Anlegen vor Ort (seit 2026-12-07)
+- Legt die Praxis einen Tierhalter selbst an („Neuer Patient“-Seite, Modal in Patienten- und Tierhalterliste → alle
+  `POST /patienten/wizard`), gibt es die Checkbox „Datenschutzerklärung erhalten und zugestimmt“ (Partial
+  `templates/partials/owner_gdpr_consent.twig`, Link auf `/datenschutz` zum Ansehen/Drucken).
+- Gespeichert in `owners.gdpr_consent` / `gdpr_consent_at` (gleiche Felder wie Anmeldebogen/Einladung) über
+  `OwnerRepository::setGdprConsent()` (legt Spalten bei Bedarf an; erster Zeitpunkt bleibt erhalten).
+- Tierhalter-Ansicht zeigt den Status; im Bearbeiten-Fenster nachtragen bzw. ausdrücklich widerrufen (`gdpr_revoke`).
+- Offen: Praxis-App (Flutter) + Mobile-API kennen die Versicherungsfelder beim Tier nicht und haben keine Datenschutz-Checkbox.

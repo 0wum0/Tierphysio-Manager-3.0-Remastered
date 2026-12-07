@@ -67,4 +67,27 @@ class OwnerRepository extends Repository
             "SELECT * FROM `{$this->t('owners')}` ORDER BY `{$orderBy}` {$direction}, first_name {$direction}"
         );
     }
+
+    /**
+     * DSGVO-Einwilligung setzen/entfernen (z. B. Praxis legt Tierhalter vor Ort an).
+     * Legt die Spalten bei Bedarf an (Tenants mit altem Basisschema).
+     */
+    public function setGdprConsent(int $id, bool $given): void
+    {
+        $table = $this->t();
+        $this->db->ensureColumn($table, 'gdpr_consent', 'TINYINT(1) DEFAULT 0');
+        $this->db->ensureColumn($table, 'gdpr_consent_at', 'DATETIME NULL');
+        if ($given) {
+            /* Zeitpunkt der ersten Zustimmung behalten */
+            $this->db->execute(
+                "UPDATE `{$table}` SET gdpr_consent = 1, gdpr_consent_at = COALESCE(gdpr_consent_at, NOW()) WHERE id = ?",
+                [$id]
+            );
+        } else {
+            $this->db->execute(
+                "UPDATE `{$table}` SET gdpr_consent = 0, gdpr_consent_at = NULL WHERE id = ?",
+                [$id]
+            );
+        }
+    }
 }

@@ -1124,6 +1124,14 @@ class PatientController extends Controller
                 return;
             }
             $ownerId = (int)$this->ownerService->create($ownerData);
+            /* Datenschutz-Einwilligung vor Ort (Checkbox im Anlege-Formular) */
+            if ($ownerId > 0 && $this->post('owner_gdpr_consent') === '1') {
+                try {
+                    $this->ownerService->setGdprConsent($ownerId, true);
+                } catch (\Throwable $e) {
+                    error_log('[PatientController] gdpr consent: ' . $e->getMessage());
+                }
+            }
         } else {
             $ownerId = (int)$this->post('owner_id', 0);
         }

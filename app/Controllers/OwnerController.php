@@ -135,6 +135,20 @@ class OwnerController extends Controller
         ];
 
         $this->ownerService->update((int)$params['id'], $data);
+
+        /* Datenschutz-Einwilligung nachtragen / widerrufen (nur aus dem Bearbeiten-Fenster) */
+        if ($this->post('gdpr_form') === '1') {
+            try {
+                if ($this->post('gdpr_consent') === '1') {
+                    $this->ownerService->setGdprConsent((int)$params['id'], true);
+                } elseif ($this->post('gdpr_revoke') === '1') {
+                    $this->ownerService->setGdprConsent((int)$params['id'], false);
+                }
+            } catch (\Throwable $e) {
+                error_log('[OwnerController] gdpr consent: ' . $e->getMessage());
+            }
+        }
+
         $this->session->flash('success', $this->translator->trans('owners.updated'));
         $this->redirect("/tierhalter/{$params['id']}");
     }

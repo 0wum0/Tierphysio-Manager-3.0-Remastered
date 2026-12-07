@@ -1,0 +1,11 @@
+{# Datenschutz-Einwilligung beim Anlegen vor Ort (Praxis legt Tierhalter selbst an).
+   Feldname: {{ field|default('owner_gdpr_consent') }} — gespeichert in owners.gdpr_consent / gdpr_consent_at. #}
+<div class="mt-3 p-2" style="border:1px solid var(--glass-border, #dee2e6);border-radius:10px;background:rgba(79,124,255,.05);">
+    <label class="d-flex gap-2 align-items-start mb-0" style="cursor:pointer;font-size:.85rem;line-height:1.4;">
+        <input type="checkbox" name="{{ field|default('owner_gdpr_consent') }}" value="1" class="form-check-input mt-1" style="flex-shrink:0;"{% if checked|default(false) %} checked{% endif %}>
+        <span>
+            <strong>Datenschutz:</strong> Der Tierhalter hat die Datenschutzerklärung erhalten (vor Ort / ausgedruckt) und der Verarbeitung seiner Daten zugestimmt.
+            <a href="/datenschutz" target="_blank" rel="noopener">Datenschutzerklärung ansehen / drucken</a>
+        </span>
+    </label>
+</div>

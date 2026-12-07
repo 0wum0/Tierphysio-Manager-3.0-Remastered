@@ -70,6 +70,16 @@
                     <span class="text-sm">{{ owner.birth_date|date_de }}</span>
                 </div>
                 {% endif %}
+                {# Datenschutz-Einwilligung #}
+                <div class="flex items-center gap-2">
+                    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="color:var(--text-muted);flex-shrink:0;"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    {% if owner.gdpr_consent ?? 0 %}
+                        <span class="text-sm" style="color:#16a34a;">Datenschutz zugestimmt{% if owner.gdpr_consent_at ?? false %} am {{ owner.gdpr_consent_at|date('d.m.Y') }}{% endif %}</span>
+                    {% else %}
+                        <span class="text-sm" style="color:#d97706;">Datenschutz: noch keine Zustimmung erfasst</span>
+                        <a href="#" class="text-xs" style="color:var(--accent);" data-bs-toggle="modal" data-bs-target="#modal-edit-owner">nachtragen</a>
+                    {% endif %}
+                </div>
                 {% if owner.notes %}
                 <div style="border-top:1px solid var(--glass-border);padding-top:0.75rem;">
                     <div class="text-xs text-muted mb-1">{{ t('owners.notes') }}</div>
@@ -179,6 +189,18 @@
                 <label class="form-label">{{ t('owners.notes') }}</label>
                 <textarea name="notes" class="form-control" rows="3">{{ owner.notes }}</textarea>
             </div>
+            <input type="hidden" name="gdpr_form" value="1">
+            {% if owner.gdpr_consent ?? 0 %}
+                <div class="mt-3 p-2 text-sm" style="border:1px solid var(--glass-border);border-radius:10px;">
+                    <span style="color:#16a34a;">✓ Datenschutz zugestimmt{% if owner.gdpr_consent_at ?? false %} am {{ owner.gdpr_consent_at|date('d.m.Y H:i') }}{% endif %}</span>
+                    <label class="d-flex gap-2 align-items-center mt-2 mb-0" style="cursor:pointer;font-size:.8rem;">
+                        <input type="checkbox" name="gdpr_revoke" value="1" class="form-check-input mt-0">
+                        <span>Einwilligung widerrufen (nur wenn der Tierhalter das ausdrücklich möchte)</span>
+                    </label>
+                </div>
+            {% else %}
+                {% include 'partials/owner_gdpr_consent.twig' with {field: 'gdpr_consent'} %}
+            {% endif %}
             <div class="modal-footer" style="padding:1rem 0 0;margin-top:1rem;border-top:1px solid var(--glass-border);">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{{ t('common.cancel') }}</button>
                 <button type="submit" class="btn btn-primary">{{ t('common.save') }}</button>
