@@ -218,7 +218,7 @@ class DashboardController extends Controller
     {
         try {
             return (int)($this->db->fetchColumn(
-                "SELECT COUNT(*) FROM feedback WHERE is_read = 0"
+                "SELECT COUNT(*) FROM feedback f WHERE f.is_read = 0 AND " . \Saas\Controllers\FeedbackController::VISIBLE_SQL
             ) ?? 0);
         } catch (\Throwable) {
             return 0;
@@ -232,6 +232,7 @@ class DashboardController extends Controller
                 "SELECT f.*, t.practice_name, t.status AS tenant_status
                  FROM feedback f
                  LEFT JOIN tenants t ON t.id = f.tenant_id
+                 WHERE " . \Saas\Controllers\FeedbackController::VISIBLE_SQL . "
                  ORDER BY f.created_at DESC
                  LIMIT ?",
                 [$limit]

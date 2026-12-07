@@ -121,8 +121,8 @@ class AdminApiController extends Controller
         $stats['trial_expiring_soon']  = $this->tenantRepo->countTrialExpiringSoon(7);
         $stats['new_this_month']       = $this->tenantRepo->countNewThisMonth();
         $stats['churn_this_month']     = $this->tenantRepo->countChurnThisMonth();
-        $stats['unread_feedback']      = $this->safeColumn("SELECT COUNT(*) FROM feedback WHERE is_read = 0");
-        $stats['open_feedback']        = $this->safeColumn("SELECT COUNT(*) FROM feedback WHERE status IN ('open','in_progress')");
+        $stats['unread_feedback']      = $this->safeColumn("SELECT COUNT(*) FROM feedback f WHERE f.is_read = 0 AND " . \Saas\Controllers\FeedbackController::VISIBLE_SQL);
+        $stats['open_feedback']        = $this->safeColumn("SELECT COUNT(*) FROM feedback f WHERE f.status IN ('open','in_progress') AND " . \Saas\Controllers\FeedbackController::VISIBLE_SQL);
         $stats['paid_this_month']      = (float)$this->safeColumn(
             "SELECT COALESCE(SUM(total_gross),0) FROM saas_invoices WHERE status='paid' AND total_gross > 0 AND paid_at >= DATE_FORMAT(NOW(),'%Y-%m-01')"
         );
@@ -195,7 +195,7 @@ class AdminApiController extends Controller
             "SELECT id, invoice_number, status, total_gross, issue_date, due_date FROM saas_invoices WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 8", [$id]
         );
         $fb = $this->db->fetchAll(
-            "SELECT id, subject, status, created_at FROM feedback WHERE tenant_id = ? ORDER BY created_at DESC LIMIT 5", [$id]
+            "SELECT f.id, f.subject, f.status, f.created_at FROM feedback f WHERE f.tenant_id = ? AND " . \Saas\Controllers\FeedbackController::VISIBLE_SQL . " ORDER BY f.created_at DESC LIMIT 5", [$id]
         );
         $row = $this->tenantRow($t);
         $row['uuid']       = $t['uuid'] ?? null;

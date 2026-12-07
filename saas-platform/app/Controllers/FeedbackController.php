@@ -23,6 +23,12 @@ class FeedbackController extends Controller
         parent::__construct($view, $session);
     }
 
+    /**
+     * Ankündigungen (type='broadcast', 📢 Massen-Nachricht) erscheinen im Admin erst,
+     * wenn die Praxis darauf geantwortet hat. Erwartet Alias `f` für die Tabelle feedback.
+     */
+    public const VISIBLE_SQL = "(COALESCE(f.type, '') <> 'broadcast' OR EXISTS (SELECT 1 FROM feedback_replies vr WHERE vr.feedback_id = f.id AND vr.sender_type = 'tenant'))";
+
     public function index(array $params = []): void
     {
         $this->requireAuth();
@@ -34,7 +40,7 @@ class FeedbackController extends Controller
         $perPage  = 40;
         $offset   = ($page - 1) * $perPage;
 
-        $where  = [];
+        $where  = [self::VISIBLE_SQL];
         $bind   = [];
         $unreadExpr = "(f.is_read = 0 OR EXISTS (SELECT 1 FROM feedback_replies ur WHERE ur.feedback_id = f.id AND ur.sender_type = 'tenant' AND ur.is_read = 0))";
 
@@ -81,12 +87,13 @@ class FeedbackController extends Controller
             $bind
         );
 
-        $unreadCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback f WHERE {$unreadExpr}");
+        $vis = self::VISIBLE_SQL;
+        $unreadCount = (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback f WHERE {$unreadExpr} AND {$vis}");
 
         $stats = [
-            'total'  => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback"),
+            'total'  => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback f WHERE {$vis}"),
             'unread' => $unreadCount,
-            'open'   => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback WHERE COALESCE(status, 'open') IN ('open', 'in_progress')"),
+            'open'   => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM feedback f WHERE COALESCE(f.status, 'open') IN ('open', 'in_progress') AND {$vis}"),
         ];
 
         $this->render('admin/feedback/index.twig', [
@@ -420,7 +427,7 @@ class FeedbackController extends Controller
                     {$attSel}
              FROM feedback f
              LEFT JOIN tenants tn ON tn.id = f.tenant_id
-             WHERE f.status IN ('open','in_progress')
+             WHERE f.status IN ('open','in_progress') AND " . self::VISIBLE_SQL . "
              ORDER BY last_at DESC
              LIMIT 30"
         );
@@ -575,7 +582,7 @@ class FeedbackController extends Controller
         header('Content-Type: application/json');
         $this->requireAuth();
         $open = (int)$this->db->fetchColumn(
-            "SELECT COUNT(*) FROM feedback WHERE status IN ('open','in_progress')"
+            "SELECT COUNT(*) FROM feedback f WHERE f.status IN ('open','in_progress') AND " . self::VISIBLE_SQL
         );
         echo json_encode(['open' => $open]);
     }
@@ -687,9 +694,9 @@ class FeedbackController extends Controller
                         [$newId, $senderName, $message]
                     );
 
-                    // Mark as having unread reply for tenant
+                    // Mark as having unread reply for tenant; für den Admin gilt die eigene Ankündigung als gelesen
                     $this->db->execute(
-                        "UPDATE feedback SET unread_replies = 1 WHERE id = ?",
+                        "UPDATE feedback SET unread_replies = 1, is_read = 1, read_at = NOW() WHERE id = ?",
                         [$newId]
                     );
 

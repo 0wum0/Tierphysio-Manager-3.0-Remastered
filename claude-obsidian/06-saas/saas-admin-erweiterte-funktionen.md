@@ -63,3 +63,11 @@ On-Premise-Betrieb, Features + Offline-Tage werden im Lizenz-Token mitgegeben.
   Anhang-Hinweis, Nachricht, kompletten Verlauf, interne Notiz. Keine E-Mail-Adressen.
 - `FeedbackController::show()` lädt dafür zusätzlich `tenants.tid` und `plans.name/slug` (Fallback-Query ohne Join bei Fehler).
 - Kopieren über `navigator.clipboard`, Fallback `execCommand('copy')`.
+
+### Ankündigungen (📢 Massen-Nachricht) nicht mehr als Feedback-Chats (seit 2026-12-07)
+- `broadcast()` legt weiterhin pro Praxis einen `feedback`-Eintrag `type='broadcast'` an (Praxis sieht die Nachricht und kann
+  antworten), setzt ihn für den Admin aber auf gelesen.
+- `FeedbackController::VISIBLE_SQL` (Alias `f`): Broadcast-Gespräche erscheinen im Admin erst, wenn eine Antwort mit
+  `sender_type='tenant'` existiert. Angewendet in: Feedback-Liste + Zähler, `apiThreads` (Chat-Menü), `apiUnreadCount`,
+  `AdminApiController` (Stats, Tenant-Detail), `DashboardController` (ungelesen, letzte Feedbacks).
+- Bereits gesendete Ankündigungen ohne Antwort verschwinden dadurch automatisch aus der Liste (Daten bleiben erhalten).
