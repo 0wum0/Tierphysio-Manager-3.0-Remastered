@@ -154,9 +154,26 @@ class FeedbackController extends Controller
             [$id]
         );
 
+        /* Verlauf als Blasen: mehrere Dateien direkt hintereinander (ohne Text) = eine Blase mit Galerie */
+        $isImg = static fn(string $p): bool => in_array(strtolower(pathinfo($p, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
+        $msgs = [[
+            'from' => 'tenant', 'name' => '', 'message' => (string)$item['message'], 'at' => (string)$item['created_at'], 'read' => null,
+            'atts' => !empty($item['attachment_path'])
+                ? [['url' => '/admin/feedback/' . $id . '/anhang', 'name' => 'Anhang', 'image' => $isImg((string)$item['attachment_path'])]] : [],
+        ]];
+        foreach ($replies as $r) {
+            $ap = (string)($r['attachment_path'] ?? '');
+            $msgs[] = [
+                'from' => $r['sender_type'] === 'admin' ? 'admin' : 'tenant', 'name' => (string)($r['sender_name'] ?? ''),
+                'message' => (string)$r['message'], 'at' => (string)$r['created_at'], 'read' => (int)($r['is_read'] ?? 0),
+                'atts' => $ap !== '' ? [['url' => '/admin/feedback-file/' . (int)$r['id'], 'name' => (string)($r['attachment_name'] ?: basename($ap)), 'image' => $isImg($ap)]] : [],
+            ];
+        }
+
         $this->render('admin/feedback/show.twig', [
             'item'       => $item,
             'replies'    => $replies,
+            'bubbles'    => self::groupMessages($msgs),
             'page_title' => 'Feedback #' . $id,
         ]);
     }
@@ -257,7 +274,7 @@ class FeedbackController extends Controller
     /** Ergebnis der letzten Benachrichtigung an die Praxis (für Anzeige im Admin). @var array{mail:string,push:string,summary:string} */
     private array $lastDelivery = ['mail' => '', 'push' => '', 'summary' => ''];
 
-    private function storeAdminReply(int $id, string $message, ?array $att = null): string
+    private function storeAdminReply(int $id, string $message, ?array $att = null, bool $notify = true, string $mailText = ''): string
     {
         $this->lastDelivery = ['mail' => 'nicht versucht', 'push' => 'nicht versucht', 'summary' => ''];
         $adminName = (string)$this->session->get('saas_user', 'TheraPano Support');
@@ -279,6 +296,12 @@ class FeedbackController extends Controller
             "UPDATE feedback SET unread_replies = 1, is_read = 1, status = IF(status = 'open', 'in_progress', status) WHERE id = ?",
             [$id]
         );
+
+        /* Mehrere Dateien auf einmal: nur die letzte Teil-Nachricht benachrichtigt die Praxis (eine Mail statt einer pro Bild) */
+        if (!$notify) {
+            $this->lastDelivery['summary'] = 'Teil einer Mehrfach-Sendung – Benachrichtigung folgt mit der letzten Datei.';
+            return $adminName;
+        }
 
         // Create SaaS notification
         try {
@@ -328,7 +351,8 @@ class FeedbackController extends Controller
             );
             $to = trim((string)(($mf['email'] ?? '') ?: ($mf['tenant_email'] ?? '')));
             if ($mf && $to !== '') {
-                $sent = $this->mail->sendSupportReplied($to, (string)($mf['tenant_name'] ?? ''), (string)($mf['subject'] ?? ''), $message, (string)$adminName);
+                $mailBody = $message !== '' ? $message : ($mailText !== '' ? $mailText : ($att !== null ? '(Datei: ' . ($att['name'] ?? 'Anhang') . ')' : ''));
+                $sent = $this->mail->sendSupportReplied($to, (string)($mf['tenant_name'] ?? ''), (string)($mf['subject'] ?? ''), $mailBody, (string)$adminName);
                 $this->lastDelivery['mail'] = $sent ? 'gesendet an ' . $to : 'NICHT gesendet: ' . ($this->mail->getLastError() ?: 'unbekannter Fehler');
             } else {
                 $this->lastDelivery['mail'] = 'NICHT gesendet: keine E-Mail-Adresse der Praxis hinterlegt';
@@ -413,6 +437,31 @@ class FeedbackController extends Controller
         ];
     }
 
+    /**
+     * Fasst Nachrichten zusammen, die nur aus einer Datei bestehen und innerhalb von 5 Minuten
+     * direkt auf eine Nachricht derselben Seite folgen (so werden mehrere Bilder in einer Blase gezeigt).
+     * Eingabe/Ausgabe: ['from','name','message','at','read','atts'=>[...]]
+     */
+    public static function groupMessages(array $msgs): array
+    {
+        $out = [];
+        foreach ($msgs as $m) {
+            $n = count($out);
+            if ($n > 0) {
+                $prev = $out[$n - 1];
+                $gap  = abs((strtotime((string)$m['at']) ?: 0) - (strtotime((string)$prev['at']) ?: 0));
+                if ($prev['from'] === $m['from'] && trim((string)$m['message']) === '' && !empty($m['atts']) && $gap <= 300) {
+                    $out[$n - 1]['atts'] = array_merge($prev['atts'], $m['atts']);
+                    $out[$n - 1]['at']   = $m['at'];
+                    if ($m['read'] !== null) { $out[$n - 1]['read'] = $m['read']; }
+                    continue;
+                }
+            }
+            $out[] = $m;
+        }
+        return $out;
+    }
+
     /** GET /api/admin/support/threads — Liste der letzten Konversationen */
     public function apiThreads(array $params = []): void
     {
@@ -420,7 +469,7 @@ class FeedbackController extends Controller
         $hasAtt = $this->ensureReplyAttachmentColumns();
         $attSel = $hasAtt ? ",(SELECT r.attachment_name FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_att" : ",NULL AS last_att";
         $rows = $this->db->fetchAll(
-            "SELECT f.id, f.tenant_id, f.tenant_name, tn.status AS tenant_status, f.subject, f.message, f.status, f.is_read, f.priority, f.created_at, f.attachment_path,
+            "SELECT f.id, f.tenant_id, f.tenant_name, tn.status AS tenant_status, f.subject, f.message, f.status, f.is_read, f.priority, f.type, f.user_name, f.created_at, f.attachment_path,
                     COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1), f.created_at) AS last_at,
                     (SELECT r.sender_type FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_sender,
                     (SELECT r.message FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_message
@@ -446,6 +495,8 @@ class FeedbackController extends Controller
                 'preview'     => mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($text)) ?? ''), 0, 110),
                 'status'      => (string)$r['status'],
                 'priority'    => (string)($r['priority'] ?? 'normal'),
+                'type'        => (string)($r['type'] ?? ''),
+                'user_name'   => (string)($r['user_name'] ?? ''),
                 'needs_reply' => $lastIsTenant,
                 'unread'      => !(int)$r['is_read'],
                 'last_at'     => (string)$r['last_at'],
@@ -500,6 +551,12 @@ class FeedbackController extends Controller
                 'tenant_status' => (string)($f['tenant_status'] ?? ''),
                 'subject'   => (string)($f['subject'] ?? ''),
                 'status'    => (string)$f['status'],
+                'type'      => (string)($f['type'] ?? ''),
+                'priority'  => (string)($f['priority'] ?? 'normal'),
+                'user_name' => (string)($f['user_name'] ?? ''),
+                'current_url' => (string)($f['current_url'] ?? ''),
+                'platform'  => (string)($f['platform'] ?? ''),
+                'created_at' => (string)$f['created_at'],
             ],
             'messages' => $messages,
         ]);
@@ -529,7 +586,9 @@ class FeedbackController extends Controller
         if ($att !== null && !$this->ensureReplyAttachmentColumns()) {
             $this->json(['success' => false, 'message' => 'Anhänge sind noch nicht freigeschaltet (Datenbank-Update 074 fehlt).'], 500);
         }
-        $this->storeAdminReply($id, $message, $att);
+        $notify   = (string)($_POST['notify'] ?? '1') !== '0';
+        $mailText = mb_substr(trim((string)($_POST['mail_text'] ?? '')), 0, 5000);
+        $this->storeAdminReply($id, $message, $att, $notify, $mailText);
         /* Ohne Push-Server ist E-Mail der Weg im Hintergrund → nur ein E-Mail-Fehler ist eine Warnung */
         $failed = str_contains($this->lastDelivery['mail'], 'NICHT');
         $this->json(['success' => true, 'delivery' => $this->lastDelivery, 'delivery_warning' => $failed]);

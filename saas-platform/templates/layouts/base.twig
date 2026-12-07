@@ -26,7 +26,7 @@
     {# Premium Admin UI — design token layer on top of SmartAdmin #}
     <link rel="stylesheet" href="/css/admin-premium.css?v=3">
     <link rel="stylesheet" href="/css/admin-pro.css?v=10">
-    <link rel="stylesheet" href="/css/support-bubble.css?v=3">
+    <link rel="stylesheet" href="/css/support-bubble.css?v=4">
     <script src="/js/admin-pro.js?v=2" defer></script>
 
     <style>
@@ -592,38 +592,70 @@
 <div class="sb-root" id="sb-root" data-csrf="{{ csrf_token() }}">
     <section class="sb-panel" role="dialog" aria-label="Support-Chat">
         <header class="sb-head">
-            <button type="button" class="sb-ibtn sb-back" aria-label="Zurück zur Liste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
-            <div class="sb-av sb-head-av" aria-hidden="true">S</div>
-            <h6><a class="sb-title" href="/admin/feedback">Support-Chat</a><small class="sb-subtitle">Offene Anfragen der Praxen</small></h6>
-            <select class="sb-status" aria-label="Bearbeitungsstand ändern" title="Bearbeitungsstand">
-                <option value="open">Offen</option><option value="in_progress">In Bearbeitung</option><option value="resolved">Erledigt</option><option value="closed">Geschlossen</option>
-            </select>
-            <a class="sb-ibtn sb-full" href="/admin/feedback" aria-label="Im Admin öffnen" title="Im Admin öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14L20 4M20 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h5"/></svg></a>
-            <button type="button" class="sb-ibtn sb-close" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            <div class="sb-head-row">
+                <button type="button" class="sb-ibtn sb-back" aria-label="Zurück zur Liste"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+                <div class="sb-av sb-head-av" aria-hidden="true">S</div>
+                <h6><a class="sb-title" href="/admin/feedback">Support-Chat</a><small class="sb-subtitle">Anfragen der Praxen</small></h6>
+                <select class="sb-status" aria-label="Bearbeitungsstand ändern" title="Bearbeitungsstand">
+                    <option value="open">Offen</option><option value="in_progress">In Bearbeitung</option><option value="resolved">Erledigt</option><option value="closed">Geschlossen</option>
+                </select>
+                <button type="button" class="sb-ibtn sb-wide" aria-label="Fenster vergrößern" title="Größer anzeigen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg></button>
+                <a class="sb-ibtn sb-full" href="/admin/feedback" aria-label="Im Admin öffnen" title="Im Admin öffnen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M10 14L20 4M20 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V5a1 1 0 011-1h5"/></svg></a>
+                <button type="button" class="sb-ibtn sb-close" aria-label="Schließen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+            </div>
         </header>
+        <div class="sb-tools">
+            <div class="sb-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input type="search" placeholder="Praxis, Betreff oder Text suchen …" aria-label="Anfragen durchsuchen" autocomplete="off"></div>
+            <div class="sb-filters">
+                <button type="button" class="on" data-f="wait">Wartet<i data-c="wait"></i></button>
+                <button type="button" data-f="all">Alle offen<i data-c="all"></i></button>
+                <button type="button" data-f="prio">Dringend<i data-c="prio"></i></button>
+            </div>
+        </div>
+        <div class="sb-info"></div>
         <div class="sb-listwrap">
-            <div class="sb-list" aria-live="polite"><div class="sb-empty">Lade …</div></div>
-            <div class="sb-foot-link"><a href="/admin/feedback">Alle Anfragen ansehen</a></div>
+            <div class="sb-list" aria-live="polite"></div>
+            <div class="sb-foot-link"><a href="/admin/feedback">Alle Anfragen inkl. erledigte ansehen →</a></div>
         </div>
         <div class="sb-thread">
             <div class="sb-msgs" aria-live="polite"></div>
             <div class="sb-err" role="alert"></div>
-            <div class="sb-pending"><img alt="" class="sb-pimg" style="display:none"><span class="sb-pico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg></span><span class="sb-pname"></span><button type="button" class="sb-px" aria-label="Anhang entfernen">&times;</button></div>
-            <form class="sb-form">
-                <input type="file" class="sb-file" hidden accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
-                <button type="button" class="sb-clip" aria-label="Bild oder Dokument anhängen" title="Bild oder Dokument anhängen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg></button>
-                <textarea rows="1" placeholder="Nachricht schreiben …" aria-label="Nachricht schreiben" maxlength="5000"></textarea>
-                <button type="submit" class="sb-send" aria-label="Senden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg></button>
-            </form>
+            <div class="sb-composer">
+                <div class="sb-chips"></div>
+                <div class="sb-quick">
+                    <button type="button">Hallo! Danke für deine Nachricht – ich schaue mir das gleich an. 🙂</button>
+                    <button type="button">Ist behoben ✓ Bitte lade die Seite einmal neu (F5) und probiere es noch mal.</button>
+                    <button type="button">Kannst du mir bitte einen Screenshot schicken, wie es bei dir aussieht?</button>
+                    <button type="button">Auf welcher Seite ist das passiert, und was hast du vorher angeklickt?</button>
+                    <button type="button">Gern geschehen! Melde dich jederzeit wieder. 😊</button>
+                </div>
+                <form class="sb-form">
+                    <input type="file" class="sb-file" hidden multiple accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+                    <button type="button" class="sb-clip" aria-label="Bilder oder Dokumente anhängen" title="Bilder oder Dokumente anhängen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg></button>
+                    <button type="button" class="sb-qbtn" aria-label="Textbausteine" title="Textbausteine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></button>
+                    <textarea rows="1" placeholder="Antwort schreiben …" aria-label="Antwort schreiben" maxlength="5000"></textarea>
+                    <button type="button" class="sb-done" aria-label="Senden und als erledigt markieren" title="Senden &amp; als erledigt markieren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></button>
+                    <button type="submit" class="sb-send" aria-label="Senden" title="Senden (Enter)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></button>
+                </form>
+                <div class="sb-hint">Enter senden · Shift+Enter neue Zeile · Strg+V fügt Bilder ein</div>
+            </div>
+            <div class="sb-drop">Dateien hier ablegen</div>
         </div>
     </section>
     <button type="button" class="sb-fab" aria-label="Support-Chat öffnen" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg>
+        <span class="sb-fab-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></span>
+        <span class="sb-fab-label">Support-Chat</span>
         <span class="sb-badge" style="display:none"></span>
     </button>
 </div>
-<div class="sb-lightbox" id="sb-lightbox" hidden><button type="button" aria-label="Schließen">&times;</button><img alt=""></div>
-<script src="/js/support-bubble.js?v=3" defer></script>
+<div class="sb-lightbox" id="sb-lightbox" hidden>
+    <button type="button" class="sb-lb-x" aria-label="Schließen">&times;</button>
+    <button type="button" class="sb-lb-nav sb-lb-prev" aria-label="Vorheriges Bild">‹</button>
+    <img alt="">
+    <button type="button" class="sb-lb-nav sb-lb-next" aria-label="Nächstes Bild">›</button>
+    <div class="sb-lb-bar"><span class="sb-lb-pos"></span> <a href="#" target="_blank" rel="noopener" class="sb-lb-open">Original öffnen</a></div>
+</div>
+<script src="/js/support-bubble.js?v=4" defer></script>
 {% endif %}
 
 {% block scripts %}{% endblock %}

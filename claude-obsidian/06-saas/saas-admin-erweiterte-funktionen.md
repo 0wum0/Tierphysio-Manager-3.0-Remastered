@@ -71,3 +71,24 @@ On-Premise-Betrieb, Features + Offline-Tage werden im Lizenz-Token mitgegeben.
   `sender_type='tenant'` existiert. Angewendet in: Feedback-Liste + Zähler, `apiThreads` (Chat-Menü), `apiUnreadCount`,
   `AdminApiController` (Stats, Tenant-Detail), `DashboardController` (ungelesen, letzte Feedbacks).
 - Bereits gesendete Ankündigungen ohne Antwort verschwinden dadurch automatisch aus der Liste (Daten bleiben erhalten).
+
+## Support-Bubble v4 + Galerie-Blasen (Dezember 2026)
+
+**Warum Bilder einzeln erschienen:** Pro Datenbankzeile (`feedback_replies`) gibt es nur einen Anhang. Schickt die Praxis mehrere Dateien,
+entstehen mehrere Zeilen (erste mit Text, weitere mit leerem Text) → wurden als einzelne Nachrichten angezeigt.
+
+**Lösung (nur Anzeige, kein Schema-Umbau):** Nachrichten **ohne Text mit Anhang**, die innerhalb von **5 Minuten** auf eine Nachricht derselben Seite
+(Praxis/Support) folgen, werden zu **einer Blase mit Galerie** zusammengefasst (2er-Raster, bei 3 Bildern erstes breit, ab 5 Bildern „+N“; Dokumente als Liste; „N Dateien · Uhrzeit“).
+Umgesetzt an drei Stellen:
+- Admin-Detailseite `admin/feedback/show.twig` über `FeedbackController::groupMessages()` (PHP, Variable `bubbles`; `replies` bleibt für „Für Claude kopieren“) + Bildvorschau mit Blättern (←/→, Esc)
+- Admin-Bubble `public/js/support-bubble.js` (JS `group()`)
+- Praxis-Messenger `templates/partials/support_messenger.twig` (JS `groupMsgs()`), Lightbox ebenfalls mit Blättern
+
+**Support-Bubble v4** (`public/css/support-bubble.css`, `public/js/support-bubble.js`, Markup in `templates/layouts/base.twig`, Cache-Version `?v=4`):
+- FAB mit Verlauf, Hover-Label („3 Anfragen warten“), Puls + Zähler
+- Liste: Suche (Praxis/Betreff/Text/Nutzer/#ID), Filter **Wartet / Alle offen / Dringend** mit Zählern, farbige Initialen-Avatare, roter Punkt bei „wartet“, Priorität, Art, Status, relative Zeit
+- Verlauf: Infozeile (Art, Priorität, Nutzer, Seite mit Link, Plattform, „Details →“), gruppierte Blasen mit Avatar, Links klickbar, Statusnotizen der Praxis („✅ Als erledigt markiert“) als mittige Zeile
+- Antworten: **Textbausteine** (⚡), **mehrere Dateien** (Auswahl, Drag & Drop, Strg+V, Vorschau-Chips), **„Senden & erledigt“** (✓-Knopf; ohne Text = nur erledigt), Enter sendet
+- Fenster vergrößerbar (`localStorage sb_wide`), Handy Vollbild wie bisher (visualViewport)
+- API additiv: `/api/admin/support/threads` liefert zusätzlich `type`, `user_name`; `/threads/{id}` im `thread` zusätzlich `type`, `priority`, `user_name`, `current_url`, `platform`, `created_at`
+- `/threads/{id}/reply` neue optionale Felder `notify=0|1` und `mail_text`: bei Mehrfach-Sendung benachrichtigen nur die letzte Teil-Nachricht (eine E-Mail/Push statt einer pro Bild); `mail_text` liefert den Text für die Mail, wenn die letzte Teil-Nachricht nur eine Datei ist. Ohne die Felder Verhalten wie bisher.

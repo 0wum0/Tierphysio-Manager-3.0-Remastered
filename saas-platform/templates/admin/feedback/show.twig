@@ -9,7 +9,7 @@
 {% set name = item.practice_name ?? item.tenant_name ?? 'Praxis' %}
 {% set st = item.status ?? 'open' %}
 
-{% macro attachment(url, filename, isImage) %}
+{% macro attachment(url, filename, isImage) %}{# (nicht mehr genutzt, bleibt für Kompatibilität) #}
     {% if isImage %}
         <a href="{{ url }}" target="_blank" rel="noopener" class="fbm-att-img"><img src="{{ url }}" alt="{{ filename }}" loading="lazy"></a>
     {% else %}
@@ -39,46 +39,48 @@
         </form>
     </div>
 
-    {# ── Verlauf ── #}
+    {# ── Verlauf (mehrere Dateien direkt hintereinander = eine Blase mit Galerie) ── #}
     <div class="fbm-thread" id="fbm-thread">
         {% set lastDay = '' %}
-
-        {% set day = item.created_at|date('d.m.Y') %}
-        <div class="fbm-day">{{ day == 'now'|date('d.m.Y') ? 'Heute' : day }}</div>
-        {% set lastDay = day %}
-        <div class="fbm-msg fbm-msg--in">
-            <div class="fbm-bubble">
-                {% if item.attachment_path %}
-                    {% set ext = item.attachment_path|split('.')|last|lower %}
-                    {{ _self.attachment('/admin/feedback/' ~ item.id ~ '/anhang', 'Anhang', ext in ['jpg','jpeg','png','gif','webp']) }}
-                {% endif %}
-                {% if item.message %}<div class="fbm-text">{{ item.message }}</div>{% endif %}
-                <div class="fbm-stamp">{{ item.created_at|date('H:i') }}</div>
-            </div>
-        </div>
-
-        {% for reply in replies %}
-            {% set day = reply.created_at|date('d.m.Y') %}
+        {% for b in bubbles %}
+            {% set day = b.at|date('d.m.Y') %}
             {% if day != lastDay %}
                 <div class="fbm-day">{{ day == 'now'|date('d.m.Y') ? 'Heute' : day }}</div>
                 {% set lastDay = day %}
             {% endif %}
-            {% set mine = reply.sender_type == 'admin' %}
+            {% set mine = b.from == 'admin' %}
+            {% set imgs = b.atts|filter(a => a.image) %}
+            {% set docs = b.atts|filter(a => not a.image) %}
             <div class="fbm-msg {{ mine ? 'fbm-msg--out' : 'fbm-msg--in' }}">
-                <div class="fbm-bubble">
-                    {% if not mine and reply.sender_name and reply.sender_name != name %}<div class="fbm-sender">{{ reply.sender_name }}</div>{% endif %}
-                    {% if reply.attachment_path is defined and reply.attachment_path %}
-                        {% set ext = reply.attachment_path|split('.')|last|lower %}
-                        {{ _self.attachment('/admin/feedback-file/' ~ reply.id, reply.attachment_name, ext in ['jpg','jpeg','png','gif','webp']) }}
+                <div class="fbm-bubble{{ imgs|length > 1 ? ' has-gallery' : '' }}">
+                    {% if not mine and b.name and b.name != name %}<div class="fbm-sender">{{ b.name }}</div>{% endif %}
+                    {% if imgs|length %}
+                        <div class="fbm-gallery n{{ imgs|length > 4 ? 4 : imgs|length }}">
+                            {% for a in imgs %}
+                                <a href="{{ a.url }}" target="_blank" rel="noopener" class="fbm-gal-item{{ loop.index > 4 ? ' is-more' : '' }}" data-lb="{{ a.url }}">
+                                    <img src="{{ a.url }}" alt="{{ a.name }}" loading="lazy">
+                                    {% if loop.index == 4 and imgs|length > 4 %}<span class="fbm-gal-more">+{{ imgs|length - 4 }}</span>{% endif %}
+                                </a>
+                            {% endfor %}
+                        </div>
                     {% endif %}
-                    {% if reply.message %}<div class="fbm-text">{{ reply.message }}</div>{% endif %}
+                    {% for a in docs %}<a href="{{ a.url }}" target="_blank" rel="noopener" class="fbm-att-file">📄 <span>{{ a.name ?: 'Anhang' }}</span></a>{% endfor %}
+                    {% if b.message %}<div class="fbm-text">{{ b.message }}</div>{% endif %}
                     <div class="fbm-stamp">
-                        {{ reply.created_at|date('H:i') }}
-                        {% if mine %}<span class="fbm-ticks {% if reply.is_read ?? 0 %}is-read{% endif %}" title="{{ (reply.is_read ?? 0) ? 'Gelesen' : 'Zugestellt' }}">✓✓</span>{% endif %}
+                        {% if b.atts|length > 1 %}<span class="fbm-count">{{ b.atts|length }} Dateien · </span>{% endif %}{{ b.at|date('H:i') }}
+                        {% if mine %}<span class="fbm-ticks {% if b.read %}is-read{% endif %}" title="{{ b.read ? 'Gelesen' : 'Zugestellt' }}">✓✓</span>{% endif %}
                     </div>
                 </div>
             </div>
         {% endfor %}
+    </div>
+
+    <div class="fbm-lb" id="fbm-lb" hidden>
+        <button type="button" class="fbm-lb-x" aria-label="Schließen">&times;</button>
+        <button type="button" class="fbm-lb-nav prev" aria-label="Vorheriges Bild">‹</button>
+        <img alt="">
+        <button type="button" class="fbm-lb-nav next" aria-label="Nächstes Bild">›</button>
+        <div class="fbm-lb-bar"><span class="fbm-lb-pos"></span> · <a href="#" target="_blank" rel="noopener" class="fbm-lb-open">Original öffnen</a></div>
     </div>
 
     {# ── Eingabe ── #}
@@ -185,6 +187,30 @@ Interne Notiz: {{ item.admin_note }}
 
     var t = document.getElementById('fbm-thread');
     if (t) t.scrollTop = t.scrollHeight;
+
+    /* Bildvorschau mit Blättern (Pfeiltasten) innerhalb einer Galerie-Blase */
+    var lb = document.getElementById('fbm-lb'), lbImg = lb.querySelector('img'), lbList = [], lbIdx = 0;
+    function lbShow(i) {
+        lbIdx = (i + lbList.length) % lbList.length;
+        lbImg.src = lbList[lbIdx]; lb.querySelector('.fbm-lb-open').href = lbList[lbIdx];
+        lb.querySelector('.fbm-lb-pos').textContent = (lbIdx + 1) + ' / ' + lbList.length;
+        lb.classList.toggle('single', lbList.length < 2);
+    }
+    function lbClose() { lb.hidden = true; lbImg.removeAttribute('src'); }
+    t.addEventListener('click', function (e) {
+        var a = e.target.closest('[data-lb]'); if (!a) return;
+        e.preventDefault();
+        lbList = Array.prototype.map.call(a.closest('.fbm-gallery').querySelectorAll('[data-lb]'), function (x) { return x.getAttribute('data-lb'); });
+        lb.hidden = false; lbShow(lbList.indexOf(a.getAttribute('data-lb')));
+    });
+    lb.querySelector('.prev').addEventListener('click', function () { lbShow(lbIdx - 1); });
+    lb.querySelector('.next').addEventListener('click', function () { lbShow(lbIdx + 1); });
+    lb.querySelector('.fbm-lb-x').addEventListener('click', lbClose);
+    lb.addEventListener('click', function (e) { if (e.target === lb) lbClose(); });
+    document.addEventListener('keydown', function (e) {
+        if (lb.hidden) return;
+        if (e.key === 'Escape') lbClose(); else if (e.key === 'ArrowLeft') lbShow(lbIdx - 1); else if (e.key === 'ArrowRight') lbShow(lbIdx + 1);
+    });
     var input = document.getElementById('fbm-input');
     var form = document.getElementById('fbm-composer');
     var file = document.getElementById('fbm-file');
