@@ -461,32 +461,44 @@ class FeedbackController
                 return;
             }
 
-            /* Nachrichten dieses Nutzers, die früher ohne Praxis-Zuordnung gespeichert wurden, nachträglich zuordnen */
-            try {
-                $uMail = (string)(Auth::user()['email'] ?? '');
-                if ($uMail !== '') {
-                    $pdo->prepare("UPDATE feedback SET tenant_id = ?, tenant_name = COALESCE(tenant_name, ?) WHERE tenant_id IS NULL AND email = ?")
-                        ->execute([$tenantId, $tenantInfo['tenant_name'], $uMail]);
-                }
-            } catch (\Throwable) {}
+            /* Nachrichten dieses Nutzers, die früher ohne Praxis-Zuordnung gespeichert wurden, nachträglich
+               zuordnen — nur einmal pro Sitzung (vorher bei jedem 20-s-Abruf ein UPDATE ohne passenden Index). */
+            $assignKey = '_fb_assigned_' . $tenantId;
+            if (empty($_SESSION[$assignKey])) {
+                try {
+                    $uMail = (string)(Auth::user()['email'] ?? '');
+                    if ($uMail !== '') {
+                        $pdo->prepare("UPDATE feedback SET tenant_id = ?, tenant_name = COALESCE(tenant_name, ?) WHERE tenant_id IS NULL AND email = ?")
+                            ->execute([$tenantId, $tenantInfo['tenant_name'], $uMail]);
+                    }
+                } catch (\Throwable) {}
+                $_SESSION[$assignKey] = 1;
+            }
+            /* Ab hier wird die Sitzung nur noch gelesen: Sperre lösen, damit parallele Anfragen
+               (Seitenaufruf, Verlauf, Abruf) nicht aufeinander warten. */
+            $this->releaseSession();
 
+            /* Letzte Antwort je Anfrage einmal gesammelt ermitteln statt 5 Unterabfragen pro Zeile */
             $stmt = $pdo->prepare("
                 SELECT f.id, f.subject, f.type, f.status, f.priority, f.created_at,
                        f.unread_replies,
-                       COALESCE((SELECT MAX(r4.created_at) FROM feedback_replies r4 WHERE r4.feedback_id = f.id), f.created_at) AS last_at,
-                       (SELECT r5.sender_type FROM feedback_replies r5 WHERE r5.feedback_id = f.id ORDER BY r5.created_at DESC, r5.id DESC LIMIT 1) AS last_sender,
-                       (SELECT COUNT(*) FROM feedback_replies r WHERE r.feedback_id = f.id) AS reply_count,
-                       COALESCE(
-                           (SELECT r2.message FROM feedback_replies r2 WHERE r2.feedback_id = f.id ORDER BY r2.created_at DESC LIMIT 1),
-                           f.message
-                       ) AS last_message
+                       COALESCE(a.last_at, f.created_at) AS last_at,
+                       lr.sender_type AS last_sender,
+                       COALESCE(a.cnt, 0) AS reply_count,
+                       COALESCE(lr.message, f.message) AS last_message
                 FROM feedback f
+                LEFT JOIN (
+                    SELECT r.feedback_id, MAX(r.created_at) AS last_at, MAX(r.id) AS last_id, COUNT(*) AS cnt
+                    FROM feedback_replies r
+                    JOIN feedback f2 ON f2.id = r.feedback_id AND f2.tenant_id = ?
+                    GROUP BY r.feedback_id
+                ) a ON a.feedback_id = f.id
+                LEFT JOIN feedback_replies lr ON lr.id = a.last_id
                 WHERE f.tenant_id = ?
-                ORDER BY f.unread_replies DESC,
-                         COALESCE((SELECT MAX(r3.created_at) FROM feedback_replies r3 WHERE r3.feedback_id = f.id), f.created_at) DESC
+                ORDER BY f.unread_replies DESC, COALESCE(a.last_at, f.created_at) DESC
                 LIMIT 60
             ");
-            $stmt->execute([$tenantId]);
+            $stmt->execute([$tenantId, $tenantId]);
             $items = $stmt->fetchAll();
 
             // Count total unread — use feedback.unread_replies flag (covers both replies and broadcasts)
@@ -521,6 +533,7 @@ class FeedbackController
         $feedbackId = (int)($params['id'] ?? 0);
         $tenantInfo = $this->resolveTenantInfo();
         $tenantId   = $tenantInfo['tenant_id'];
+        $this->releaseSession();
 
         try {
             $pdo = $this->getSaasDb();
@@ -595,14 +608,17 @@ class FeedbackController
     {
         static $ok = null;
         if ($ok !== null) { return $ok; }
+        if (!empty($_SESSION['_fb_att_cols'])) { return $ok = true; }
         try {
-            $q = $pdo->query("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'feedback_replies' AND COLUMN_NAME = 'attachment_path'");
-            if (!(int)$q->fetchColumn()) {
+            /* SHOW COLUMNS statt information_schema — Letzteres ist bei vielen Praxis-Tabellen in einer DB sehr langsam */
+            $q = $pdo->query("SHOW COLUMNS FROM feedback_replies LIKE 'attachment_path'");
+            if (!$q->fetch()) {
                 foreach (['attachment_path VARCHAR(255) DEFAULT NULL', 'attachment_name VARCHAR(255) DEFAULT NULL',
                           'attachment_mime VARCHAR(100) DEFAULT NULL', 'attachment_size INT UNSIGNED DEFAULT NULL'] as $col) {
                     $pdo->exec("ALTER TABLE feedback_replies ADD COLUMN {$col}");
                 }
             }
+            if (session_status() === PHP_SESSION_ACTIVE) { $_SESSION['_fb_att_cols'] = 1; }
             return $ok = true;
         } catch (\Throwable $e) {
             error_log('[FeedbackController] attachment columns: ' . $e->getMessage());
@@ -678,13 +694,96 @@ class FeedbackController
         if ($path === false || !str_starts_with($path, (string)realpath($dir) . DIRECTORY_SEPARATOR)) { http_response_code(404); echo 'Datei nicht gefunden.'; return; }
         $mime  = (string)($row['attachment_mime'] ?: (mime_content_type($path) ?: 'application/octet-stream'));
         $inline = str_starts_with($mime, 'image/') || $mime === 'application/pdf';
+        self::sendFeedbackFile($path, $mime, (string)($row['attachment_name'] ?: basename($path)), $inline);
+    }
+
+    /**
+     * Liefert einen Support-Anhang aus: Sitzungssperre lösen (sonst laden Galerie-Bilder nacheinander),
+     * Browser-Cache mit ETag, und mit ?thumb=1 ein verkleinertes Vorschaubild (max. 640 px, JPEG),
+     * das einmalig unter feedback/.thumbs/ erzeugt wird. Ohne GD oder bei Fehlern: Original.
+     */
+    public static function sendFeedbackFile(string $path, string $mime, string $name, bool $inline): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (!empty($_GET['thumb']) && in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            $thumb = self::feedbackThumb($path);
+            if ($thumb !== null) {
+                $path = $thumb;
+                $mime = 'image/jpeg';
+            }
+        }
+        $etag = '"' . md5($path . '|' . (int)@filemtime($path) . '|' . (int)@filesize($path)) . '"';
+        header('ETag: ' . $etag);
+        header('Cache-Control: private, max-age=604800');
+        if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+            http_response_code(304);
+            exit;
+        }
         header('Content-Type: ' . $mime);
-        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . str_replace('"', '', (string)($row['attachment_name'] ?: basename($path))) . '"');
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
         header('Content-Length: ' . filesize($path));
         header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, max-age=3600');
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         readfile($path);
         exit;
+    }
+
+    private static function feedbackThumb(string $src): ?string
+    {
+        try {
+            if (!function_exists('imagecreatefromstring')) {
+                return null;
+            }
+            $info = @getimagesize($src);
+            if (!$info || empty($info[0]) || empty($info[1])) {
+                return null;
+            }
+            [$w, $h] = $info;
+            $max = 640;
+            if ($w <= $max && $h <= $max && (int)@filesize($src) < 307200) {
+                return null; /* schon klein genug */
+            }
+            if ($w * $h > 40000000) {
+                return null; /* Speicherschutz */
+            }
+            $dir = dirname($src) . '/.thumbs';
+            $dst = $dir . '/' . substr(md5(basename($src)), 0, 12) . '_' . $max . '.jpg';
+            $srcSize = (int)@filesize($src);
+            if (is_file($dst) && filemtime($dst) >= filemtime($src)) {
+                return filesize($dst) < $srcSize ? $dst : null; /* Vorschau nur, wenn sie wirklich kleiner ist */
+            }
+            $img = @imagecreatefromstring((string)file_get_contents($src));
+            if (!$img) {
+                return null;
+            }
+            if (($info[2] ?? 0) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+                $o = (int)((@exif_read_data($src) ?: [])['Orientation'] ?? 1);
+                $deg = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+                if ($deg !== 0) {
+                    $rot = imagerotate($img, $deg, 0);
+                    if ($rot) { imagedestroy($img); $img = $rot; }
+                }
+            }
+            $w = imagesx($img); $h = imagesy($img);
+            $r = min(1, $max / max($w, $h));
+            $nw = max(1, (int)round($w * $r)); $nh = max(1, (int)round($h * $r));
+            $t = imagecreatetruecolor($nw, $nh);
+            imagefill($t, 0, 0, imagecolorallocate($t, 255, 255, 255));
+            imagecopyresampled($t, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            $ok = @imagejpeg($t, $dst, 80);
+            imagedestroy($img); imagedestroy($t);
+            return ($ok && filesize($dst) < $srcSize) ? $dst : null;
+        } catch (\Throwable $e) {
+            error_log('[feedback thumb] ' . $e->getMessage());
+            return null;
+        }
     }
 
     private function post(string $key, mixed $default = null): mixed
@@ -716,8 +815,22 @@ class FeedbackController
         }
     }
 
+    /** Eine SaaS-Verbindung pro Anfrage (vorher bis zu 3 neue Verbindungen je Aufruf). */
+    private ?\PDO $saasPdo = null;
+
+    /** Sitzungssperre lösen — nur in Endpunkten, die die Sitzung danach nicht mehr schreiben. */
+    private function releaseSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+    }
+
     private function getSaasDb(): ?\PDO
     {
+        if ($this->saasPdo !== null) {
+            return $this->saasPdo;
+        }
         $saasDb = $this->config->get('saas_db.database', '');
         if ($saasDb === '') {
             return null;
@@ -730,7 +843,7 @@ class FeedbackController
                 (int)$this->config->get('saas_db.port', 3306),
                 $saasDb
             );
-            return new \PDO($dsn, $this->config->get('saas_db.username'), $this->config->get('saas_db.password'), [
+            return $this->saasPdo = new \PDO($dsn, $this->config->get('saas_db.username'), $this->config->get('saas_db.password'), [
                 \PDO::ATTR_ERRMODE            => \PDO::ERRMODE_EXCEPTION,
                 \PDO::ATTR_DEFAULT_FETCH_MODE => \PDO::FETCH_ASSOC,
             ]);
@@ -747,6 +860,14 @@ class FeedbackController
 
         $tenantId   = null;
         $tenantName = null;
+
+        $prefixKey = '';
+        try { $prefixKey = (string)\App\Core\Application::getInstance()->getContainer()->get(\App\Core\Database::class)->getPrefix(); } catch (\Throwable) {}
+        $cacheKey = $prefixKey . '|' . (string)$email;
+        $cached = $_SESSION['_fb_tenant'] ?? null;
+        if (is_array($cached) && ($cached['k'] ?? '') === $cacheKey && !empty($cached['id'])) {
+            return ['tenant_id' => (int)$cached['id'], 'tenant_name' => $cached['name'] ?? null, 'email' => $email];
+        }
 
         try {
             $pdo = $this->getSaasDb();
@@ -771,6 +892,10 @@ class FeedbackController
             }
         } catch (\Throwable $e) {
             error_log('[FeedbackController::resolveTenantInfo] ' . $e->getMessage());
+        }
+
+        if ($tenantId !== null && session_status() === PHP_SESSION_ACTIVE) {
+            $_SESSION['_fb_tenant'] = ['k' => $cacheKey, 'id' => $tenantId, 'name' => $tenantName];
         }
 
         return [

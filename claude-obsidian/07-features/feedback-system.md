@@ -123,7 +123,23 @@ Neue Felder (v069):
 - Anhänge: MIME-Type-Validierung via `finfo`, nur Bilder + PDF
 - Kein Tenant-Cross-Leak: Feedback wird pro Tenant gespeichert
 
+## Performance (2026-12-08)
+Support-Chat lud in Praxis und SaaS-Admin sehr langsam. Ursachen und Abhilfe:
+- **Sitzungssperre:** PHP sperrt die Session pro Anfrage → Liste, Verlauf, Abruf und jedes Galerie-Bild warteten aufeinander.
+  Lesende Endpunkte geben die Sperre früh frei (`session_write_close()`): Praxis `history`, `thread`, Datei-Auslieferung;
+  SaaS `apiThreads`, `apiThread`, `apiUnreadCount`, `attachment`, `replyFile`. Nur dort, wo danach nichts mehr in die Session geschrieben wird.
+- **SaaS-Verbindung:** Praxis-`FeedbackController` öffnet nur noch eine PDO-Verbindung pro Anfrage (vorher bis zu 3);
+  die Praxis-Zuordnung (`resolveTenantInfo`) wird pro Sitzung gemerkt (`$_SESSION['_fb_tenant']`, Schlüssel Präfix|E-Mail).
+- **information_schema:** Spaltenprüfung für Anhänge per `SHOW COLUMNS … LIKE` und pro Sitzung gemerkt (`_fb_att_cols`).
+- **Abfragen:** Liste nutzt eine gesammelte „letzte Antwort je Anfrage" (`MAX(id)`) statt 4–5 Unterabfragen pro Zeile.
+  Das nachträgliche Zuordnen alter Nachrichten ohne `tenant_id` (UPDATE per E-Mail) läuft nur noch einmal pro Sitzung.
+- **Bilder:** `sendFeedbackFile()` (beide Apps) liefert mit `?thumb=1` ein Vorschaubild (max. 640 px JPEG, einmalig in
+  `storage/feedback/.thumbs/` erzeugt, GD nötig; Rückfall aufs Original, wenn GD fehlt oder die Vorschau nicht kleiner ist),
+  dazu ETag/304 und 7 Tage Browser-Cache. Galerie/Blasen laden die Vorschau, die Großansicht (Lightbox, `data-full`) das Original.
+- Bubble-JS auf `?v=5` gehoben.
+
 ## Bekannte TODOs
+- [ ] Index `feedback_replies(feedback_id, created_at)` per SaaS-Migration ergänzen, falls die Tabelle groß wird.
 
 - [ ] E-Mail-Benachrichtigung an Betreiber bei neuem Feedback
 - [ ] Filterschaltflächen im Admin für `status=open`, `type=support`, `priority=high`

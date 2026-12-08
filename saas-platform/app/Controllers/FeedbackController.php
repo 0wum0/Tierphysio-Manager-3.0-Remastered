@@ -225,12 +225,7 @@ class FeedbackController extends Controller
         }
 
         $mime = mime_content_type($path) ?: 'application/octet-stream';
-        header('Content-Type: ' . $mime);
-        header('Content-Disposition: inline; filename="' . $file . '"');
-        header('Content-Length: ' . filesize($path));
-        header('Cache-Control: private, max-age=3600');
-        readfile($path);
-        exit;
+        self::sendFeedbackFile($path, $mime, $file, true);
     }
 
     public function reply(array $params = []): void
@@ -384,20 +379,29 @@ class FeedbackController extends Controller
     ];
 
     /** Legt die Anhang-Spalten an, falls Migration 074 noch nicht lief. */
+    /** Sitzungssperre lösen — nur in lesenden Endpunkten, die die Sitzung danach nicht mehr schreiben. */
+    private function releaseSession(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+    }
+
     private function ensureReplyAttachmentColumns(): bool
     {
         static $ok = null;
         if ($ok !== null) { return $ok; }
         try {
-            $has = (int)$this->db->fetchColumn(
-                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'feedback_replies' AND COLUMN_NAME = 'attachment_path'"
-            );
+            if (!empty($_SESSION['_fb_att_cols'])) { return $ok = true; }
+            /* SHOW COLUMNS statt information_schema — Letzteres ist bei vielen Praxis-Tabellen in derselben DB sehr langsam */
+            $has = (bool)$this->db->fetch("SHOW COLUMNS FROM feedback_replies LIKE 'attachment_path'");
             if (!$has) {
                 foreach (['attachment_path VARCHAR(255) DEFAULT NULL', 'attachment_name VARCHAR(255) DEFAULT NULL',
                           'attachment_mime VARCHAR(100) DEFAULT NULL', 'attachment_size INT UNSIGNED DEFAULT NULL'] as $col) {
                     $this->db->execute("ALTER TABLE feedback_replies ADD COLUMN {$col}");
                 }
             }
+            if (session_status() === PHP_SESSION_ACTIVE) { $_SESSION['_fb_att_cols'] = 1; }
             return $ok = true;
         } catch (\Throwable $e) {
             error_log('[FeedbackController] attachment columns: ' . $e->getMessage());
@@ -467,15 +471,24 @@ class FeedbackController extends Controller
     {
         $this->requireAuth();
         $hasAtt = $this->ensureReplyAttachmentColumns();
-        $attSel = $hasAtt ? ",(SELECT r.attachment_name FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_att" : ",NULL AS last_att";
+        $this->releaseSession();
+        /* Letzte Antwort je offener Anfrage einmal gesammelt ermitteln (statt 4 Unterabfragen pro Zeile) */
+        $attSel = $hasAtt ? ', lr.attachment_name AS last_att' : ', NULL AS last_att';
         $rows = $this->db->fetchAll(
             "SELECT f.id, f.tenant_id, f.tenant_name, tn.status AS tenant_status, f.subject, f.message, f.status, f.is_read, f.priority, f.type, f.user_name, f.created_at, f.attachment_path,
-                    COALESCE((SELECT r.created_at FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1), f.created_at) AS last_at,
-                    (SELECT r.sender_type FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_sender,
-                    (SELECT r.message FROM feedback_replies r WHERE r.feedback_id = f.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1) AS last_message
+                    COALESCE(lr.created_at, f.created_at) AS last_at,
+                    lr.sender_type AS last_sender,
+                    lr.message AS last_message
                     {$attSel}
              FROM feedback f
              LEFT JOIN tenants tn ON tn.id = f.tenant_id
+             LEFT JOIN (
+                 SELECT r.feedback_id, MAX(r.id) AS last_id
+                 FROM feedback_replies r
+                 JOIN feedback fo ON fo.id = r.feedback_id AND fo.status IN ('open','in_progress')
+                 GROUP BY r.feedback_id
+             ) a ON a.feedback_id = f.id
+             LEFT JOIN feedback_replies lr ON lr.id = a.last_id
              WHERE f.status IN ('open','in_progress') AND " . self::VISIBLE_SQL . "
              ORDER BY last_at DESC
              LIMIT 30"
@@ -510,6 +523,8 @@ class FeedbackController extends Controller
     public function apiThread(array $params = []): void
     {
         $this->requireAuth();
+        $this->ensureReplyAttachmentColumns();
+        $this->releaseSession();
         $id = (int)($params['id'] ?? 0);
         $f  = $this->db->fetch("SELECT f.*, tn.status AS tenant_status FROM feedback f LEFT JOIN tenants tn ON tn.id = f.tenant_id WHERE f.id = ?", [$id]);
         if (!$f) {
@@ -626,20 +641,103 @@ class FeedbackController extends Controller
         if ($path === false || !str_starts_with($path, (string)realpath($dir) . DIRECTORY_SEPARATOR)) { http_response_code(404); echo 'Datei nicht gefunden.'; return; }
         $mime  = (string)($row['attachment_mime'] ?: (mime_content_type($path) ?: 'application/octet-stream'));
         $isImg = str_starts_with($mime, 'image/') || $mime === 'application/pdf';
-        $name  = str_replace('"', '', (string)($row['attachment_name'] ?: $file));
+        self::sendFeedbackFile($path, $mime, (string)($row['attachment_name'] ?: $file), $isImg);
+    }
+
+    /**
+     * Liefert einen Support-Anhang aus: Sitzungssperre lösen (sonst laden Galerie-Bilder nacheinander),
+     * Browser-Cache mit ETag, und mit ?thumb=1 ein verkleinertes Vorschaubild (max. 640 px, JPEG),
+     * das einmalig unter feedback/.thumbs/ erzeugt wird. Ohne GD oder bei Fehlern: Original.
+     */
+    private static function sendFeedbackFile(string $path, string $mime, string $name, bool $inline): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        if (!empty($_GET['thumb']) && in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+            $thumb = self::feedbackThumb($path);
+            if ($thumb !== null) {
+                $path = $thumb;
+                $mime = 'image/jpeg';
+            }
+        }
+        $etag = '"' . md5($path . '|' . (int)@filemtime($path) . '|' . (int)@filesize($path)) . '"';
+        header('ETag: ' . $etag);
+        header('Cache-Control: private, max-age=604800');
+        if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+            http_response_code(304);
+            exit;
+        }
         header('Content-Type: ' . $mime);
-        header('Content-Disposition: ' . ($isImg ? 'inline' : 'attachment') . '; filename="' . $name . '"');
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . str_replace(['"', "\r", "\n"], '', $name) . '"');
         header('Content-Length: ' . filesize($path));
         header('X-Content-Type-Options: nosniff');
-        header('Cache-Control: private, max-age=3600');
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
         readfile($path);
         exit;
+    }
+
+    private static function feedbackThumb(string $src): ?string
+    {
+        try {
+            if (!function_exists('imagecreatefromstring')) {
+                return null;
+            }
+            $info = @getimagesize($src);
+            if (!$info || empty($info[0]) || empty($info[1])) {
+                return null;
+            }
+            [$w, $h] = $info;
+            $max = 640;
+            if ($w <= $max && $h <= $max && (int)@filesize($src) < 307200) {
+                return null; /* schon klein genug */
+            }
+            if ($w * $h > 40000000) {
+                return null; /* Speicherschutz */
+            }
+            $dir = dirname($src) . '/.thumbs';
+            $dst = $dir . '/' . substr(md5(basename($src)), 0, 12) . '_' . $max . '.jpg';
+            $srcSize = (int)@filesize($src);
+            if (is_file($dst) && filemtime($dst) >= filemtime($src)) {
+                return filesize($dst) < $srcSize ? $dst : null; /* Vorschau nur, wenn sie wirklich kleiner ist */
+            }
+            $img = @imagecreatefromstring((string)file_get_contents($src));
+            if (!$img) {
+                return null;
+            }
+            if (($info[2] ?? 0) === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+                $o = (int)((@exif_read_data($src) ?: [])['Orientation'] ?? 1);
+                $deg = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+                if ($deg !== 0) {
+                    $rot = imagerotate($img, $deg, 0);
+                    if ($rot) { imagedestroy($img); $img = $rot; }
+                }
+            }
+            $w = imagesx($img); $h = imagesy($img);
+            $r = min(1, $max / max($w, $h));
+            $nw = max(1, (int)round($w * $r)); $nh = max(1, (int)round($h * $r));
+            $t = imagecreatetruecolor($nw, $nh);
+            imagefill($t, 0, 0, imagecolorallocate($t, 255, 255, 255));
+            imagecopyresampled($t, $img, 0, 0, 0, 0, $nw, $nh, $w, $h);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            $ok = @imagejpeg($t, $dst, 80);
+            imagedestroy($img); imagedestroy($t);
+            return ($ok && filesize($dst) < $srcSize) ? $dst : null;
+        } catch (\Throwable $e) {
+            error_log('[feedback thumb] ' . $e->getMessage());
+            return null;
+        }
     }
 
     public function apiUnreadCount(array $params = []): void
     {
         header('Content-Type: application/json');
         $this->requireAuth();
+        $this->releaseSession();
         $open = (int)$this->db->fetchColumn(
             "SELECT COUNT(*) FROM feedback f WHERE f.status IN ('open','in_progress') AND " . self::VISIBLE_SQL
         );

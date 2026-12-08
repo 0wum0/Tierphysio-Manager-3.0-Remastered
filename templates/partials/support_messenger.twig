@@ -587,6 +587,7 @@ body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
         if (type === 'success' && modal.classList.contains('show')) return;
         window.showAppToast({ type: type, title: title, message: message }, 3500);
     }
+    function thumbUrl(u) { u = String(u || ''); return /^(blob:|data:)/.test(u) ? u : u + (u.indexOf('?') < 0 ? '?' : '&') + 'thumb=1'; }
     function getJson(url) { return fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (r) { return r.ok ? r.json() : null; }); }
     function autoGrow(el) { if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 140) + 'px'; }
     function skeleton(n) {
@@ -986,7 +987,7 @@ body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
     function attHtml(a) {
         if (!a) return '';
         var u = esc(a.url);
-        if (a.image) return '<img class="fb-img" src="' + u + '" data-full="' + u + '" alt="' + esc(a.name) + '" loading="lazy">';
+        if (a.image) return '<img class="fb-img" src="' + esc(thumbUrl(a.url)) + '" data-full="' + u + '" alt="' + esc(a.name) + '" loading="lazy">';
         return '<a class="fb-doc" href="' + u + '" target="_blank" rel="noopener"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span><b>' + esc(a.name) + '</b><small>' + esc((a.ext || '').toUpperCase()) + (a.size ? ' · ' + fmtSize(a.size) : '') + ' · öffnen</small></span></a>';
     }
     /* Nachrichtenliste: Tagestrenner, "Neue Nachrichten", Gruppierung aufeinanderfolgender Nachrichten */
@@ -1037,7 +1038,7 @@ body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
         if (imgs.length === 1) media = attHtml(imgs[0]);
         else if (imgs.length > 1) {
             media = '<div class="fbx-gal n' + Math.min(imgs.length, 4) + '">' + imgs.map(function (a, i) {
-                return '<span class="fbx-gal-i' + (i > 3 ? ' more' : '') + '"><img class="fb-img" src="' + esc(a.url) + '" data-full="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy">' +
+                return '<span class="fbx-gal-i' + (i > 3 ? ' more' : '') + '"><img class="fb-img" src="' + esc(thumbUrl(a.url)) + '" data-full="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy">' +
                     (i === 3 && imgs.length > 4 ? '<b>+' + (imgs.length - 4) + '</b>' : '') + '</span>';
             }).join('') + '</div>';
         }

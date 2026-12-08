@@ -16,6 +16,7 @@
     var current = 0, threadTimer = null, pending = [], items = [], filter = 'wait', lastWaiting = -1, thread = null;
 
     /* ── Helfer ── */
+    function thumbUrl(u) { u = String(u || ''); return /^(blob:|data:)/.test(u) ? u : u + (u.indexOf('?') < 0 ? '?' : '&') + 'thumb=1'; }
     function esc(t) { var d = document.createElement('div'); d.textContent = t == null ? '' : String(t); return d.innerHTML.replace(/"/g, '&quot;'); }
     function linkify(t) { return esc(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'); }
     function dt(d) { var x = new Date(String(d || '').replace(' ', 'T')); return isNaN(x) ? null : x; }
@@ -125,7 +126,7 @@
     /* ═══ Verlauf ═══ */
     function attHtml(a) {
         if (!a) return '';
-        if (a.image) return '<img class="sb-img" src="' + esc(a.url) + '" data-full="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy">';
+        if (a.image) return '<img class="sb-img" src="' + esc(thumbUrl(a.url)) + '" data-full="' + esc(a.url) + '" alt="' + esc(a.name) + '" loading="lazy">';
         return '<a class="sb-doc" href="' + esc(a.url) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></svg><span><b>' + esc(a.name) + '</b><small>' + esc((a.ext || '').toUpperCase()) + (a.size ? ' · ' + size(a.size) : '') + ' · öffnen</small></span></a>';
     }
     function isSys(m) { return m.from === 'tenant' && /^(✅ Als erledigt markiert|🔄 Anfrage wieder geöffnet)/.test(m.message || ''); }

@@ -709,11 +709,7 @@ $router->get('/storage/feedback/{file}', function(array $p) {
         http_response_code(404); exit;
     }
     $mime = mime_content_type($path) ?: 'application/octet-stream';
-    header('Content-Type: ' . $mime);
-    header('Content-Length: ' . filesize($path));
-    header('Cache-Control: private, max-age=3600');
-    readfile($path);
-    exit;
+    \App\Controllers\FeedbackController::sendFeedbackFile($path, $mime, $file, true);
 }, ['auth']);
 
 // ══════════════════════════════════════════════════════════════════════

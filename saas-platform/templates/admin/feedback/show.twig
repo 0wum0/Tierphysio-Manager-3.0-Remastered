@@ -11,7 +11,7 @@
 
 {% macro attachment(url, filename, isImage) %}{# (nicht mehr genutzt, bleibt für Kompatibilität) #}
     {% if isImage %}
-        <a href="{{ url }}" target="_blank" rel="noopener" class="fbm-att-img"><img src="{{ url }}" alt="{{ filename }}" loading="lazy"></a>
+        <a href="{{ url }}" target="_blank" rel="noopener" class="fbm-att-img"><img src="{{ url }}{{ '?' in url ? '&' : '?' }}thumb=1" alt="{{ filename }}" loading="lazy"></a>
     {% else %}
         <a href="{{ url }}" target="_blank" rel="noopener" class="fbm-att-file">📄 <span>{{ filename ?: 'Anhang' }}</span></a>
     {% endif %}
@@ -58,7 +58,7 @@
                         <div class="fbm-gallery n{{ imgs|length > 4 ? 4 : imgs|length }}">
                             {% for a in imgs %}
                                 <a href="{{ a.url }}" target="_blank" rel="noopener" class="fbm-gal-item{{ loop.index > 4 ? ' is-more' : '' }}" data-lb="{{ a.url }}">
-                                    <img src="{{ a.url }}" alt="{{ a.name }}" loading="lazy">
+                                    <img src="{{ a.url }}{{ '?' in a.url ? '&' : '?' }}thumb=1" alt="{{ a.name }}" loading="lazy">
                                     {% if loop.index == 4 and imgs|length > 4 %}<span class="fbm-gal-more">+{{ imgs|length - 4 }}</span>{% endif %}
                                 </a>
                             {% endfor %}
