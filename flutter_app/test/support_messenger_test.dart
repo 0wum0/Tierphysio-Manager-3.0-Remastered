@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:therapano/core/theme.dart';
 import 'package:therapano/screens/support/support_inbox_screen.dart';
 import 'package:therapano/screens/support/support_thread_screen.dart';
@@ -78,6 +79,9 @@ Widget _app(Widget child, {ThemeMode mode = ThemeMode.light}) =>
 
 void main() {
   setUpAll(() async {
+    // Bild-Cache (flutter_cache_manager) braucht eine Datenbank – auf macOS/Linux-CI ohne Plattformkanal.
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
     await initializeDateFormatting('de_DE');
     SharedPreferences.setMockInitialValues({});
     await ApiService.init();
