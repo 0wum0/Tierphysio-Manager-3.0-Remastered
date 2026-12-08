@@ -1,0 +1,144 @@
+# iOS-Builds für die Praxis-App (flutter_app) und die Besitzer-App (portal_app).
+#
+# Ohne Apple-Secrets: Test + unsignierter Build (prüft nur, dass iOS kompiliert).
+# Mit Secrets: signiertes Archiv, Upload zu App Store Connect / TestFlight.
+#
+# Benötigte Repository-Secrets (Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID                 10-stellige Team-ID (developer.apple.com → Membership)
+#   APP_STORE_CONNECT_KEY_ID      Key-ID des App-Store-Connect-API-Schlüssels
+#   APP_STORE_CONNECT_ISSUER_ID   Issuer-ID (App Store Connect → Benutzer und Zugriff → Integrationen)
+#   APP_STORE_CONNECT_KEY_P8      Inhalt der AuthKey_XXXX.p8-Datei (Text, inkl. BEGIN/END-Zeilen)
+# Der Schlüssel braucht die Rolle „Admin“, damit Xcode Zertifikate/Profile automatisch anlegen darf.
+# Die App-Einträge (Bundle-ID) müssen vorher in App Store Connect angelegt sein.
+name: iOS App
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'Welche App?'
+        type: choice
+        options: [beide, praxis, portal]
+        default: beide
+      upload:
+        description: 'Zu TestFlight hochladen (nur mit Apple-Secrets)'
+        type: boolean
+        default: true
+  push:
+    tags: ['ios-v*']
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build-ios:
+    name: iOS ${{ matrix.name }}
+    runs-on: macos-15
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - key: praxis
+            name: Praxis-App
+            dir: flutter_app
+          - key: portal
+            name: Portal-App
+            dir: portal_app
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    steps:
+      - name: Auswahl prüfen
+        id: pick
+        working-directory: .
+        run: |
+          WANT="${{ github.event.inputs.app || 'beide' }}"
+          if [ "$WANT" = "beide" ] || [ "$WANT" = "${{ matrix.key }}" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.run == 'true'
+      - uses: subosito/flutter-action@v2
+        if: steps.pick.outputs.run == 'true'
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+      - name: Abhängigkeiten
+        if: steps.pick.outputs.run == 'true'
+        run: flutter pub get --enforce-lockfile
+      - name: Tests
+        if: steps.pick.outputs.run == 'true'
+        run: flutter test --no-pub
+      - name: Signierung vorbereiten
+        if: steps.pick.outputs.run == 'true'
+        id: sign
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISS: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          P8: ${{ secrets.APP_STORE_CONNECT_KEY_P8 }}
+        run: |
+          if [ -n "$TEAM" ] && [ -n "$KID" ] && [ -n "$ISS" ] && [ -n "$P8" ]; then
+            mkdir -p "$RUNNER_TEMP/asc"
+            printf '%s\n' "$P8" > "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+            chmod 600 "$RUNNER_TEMP/asc/AuthKey_$KID.p8"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$TEAM$KID$ISS$P8" ]; then
+            echo "::error::Apple-Secrets sind unvollständig (APPLE_TEAM_ID, APP_STORE_CONNECT_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_P8)."
+            exit 1
+          else
+            echo "::notice::Keine Apple-Secrets – es wird nur unsigniert gebaut."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Flutter-Build (ohne Signatur)
+        if: steps.pick.outputs.run == 'true'
+        run: flutter build ios --release --no-pub --no-codesign --build-number=${{ github.run_number }}
+      - name: Archiv signieren
+        if: steps.pick.outputs.run == 'true' && steps.sign.outputs.signed == 'true'
+        working-directory: ${{ matrix.dir }}/ios
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISS: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            archive | tail -n 40
+          test -d "$RUNNER_TEMP/Runner.xcarchive"
+      - name: IPA exportieren / zu TestFlight hochladen
+        if: steps.pick.outputs.run == 'true' && steps.sign.outputs.signed == 'true'
+        working-directory: ${{ matrix.dir }}/ios
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISS: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          UPLOAD: ${{ github.event_name == 'push' || github.event.inputs.upload == 'true' }}
+        run: |
+          DEST=export; [ "$UPLOAD" = "true" ] && DEST=upload
+          /usr/libexec/PlistBuddy -c "Add :method string app-store-connect" \
+            -c "Add :teamID string $TEAM" -c "Add :signingStyle string automatic" \
+            -c "Add :destination string $DEST" -c "Add :uploadSymbols bool true" \
+            -c "Add :manageAppVersionAndBuildNumber bool false" \
+            "$RUNNER_TEMP/ExportOptions.plist"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
+            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" | tail -n 40
+          [ "$DEST" = "upload" ] && echo "::notice::${{ matrix.name }} wurde an App Store Connect übertragen (erscheint nach der Verarbeitung in TestFlight)." || true
+      - name: IPA sichern
+        if: steps.pick.outputs.run == 'true' && steps.sign.outputs.signed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TheraPano-ios-${{ matrix.key }}
+          path: ${{ runner.temp }}/export/*.ipa
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Schlüssel entfernen
+        if: always()
+        working-directory: .
+        run: rm -rf "$RUNNER_TEMP/asc"

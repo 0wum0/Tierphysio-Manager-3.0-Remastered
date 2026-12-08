@@ -139,7 +139,7 @@ Beim ersten Cron-Aufruf: `isValidCronToken('__PENDING__') = false` → sofort ec
 - [[10-bugs/known-bugs]]
 
 ### Portal-Erinnerungen nur mit echten Aufgaben + beide Typen wöchentlich (Fix Dez 2026, Nachtrag)
-**Meldung (Eileen):** Besitzer bekamen täglich "Wir vermissen Sie", obwohl keine Aufgaben existierten
+**Meldung (Pilotpraxis):** Besitzer bekamen täglich "Wir vermissen Sie", obwohl keine Aufgaben existierten
 (nur eine Testaufgabe verschickt).
 **Fix in `SmartReminderService`:** Wochentag-Gate (`portal_exercise_reminder_weekday`, Standard Sonntag)
 gilt jetzt für Übungs- UND Inaktivitäts-Erinnerung (`isReminderWeekday()`). Beide senden nur an Besitzer

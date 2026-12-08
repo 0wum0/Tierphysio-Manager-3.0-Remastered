@@ -138,6 +138,32 @@ Support-Chat lud in Praxis und SaaS-Admin sehr langsam. Ursachen und Abhilfe:
   dazu ETag/304 und 7 Tage Browser-Cache. Galerie/Blasen laden die Vorschau, die Großansicht (Lightbox, `data-full`) das Original.
 - Bubble-JS auf `?v=5` gehoben.
 
+## Mobile-API + App-Messenger (2026-12-08, App 2.0.3)
+Die Praxis-App (Android/iOS) nutzt **denselben** `FeedbackController` wie der Web-Messenger – keine zweite Logik.
+`MobileApiController::supportController()` prüft den Bearer-Token und ruft `FeedbackController->forMobileUser($user)`.
+Im Mobil-Modus: Benutzer aus dem Token statt `Auth::user()`, kein CSRF (Token reicht), `platform` = android|ios,
+Datei-URLs zeigen auf `/api/mobile/support/...` (brauchen den Bearer-Header). Web-Verhalten unverändert
+(geprüft 08.12. lokal: CSRF 403 ohne Token, Antwort/Erledigt/Wieder öffnen/Neue Anfrage 200, `platform=web`).
+
+| Methode | Pfad | Zweck |
+|---|---|---|
+| GET | `/api/mobile/support` | Liste + `unread` (wie `/feedback/history`) |
+| POST | `/api/mobile/support` | Neue Anfrage (multipart: type, priority, subject, message, platform, attachment ≤ 5 MB Bild/PDF) |
+| GET | `/api/mobile/support/{id}` | Verlauf (markiert Support-Antworten gelesen) |
+| POST | `/api/mobile/support/{id}/reply` | Antwort (multipart: message, file ≤ 10 MB) |
+| POST | `/api/mobile/support/{id}/status` | `status=resolved|open` + Systemnotiz |
+| GET | `/api/mobile/support/file/{id}` | Anhang einer Antwort (`?thumb=1` Vorschau) |
+| GET | `/api/mobile/support/{id}/attachment` | Anhang der ursprünglichen Anfrage |
+
+App-Seite (`flutter_app/lib/screens/support/`): `support_inbox_screen.dart` (Suche, Filter Alle/Ungelesen/Offen/Erledigt,
+Neuigkeiten, Ungelesen-Zähler, Abruf alle 20 s), `support_thread_screen.dart` (Tagestrenner, „Neue Nachrichten“,
+Gruppierung Datei-ohne-Text ≤ 5 Min → Galerie 1/2/3/4/+N, Lightbox mit Wischen, Dokumente öffnen, Links klickbar,
+Schnellantworten, Erledigt/Wieder öffnen, Systemnotizen, Verlauf kopieren, Abruf alle 8 s),
+`support_compose.dart` (Kategorie-Kacheln, Dringlichkeit, mehrere Dateien – erste Bild/PDF ≤ 5 MB an die Anfrage,
+weitere als Antworten wie im Web, Entwurf bleibt erhalten), `support_common.dart` (Texte/Farben wie Web).
+Einstieg: „Mehr“ → Konto → **Support** (Badge = ungelesene Antworten, Abruf mit dem Nachrichten-Zähler alle 60 s). Route `/support`, `/support/:id`.
+Tests: `flutter_app/test/support_messenger_test.dart` (320/412/900 px, hell/dunkel, Gruppierung, Trenner, Systemnotiz).
+
 ## Bekannte TODOs
 - [ ] Index `feedback_replies(feedback_id, created_at)` per SaaS-Migration ergänzen, falls die Tabelle groß wird.
 
@@ -145,4 +171,4 @@ Support-Chat lud in Praxis und SaaS-Admin sehr langsam. Ursachen und Abhilfe:
 - [ ] Filterschaltflächen im Admin für `status=open`, `type=support`, `priority=high`
 - [ ] Anhang-Preview im SaaS-Admin (derzeit nur externer Link)
 - [ ] `templates/layouts/base.twig` (Standard-Layout ohne Theme) auf `partials/support_messenger.twig` umstellen
-- [ ] Praxis-App (Flutter): Support-Chat an neue Funktionen angleichen (Erledigt/Wieder öffnen über `/feedback/{id}/status` braucht Mobile-API-Pendant)
+- [x] Praxis-App (Flutter): Support-Chat an neue Funktionen angleichen – erledigt 2026-12-08 (App 2.0.3, s. unten)

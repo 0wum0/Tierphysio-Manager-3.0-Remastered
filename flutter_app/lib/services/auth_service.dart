@@ -78,7 +78,7 @@ class AuthService extends ChangeNotifier {
       final data = await api.login(
         email.trim(),
         password,
-        Platform.isAndroid ? 'TheraPano Android' : 'TheraPano Windows',
+        Platform.isAndroid ? 'TheraPano Android' : (Platform.isIOS ? 'TheraPano iOS' : 'TheraPano Windows'),
       );
 
       dev.log('[Auth] Login response keys: ${data.keys.toList()}',

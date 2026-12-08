@@ -1154,6 +1154,56 @@ class ApiService {
         'confirm_password': newPassword,
       }));
 
+  /* ══════════════════════════════════════════════════════
+     Support-Messenger (gleiche Daten wie der Web-Messenger)
+  ══════════════════════════════════════════════════════ */
+
+  Future<Map<String, dynamic>> supportList() async =>
+      Map<String, dynamic>.from(await get('/support') as Map);
+
+  Future<Map<String, dynamic>> supportThread(int id) async =>
+      Map<String, dynamic>.from(await get('/support/$id') as Map);
+
+  Future<Map<String, dynamic>> _supportMultipart(
+      String path, Map<String, String> fields,
+      {String? fileField, File? file}) async {
+    final token = await getToken();
+    final req = http.MultipartRequest('POST', _uri(path))
+      ..headers.addAll({
+        if (token != null) 'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+      })
+      ..fields.addAll(fields);
+    if (fileField != null && file != null) {
+      req.files.add(await http.MultipartFile.fromPath(fileField, file.path));
+    }
+    final res = await http.Response.fromStream(
+        await req.send().timeout(const Duration(seconds: 90)));
+    return Map<String, dynamic>.from(_parse(res) as Map);
+  }
+
+  Future<Map<String, dynamic>> supportCreate({
+    required String type,
+    required String priority,
+    required String subject,
+    required String message,
+    File? attachment,
+  }) =>
+      _supportMultipart('/support', {
+        'type': type,
+        'priority': priority,
+        'subject': subject,
+        'message': message,
+        'platform': Platform.isIOS ? 'ios' : 'android',
+      }, fileField: 'attachment', file: attachment);
+
+  Future<Map<String, dynamic>> supportReply(int id, String message, {File? file}) =>
+      _supportMultipart('/support/$id/reply', {'message': message},
+          fileField: 'file', file: file);
+
+  Future<Map<String, dynamic>> supportStatus(int id, String status) =>
+      _supportMultipart('/support/$id/status', {'status': status});
+
   /// Submit feedback to the SaaS platform (not the tenant backend).
   /// Uses a separate base URL pointing to app.therapano.de.
   static Future<bool> submitFeedback({

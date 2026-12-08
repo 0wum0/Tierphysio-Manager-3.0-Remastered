@@ -19,7 +19,7 @@ import 'quick_actions.dart';
 
 /// Zentrale Zähler (Badges) – von der Shell gepflegt, überall lesbar.
 class ShellBadges extends ChangeNotifier {
-  int unread = 0, overdue = 0, intakes = 0, birthdays = 0;
+  int unread = 0, overdue = 0, intakes = 0, birthdays = 0, support = 0;
   List<Map<String, dynamic>> pendingIntakes = [];
   List<dynamic> birthdaysToday = [];
   bool offline = false;
@@ -156,6 +156,11 @@ class _AppShellState extends State<AppShell> {
       final c = await _api.messageUnread();
       if (mounted) _badges.update((b) => b.unread = c);
     } catch (_) {}
+    try {
+      final s = await _api.supportList();
+      final n = s['unread'] is int ? s['unread'] as int : int.tryParse('${s['unread'] ?? 0}') ?? 0;
+      if (mounted) _badges.update((b) => b.support = n);
+    } catch (_) {}
     Future.delayed(const Duration(seconds: 60), _pollUnread);
   }
 
@@ -239,7 +244,8 @@ class _AppShellState extends State<AppShell> {
                     badges: NavBadges(
                         unreadMessages: b.unread,
                         overdueInvoices: b.overdue,
-                        newIntakes: b.intakes),
+                        newIntakes: b.intakes,
+                        supportUnread: b.support),
                   ),
                 ),
                 Expanded(child: body),

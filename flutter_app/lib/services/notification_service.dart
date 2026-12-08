@@ -99,8 +99,8 @@ class NotificationService {
     if (_initialized) return;
     _initialized = true;
 
-    // Only initialize Android-specific features on Android
-    if (!Platform.isAndroid) {
+    // Android + iOS (Windows/Desktop ohne lokale Benachrichtigungen)
+    if (!Platform.isAndroid && !Platform.isIOS) {
       return;
     }
 
@@ -108,7 +108,13 @@ class NotificationService {
     try { tz.setLocalLocation(tz.getLocation('Europe/Berlin')); } catch (_) {}
 
     const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
-    const initSettings    = InitializationSettings(android: androidSettings);
+    // iOS: Erlaubnis wird erst in requestPermission() abgefragt (nach dem Login).
+    const iosSettings     = DarwinInitializationSettings(
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
+    );
+    const initSettings    = InitializationSettings(android: androidSettings, iOS: iosSettings);
 
     await _plugin.initialize(
       initSettings,
@@ -128,7 +134,12 @@ class NotificationService {
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     await android?.requestNotificationsPermission();
+    final ios = _plugin.resolvePlatformSpecificImplementation<
+        IOSFlutterLocalNotificationsPlugin>();
+    await ios?.requestPermissions(alert: true, badge: true, sound: true);
   }
+
+  static const _iosDetails = DarwinNotificationDetails(presentAlert: true, presentBanner: true, presentSound: true);
 
   // ── Tap handler ───────────────────────────────────────────────────────────
   @pragma('vm:entry-point')
@@ -335,6 +346,7 @@ class NotificationService {
                     showsUserInterface: true, cancelNotification: true),
               ],
             ),
+            iOS: _iosDetails,
           ),
           androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
           uiLocalNotificationDateInterpretation:
@@ -375,6 +387,7 @@ class NotificationService {
           ),
           actions: actions,
         ),
+        iOS: _iosDetails,
       ),
       payload: payload,
     );

@@ -23,11 +23,66 @@ class FeedbackController
         private readonly \App\Services\PushNotificationService $push,
     ) {}
 
+    /** Von der Mobile-API gesetzter Nutzer (Bearer-Token) — dann ohne Session/CSRF, Datei-Links auf die Mobile-API. */
+    private ?array $apiUser = null;
+
+    public function forMobileUser(array $user): static
+    {
+        $this->apiUser = $user;
+        return $this;
+    }
+
+    private function currentUser(): ?array
+    {
+        return $this->apiUser ?? Auth::user();
+    }
+
+    /** Token-Anfragen der App sind nicht CSRF-anfällig (kein Cookie), Web-Anfragen brauchen das Token. */
+    private function csrfOk(string $token): bool
+    {
+        return $this->apiUser !== null || $this->session->validateCsrfToken($token);
+    }
+
+    private function platform(): string
+    {
+        if ($this->apiUser === null) {
+            return 'web';
+        }
+        $p = strtolower((string)$this->post('platform', 'app'));
+        return in_array($p, ['android', 'ios'], true) ? $p : 'app';
+    }
+
+    private function replyFileUrl(int $replyId): string
+    {
+        return ($this->apiUser !== null ? '/api/mobile/support/file/' : '/feedback/reply-file/') . $replyId;
+    }
+
+    /** Anhang der ursprünglichen Anfrage — nur für die eigene Praxis (von der Mobile-API genutzt). */
+    public function originalFile(array $params = []): void
+    {
+        $user = $this->currentUser();
+        if (!$user) { http_response_code(401); echo 'Nicht authentifiziert.'; return; }
+        $id = (int)($params['id'] ?? 0);
+        $tenantId = $this->resolveTenantInfo()['tenant_id'];
+        $pdo = $this->getSaasDb();
+        if ($pdo === null || !$tenantId) { http_response_code(404); echo 'Nicht gefunden.'; return; }
+        $q = $pdo->prepare("SELECT attachment_path FROM feedback WHERE id = ? AND tenant_id = ?");
+        $q->execute([$id, $tenantId]);
+        $file = basename((string)($q->fetchColumn() ?: ''));
+        if ($file === '') { http_response_code(404); echo 'Kein Anhang vorhanden.'; return; }
+        $base = defined('STORAGE_PATH') ? STORAGE_PATH : rtrim((string)$this->config->get('storage.path', ''), '/');
+        $dir  = $base . '/feedback';
+        $path = realpath($dir . '/' . $file);
+        if ($path === false || !str_starts_with($path, (string)realpath($dir) . DIRECTORY_SEPARATOR)) { http_response_code(404); echo 'Datei nicht gefunden.'; return; }
+        $mime = mime_content_type($path) ?: 'application/octet-stream';
+        self::sendFeedbackFile($path, $mime, $file, str_starts_with($mime, 'image/') || $mime === 'application/pdf');
+    }
+
     public function submit(array $params = []): void
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Nicht authentifiziert.']);
@@ -45,7 +100,7 @@ class FeedbackController
         /* Token aus Formularfeld, sonst aus Header (?: statt ??, damit ein
          * leeres Feld nicht den Header-Fallback blockiert). */
         $token = (string)($this->post('_csrf_token') ?: ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
-        if (!$this->session->validateCsrfToken($token)) {
+        if (!$this->csrfOk($token)) {
             error_log(sprintf(
                 '[FeedbackController] CSRF-Mismatch bei submit: token_leer=%d session_hat_token=%d user_id=%s',
                 $token === '' ? 1 : 0,
@@ -105,7 +160,7 @@ class FeedbackController
                      message, platform, user_id, user_name, user_agent, current_url, attachment_path)
                 VALUES
                     (?, ?, ?, ?, ?, ?, 'open', ?,
-                     ?, 'web', ?, ?, ?, ?, ?)
+                     ?, ?, ?, ?, ?, ?, ?)
             ");
 
             $stmt->execute([
@@ -117,6 +172,7 @@ class FeedbackController
                 $type,
                 $priority,
                 $message,
+                $this->platform(),
                 (int)$user['id'],
                 $user['name'] ?? null,
                 $userAgent ?: null,
@@ -172,7 +228,7 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Unauthenticated']);
@@ -223,7 +279,7 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Unauthenticated']);
@@ -231,7 +287,7 @@ class FeedbackController
         }
 
         $token = (string)($this->post('_csrf_token') ?: ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
-        if (!$this->session->validateCsrfToken($token)) {
+        if (!$this->csrfOk($token)) {
             http_response_code(403);
             echo json_encode(['error' => 'CSRF invalid']);
             return;
@@ -270,7 +326,7 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Nicht authentifiziert.']);
@@ -278,7 +334,7 @@ class FeedbackController
         }
 
         $token = (string)($this->post('_csrf_token') ?: ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
-        if (!$this->session->validateCsrfToken($token)) {
+        if (!$this->csrfOk($token)) {
             http_response_code(403);
             echo json_encode(['error' => 'Ungültiger CSRF-Token.']);
             return;
@@ -373,14 +429,14 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Nicht authentifiziert.']);
             return;
         }
         $token = (string)($this->post('_csrf_token') ?: ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? ''));
-        if (!$this->session->validateCsrfToken($token)) {
+        if (!$this->csrfOk($token)) {
             http_response_code(403);
             echo json_encode(['error' => 'Ungültiger CSRF-Token.']);
             return;
@@ -439,7 +495,7 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Unauthenticated']);
@@ -466,7 +522,7 @@ class FeedbackController
             $assignKey = '_fb_assigned_' . $tenantId;
             if (empty($_SESSION[$assignKey])) {
                 try {
-                    $uMail = (string)(Auth::user()['email'] ?? '');
+                    $uMail = (string)($this->currentUser()['email'] ?? '');
                     if ($uMail !== '') {
                         $pdo->prepare("UPDATE feedback SET tenant_id = ?, tenant_name = COALESCE(tenant_name, ?) WHERE tenant_id IS NULL AND email = ?")
                             ->execute([$tenantId, $tenantInfo['tenant_name'], $uMail]);
@@ -523,7 +579,7 @@ class FeedbackController
     {
         header('Content-Type: application/json; charset=utf-8');
 
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) {
             http_response_code(401);
             echo json_encode(['error' => 'Unauthenticated']);
@@ -572,7 +628,7 @@ class FeedbackController
             $own = $pdo->prepare("SELECT attachment_path FROM feedback WHERE id = ?");
             $own->execute([$feedbackId]);
             $ap = (string)($own->fetchColumn() ?: '');
-            $original['attachment'] = $ap !== '' ? $this->attachmentInfo($ap, basename($ap), null, null, '/storage/feedback/' . basename($ap)) : null;
+            $original['attachment'] = $ap !== '' ? $this->attachmentInfo($ap, basename($ap), null, null, $this->apiUser !== null ? '/api/mobile/support/' . $feedbackId . '/attachment' : '/storage/feedback/' . basename($ap)) : null;
 
             // Mark all admin replies as read
             $pdo->prepare("
@@ -660,7 +716,7 @@ class FeedbackController
     private function withAttachment(array $r): array
     {
         $p = (string)($r['attachment_path'] ?? '');
-        $r['attachment'] = $p !== '' ? $this->attachmentInfo($p, $r['attachment_name'] ?? null, $r['attachment_mime'] ?? null, $r['attachment_size'] ?? null, '/feedback/reply-file/' . (int)$r['id']) : null;
+        $r['attachment'] = $p !== '' ? $this->attachmentInfo($p, $r['attachment_name'] ?? null, $r['attachment_mime'] ?? null, $r['attachment_size'] ?? null, $this->replyFileUrl((int)$r['id'])) : null;
         unset($r['attachment_path'], $r['attachment_name'], $r['attachment_mime'], $r['attachment_size']);
         return $r;
     }
@@ -679,7 +735,7 @@ class FeedbackController
      */
     public function replyFile(array $params = []): void
     {
-        $user = Auth::user();
+        $user = $this->currentUser();
         if (!$user) { http_response_code(401); echo 'Nicht authentifiziert.'; return; }
         $id = (int)($params['id'] ?? 0);
         $tenantId = $this->resolveTenantInfo()['tenant_id'];
@@ -855,7 +911,7 @@ class FeedbackController
 
     private function resolveTenantInfo(): array
     {
-        $user  = Auth::user();
+        $user  = $this->currentUser();
         $email = $user['email'] ?? null;
 
         $tenantId   = null;

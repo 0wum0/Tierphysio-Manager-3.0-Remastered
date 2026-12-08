@@ -423,7 +423,7 @@ im Frontend nicht als JSON geparst werden kann.
 
 ---
 
-## Bug: Google Kalender Sync HTTP 200 aber keine Termine synchronisiert — Tierphysio Wenzel
+## Bug: Google Kalender Sync HTTP 200 aber keine Termine synchronisiert — Pilotpraxis
 **Status:** `fixed` (Mai 2026)
 **Commit:** `fix: repair google calendar tenant sync processing`
 **Betroffene Dateien:**
@@ -439,7 +439,7 @@ im Frontend nicht als JSON geparst werden kann.
 4. `executeJob()` loggte nur HTTP-Code, keine Pull/Push-Zahlen
 5. `cron_dispatcher_log` last_run-Check ohne `tid`-Filter → Tenant A's Ausführung ließ Tenant B überspringen (Cross-Tenant Scheduling Bug)
 
-**Verifikation Tierphysio Wenzel:**
+**Verifikation Pilotpraxis:**
 - `tid=tierphysio-wenzel` im Dispatcher-Aufruf vorhanden ✓
 - Prefix `t_tierphysio_wenzel_` wird jetzt gesetzt ✓
 - Google-Konto in `t_tierphysio_wenzel_google_calendar_connections` gesucht ✓
@@ -666,7 +666,7 @@ Admin-Drawer hatte keine Lightbox-Implementierung.
 
 **Status:** `fixed`
 **Datum:** 2026-05-11
-**Tenant:** Tierphysio Wenzel (und alle Therapeut-Tenants mit `tax_export` Feature)
+**Tenant:** Pilotpraxis (und alle Therapeut-Tenants mit `tax_export` Feature)
 
 ### Symptom
 Tenant hat `tax_export` im SaaS-Admin freigeschaltet. `/steuerexport` zeigt trotzdem

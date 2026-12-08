@@ -398,6 +398,75 @@ class MobileApiController
        HELPERS
     ══════════════════════════════════════════════════════ */
 
+    /* ══════════════════════════════════════════════════════
+       Support-Chat mit TheraPano (gleiche Logik wie im Web-Messenger)
+       Antworten im selben JSON-Format wie /feedback/history und /feedback/{id}/thread.
+    ══════════════════════════════════════════════════════ */
+
+    private function supportController(): FeedbackController
+    {
+        $user = $this->requireAuth();
+        /** @var FeedbackController $fc */
+        $fc = \App\Core\Application::getInstance()->getContainer()->get(FeedbackController::class);
+        return $fc->forMobileUser($user);
+    }
+
+    /** GET /api/mobile/support — Anfragen der Praxis inkl. Neuigkeiten, `unread` = ungelesene Antworten */
+    public function supportList(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->history($params);
+        exit;
+    }
+
+    /** GET /api/mobile/support/{id} — Verlauf (markiert Support-Antworten als gelesen) */
+    public function supportThread(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->thread($params);
+        exit;
+    }
+
+    /** POST /api/mobile/support — neue Anfrage (multipart: type, priority, subject, message, platform, attachment) */
+    public function supportCreate(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->submit($params);
+        exit;
+    }
+
+    /** POST /api/mobile/support/{id}/reply — Antwort (multipart: message, file) */
+    public function supportReply(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->replyFromPractice($params);
+        exit;
+    }
+
+    /** POST /api/mobile/support/{id}/status — status=resolved|open */
+    public function supportStatus(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->setStatus($params);
+        exit;
+    }
+
+    /** GET /api/mobile/support/file/{id} — Anhang einer Antwort (?thumb=1 für Vorschau) */
+    public function supportFile(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->replyFile($params);
+        exit;
+    }
+
+    /** GET /api/mobile/support/{id}/attachment — Anhang der ursprünglichen Anfrage */
+    public function supportAttachment(array $params = []): void
+    {
+        $this->cors();
+        $this->supportController()->originalFile($params);
+        exit;
+    }
+
     private function cors(): void
     {
         header('Access-Control-Allow-Origin: *');

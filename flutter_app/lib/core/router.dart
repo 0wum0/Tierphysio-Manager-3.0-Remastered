@@ -20,6 +20,8 @@ import '../screens/invoices/invoice_detail_screen.dart';
 import '../screens/invoices/invoice_form_screen.dart';
 import '../screens/messages/messages_screen.dart';
 import '../screens/messages/message_thread_screen.dart';
+import '../screens/support/support_inbox_screen.dart';
+import '../screens/support/support_thread_screen.dart';
 import '../screens/waitlist/waitlist_screen.dart';
 import '../screens/dunnings/dunnings_screen.dart';
 import '../screens/behandlungsarten/behandlungsarten_screen.dart';
@@ -141,6 +143,14 @@ class AppRouter {
                   prefill: s.extra is Map<String, dynamic> ? s.extra as Map<String, dynamic> : null,
                 ),
               ),
+            ],
+          ),
+
+          GoRoute(
+            path: '/support',
+            builder: (_, __) => const SupportInboxScreen(),
+            routes: [
+              GoRoute(path: ':id', builder: (_, s) => SupportThreadScreen(id: int.parse(s.pathParameters['id']!))),
             ],
           ),
 

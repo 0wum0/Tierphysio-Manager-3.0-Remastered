@@ -45,10 +45,12 @@ class NavBadges {
   final int unreadMessages;
   final int overdueInvoices;
   final int newIntakes;
+  final int supportUnread;
   const NavBadges({
     this.unreadMessages = 0,
     this.overdueInvoices = 0,
     this.newIntakes = 0,
+    this.supportUnread = 0,
   });
 }
 
@@ -254,14 +256,22 @@ List<NavSection> buildNavSections({
           color: AppTheme.tertiary,
         ),
       ]),
-    const NavSection('Konto', [
+    NavSection('Konto', [
       NavItem(
+        route: '/support',
+        icon: Icons.support_agent_outlined,
+        selectedIcon: Icons.support_agent_rounded,
+        label: 'Support',
+        color: AppTheme.accent,
+        badge: badges.supportUnread,
+      ),
+      const NavItem(
         route: '/profil',
         icon: Icons.account_circle_outlined,
         selectedIcon: Icons.account_circle_rounded,
         label: 'Mein Profil',
       ),
-      NavItem(
+      const NavItem(
         route: '/einstellungen',
         icon: Icons.settings_outlined,
         selectedIcon: Icons.settings_rounded,

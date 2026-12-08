@@ -54,13 +54,13 @@ Aktiv — Plugin unter `/plugins/google-calendar-sync/`
 
 Beispiele:
 - `„Chanel Physio"` → Patient „Chanel" wird gefunden
-- `„Termin Eileen Wenzel / Chanel"` → Owner „Eileen Wenzel" + Patient „Chanel"
+- `„Termin Max Muster / Bello"` → Owner „Max Muster" + Patient „Bello"
 - `„Bella Training"` → Patient „Bella" (falls eindeutig)
 - `„Max Training"` → kein Match wenn mehrere Patienten „Max" existieren
 
 ## Bekannte Bugs / Fixes
 
-### BEHOBEN Mai 2026 (2. Runde): HTTP 200 ohne echten Sync — Tierphysio Wenzel
+### BEHOBEN Mai 2026 (2. Runde): HTTP 200 ohne echten Sync — Pilotpraxis
 
 **Symptom:** Cron-Monitor zeigte HTTP 200 / OK, aber Google-Termine erschienen nicht im Praxis-Kalender.
 

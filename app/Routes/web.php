@@ -43,6 +43,14 @@ $router->post('/api/mobile/login',  [MobileApiController::class, 'login']);
 $router->post('/api/mobile/logout', [MobileApiController::class, 'logout']);
 $router->get('/api/mobile/me',      [MobileApiController::class, 'me']);
 $router->get('/api/mobile/dashboard', [MobileApiController::class, 'dashboard']);
+// Support-Chat mit TheraPano (Praxis-App V2, Android + iOS) — spezifische Pfade vor {id}
+$router->get('/api/mobile/support',                  [MobileApiController::class, 'supportList']);
+$router->post('/api/mobile/support',                 [MobileApiController::class, 'supportCreate']);
+$router->get('/api/mobile/support/file/{id}',        [MobileApiController::class, 'supportFile']);
+$router->get('/api/mobile/support/{id}/attachment',  [MobileApiController::class, 'supportAttachment']);
+$router->post('/api/mobile/support/{id}/reply',      [MobileApiController::class, 'supportReply']);
+$router->post('/api/mobile/support/{id}/status',     [MobileApiController::class, 'supportStatus']);
+$router->get('/api/mobile/support/{id}',             [MobileApiController::class, 'supportThread']);
 
 $router->get('/api/mobile/patients',          [MobileApiController::class, 'patientsList']);
 $router->post('/api/mobile/patients',         [MobileApiController::class, 'patientCreate']);

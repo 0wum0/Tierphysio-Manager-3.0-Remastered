@@ -26,7 +26,7 @@ class MoreScreen extends StatelessWidget {
     final sections = buildNavSections(
       term: term,
       isTrainer: auth.isTrainer,
-      badges: NavBadges(unreadMessages: b.unread, overdueInvoices: b.overdue, newIntakes: b.intakes),
+      badges: NavBadges(unreadMessages: b.unread, overdueInvoices: b.overdue, newIntakes: b.intakes, supportUnread: b.support),
     )
         .map((s) => NavSection(s.title, s.items.where((i) => !_tabRoutes.contains(i.route) && i.route != '/suche').toList()))
         .where((s) => s.items.isNotEmpty)

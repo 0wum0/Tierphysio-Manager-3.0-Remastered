@@ -50,13 +50,13 @@ Produktidee → Entscheidung → Implementierung → Brain-Update.
 
 ## Roadmap Dezember 2026 (Entscheidung Florian, 03.12.2026)
 
-Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapano-vs-theratap]], Rückmeldungen Praxis Wenzel.
+Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapano-vs-theratap]], Rückmeldungen einer Pilotpraxis.
 
 ### In Arbeit (beauftragt)
 | Prio | Thema | Status | Notiz |
 |---|---|---|---|
 | P0 | Automatisches Einspielen (GitHub → Hostinger) + automatische Tests + Live-Prüfung nach Deploy | done (Secrets fehlen noch) | Anlass: Live-Stand hing tagelang beim 02.12. Siehe [[ci-auto-deploy]] |
-| P1 | Befund-Upload im Anamnesebogen (Röntgen/Befunde durch Tierhalter) | released 2026-12-03 | Wunsch Praxis Wenzel, [[07-features/patient-intake]] |
+| P1 | Befund-Upload im Anamnesebogen (Röntgen/Befunde durch Tierhalter) | released 2026-12-03 | Wunsch einer Pilotpraxis, [[07-features/patient-intake]] |
 | P1 | Rechnungsentwurf aus Terminen („alles seit der letzten Rechnung" mit einem Klick) | done (03.12.) | [[rechnung-aus-terminen]] |
 | P1 | Diktat per Sprache → KI füllt Befund/Notiz | done (03.12., Akteneintrag + Bearbeiten) | [[diktat]] – nächster Schritt: Berichte/Befund-Felder |
 | P1 | Tourenplanung Hausbesuche (Karte + optimierte Route) | done (03.12.) | [[tourenplanung]] |
@@ -64,12 +64,14 @@ Quelle: Live-Tests 03.12., Wettbewerbsvergleich [[13-marketing/vergleich-therapa
 | P1 | Android-App 2.0 – Neubau mit neuem Design, Diktat, Touren, Akte | done (03.12., Gerätetest offen) | [[android-app-v2]] |
 | P1 | Portal-App 2.0 – Neubau „Wärme & Wiedererkennung“ (alle Portal-Funktionen) | done (04.12., Gerätetest offen) | [[portal-app-v2]] |
 | P1 | Portal-Selbstverwaltung: eigene Daten, Einwilligungen, Tier bearbeiten/Foto, „verstorben“ melden (Web + App 2.0.2) | done (04.12., Gerätetest offen) | [[portal-selbstverwaltung]] |
+| P1 | Support-Chat in der Praxis-App (Android/iOS) auf Stand Web-Messenger + Mobile-API | done (08.12., App 2.0.3, Gerätetest offen) | [[feedback-system]] |
+| P1 | iOS-Apps (Praxis + Portal) für TestFlight/App Store vorbereiten | in progress (08.12.: Projekt + Workflow fertig, Apple-Secrets/App-Einträge offen) | [[ios-apps]] |
 
 ### Geplant (noch nicht beauftragt)
 | Prio | Thema | Status | Warum |
 |---|---|---|---|
 | P0 | Zuverlässiger E-Mail-Versanddienst (EU-Anbieter, z. B. Brevo/Postmark/Mailjet) mit Zustellnachweis | planned | Free-Hostinger-Postfach lehnte am 03.12. einmal ab („data not accepted"); Support-/Erinnerungs-Mails hängen daran |
-| P0 | Datensicherung pro Praxis (täglich) + geprobte Wiederherstellung | planned | Datenverlust nach DB-Rücksprung Oktober 2026 (Wenzel, Nella Delago) |
+| P0 | Datensicherung pro Praxis (täglich) + geprobte Wiederherstellung | planned | Datenverlust nach DB-Rücksprung Oktober 2026 |
 | P1 | Zwei-Faktor-Anmeldung (TOTP) für Praxis-Nutzer und SaaS-Admin | planned | nicht vorhanden (Code geprüft 03.12.) |
 | P1 | Terminerinnerung per SMS/WhatsApp an Tierhalter | planned | weniger Ausfälle; bisher nur E-Mail, kein SMS-Code vorhanden |
 | P2 | Online-Buchung als einbettbares Website-Widget + Selbst-Absage durch Kunden | planned | TheraTap ausgereifter |

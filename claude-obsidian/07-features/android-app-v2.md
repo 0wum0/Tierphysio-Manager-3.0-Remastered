@@ -51,6 +51,12 @@ Siehe [[02-api/mobile-api]] – `features`, `diktat`, `touren`, `patients/{id}/u
 - Sicherheitsnetz `AppShell.backTarget`: ohne vorherige Seite führt Zurück eine Ebene höher (Unterseite → Hauptseite/„Mehr“, Hauptseite → „Heute“). Nur auf „Heute“ schließt die App.
 - Tests in `test/shell_navigation_test.dart` simulieren die System-Zurück-Geste.
 
+## 2.0.3 (08.12.2026) – Support-Chat neu + iOS
+- Support-Messenger komplett neu im V2-Design, gleicher Stand wie der Web-Messenger (s. [[feedback-system]] → „Mobile-API + App-Messenger“).
+  Vorher hatte die V2-App gar keinen Support-Zugang (der alte Feedback-Knopf hing an der nicht mehr gerouteten `ShellScreen`).
+- iOS: lokale Benachrichtigungen jetzt auch auf iOS (Darwin-Einstellungen, Erlaubnis nach dem Login), Gerätename „TheraPano iOS“ beim Login. Details [[ios-apps]].
+- Tests: 54/54.
+
 ## Noch im alten Aufbau (neues Theme)
 Halter, Rechnungsdetail/-formular, Akte-Module, Einstellungen, Nachrichten, Warteliste, Kurse, Statistik usw.
 Alte Dateien `screens/shell_screen.dart`, `dashboard_screen.dart`, `login_screen.dart` … sind nicht mehr geroutet, aber noch von Tests genutzt.
