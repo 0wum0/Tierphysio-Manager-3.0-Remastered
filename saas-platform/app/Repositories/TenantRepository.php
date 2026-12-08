@@ -240,20 +240,52 @@ class TenantRepository
     }
 
     /** Gefilterte Liste (Suche + Status) mit denselben Joins wie all() — für die Praxen-Übersicht. */
-    public function listFiltered(string $search, string $status, int $limit, int $offset): array
+    /** Spalten der tenants-Tabelle (gecacht) — einige kommen erst per Migration dazu. */
+    private ?array $tenantCols = null;
+
+    public function hasColumn(string $col): bool
     {
-        [$where, $args] = $this->filterSql($search, $status);
+        if ($this->tenantCols === null) {
+            try {
+                $this->tenantCols = array_map(
+                    static fn($r) => (string)($r['Field'] ?? ''),
+                    $this->db->fetchAll('SHOW COLUMNS FROM tenants')
+                );
+            } catch (\Throwable) {
+                $this->tenantCols = [];
+            }
+        }
+        return in_array($col, $this->tenantCols, true);
+    }
+
+    /** Erlaubte Sortierungen für die Admin-Übersicht. */
+    private function orderSql(string $sort): string
+    {
+        return match ($sort) {
+            'oldest' => 't.created_at ASC',
+            'name'   => 't.practice_name ASC',
+            'trial'  => '(t.trial_ends_at IS NULL) ASC, t.trial_ends_at ASC',
+            'login'  => $this->hasColumn('last_login_at') ? '(t.last_login_at IS NULL) ASC, t.last_login_at DESC' : 't.created_at DESC',
+            'idle'   => $this->hasColumn('last_login_at') ? '(t.last_login_at IS NOT NULL) ASC, t.last_login_at ASC' : 't.created_at DESC',
+            default  => 't.created_at DESC',
+        };
+    }
+
+    public function listFiltered(string $search, string $status, int $limit, int $offset, string $sort = 'new', string $flag = ''): array
+    {
+        [$where, $args] = $this->filterSql($search, $status, $flag);
+        $order = $this->orderSql($sort);
         try {
             return $this->db->fetchAll(
-                "SELECT t.*, p.name AS plan_name, p.slug AS plan_slug,
+                "SELECT t.*, p.name AS plan_name, p.slug AS plan_slug, p.price_month AS plan_price_month,
                         s.status AS sub_status, s.grandfathered_price, s.grandfathered_reason,
-                        s.trial_ends_at AS sub_trial_ends_at, s.next_billing
+                        s.trial_ends_at AS sub_trial_ends_at, s.next_billing, s.billing_cycle
                  FROM tenants t
                  LEFT JOIN plans p ON p.id = t.plan_id
                  LEFT JOIN subscriptions s ON s.tenant_id = t.id
                      AND s.id = (SELECT id FROM subscriptions WHERE tenant_id = t.id ORDER BY created_at DESC LIMIT 1)
                  {$where}
-                 ORDER BY t.created_at DESC
+                 ORDER BY {$order}
                  LIMIT ? OFFSET ?",
                 array_merge($args, [$limit, $offset])
             );
@@ -262,21 +294,35 @@ class TenantRepository
                 "SELECT t.*, p.name AS plan_name, p.slug AS plan_slug
                  FROM tenants t LEFT JOIN plans p ON p.id = t.plan_id
                  {$where}
-                 ORDER BY t.created_at DESC
+                 ORDER BY {$order}
                  LIMIT ? OFFSET ?",
                 array_merge($args, [$limit, $offset])
             );
         }
     }
 
-    public function countFiltered(string $search, string $status): int
+    public function countFiltered(string $search, string $status, string $flag = ''): int
     {
-        [$where, $args] = $this->filterSql($search, $status);
+        [$where, $args] = $this->filterSql($search, $status, $flag);
         return (int)$this->db->fetchColumn("SELECT COUNT(*) FROM tenants t {$where}", $args);
     }
 
+    /** Anzahl je Schnellfilter (für die Filter-Chips). */
+    public function flagCounts(): array
+    {
+        $out = [];
+        foreach (['trial_soon', 'trial_over', 'idle', 'never', 'founder', 'no_db'] as $f) {
+            try {
+                $out[$f] = $this->countFiltered('', '', $f);
+            } catch (\Throwable) {
+                $out[$f] = 0;
+            }
+        }
+        return $out;
+    }
+
     /** @return array{0:string,1:array} */
-    private function filterSql(string $search, string $status): array
+    private function filterSql(string $search, string $status, string $flag = ''): array
     {
         $cond = []; $args = [];
         if ($search !== '') {
@@ -287,6 +333,29 @@ class TenantRepository
         if ($status !== '' && in_array($status, ['active', 'trial', 'pending', 'paused', 'cancelled', 'suspended'], true)) {
             $cond[] = 't.status = ?';
             $args[] = $status;
+        }
+        $hasLogin = $this->hasColumn('last_login_at');
+        switch ($flag) {
+            case 'trial_soon':
+                $cond[] = "t.trial_ends_at IS NOT NULL AND t.trial_ends_at < '2099-01-01' AND t.trial_ends_at BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL 7 DAY)";
+                break;
+            case 'trial_over':
+                $cond[] = "t.trial_ends_at IS NOT NULL AND t.trial_ends_at < NOW() AND t.status NOT IN ('cancelled','suspended')";
+                break;
+            case 'idle':
+                $cond[] = $hasLogin
+                    ? "t.last_login_at IS NOT NULL AND t.last_login_at < DATE_SUB(NOW(), INTERVAL 30 DAY) AND t.status NOT IN ('cancelled','suspended')"
+                    : '1=0';
+                break;
+            case 'never':
+                $cond[] = $hasLogin ? "t.last_login_at IS NULL AND t.status NOT IN ('cancelled','suspended')" : '1=0';
+                break;
+            case 'founder':
+                $cond[] = $this->hasColumn('is_founder') ? 't.is_founder = 1' : '1=0';
+                break;
+            case 'no_db':
+                $cond[] = "(t.db_created = 0 OR t.db_created IS NULL OR t.db_name IS NULL OR t.db_name = '')";
+                break;
         }
         return [$cond ? 'WHERE ' . implode(' AND ', $cond) : '', $args];
     }

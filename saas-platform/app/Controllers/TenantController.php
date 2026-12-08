@@ -58,27 +58,103 @@ class TenantController extends Controller
     {
         $this->requireAuth();
 
-        $search  = trim($this->get('q', ''));
-        $status  = trim($this->get('status', ''));
+        $search  = trim((string)$this->get('q', ''));
+        $status  = trim((string)$this->get('status', ''));
+        $sort    = (string)$this->get('sort', 'new');
+        $flag    = (string)$this->get('flag', '');
+        if (!in_array($sort, ['new', 'oldest', 'name', 'trial', 'login', 'idle'], true)) { $sort = 'new'; }
+        if (!in_array($flag, ['', 'trial_soon', 'trial_over', 'idle', 'never', 'founder', 'no_db'], true)) { $flag = ''; }
         $page    = max(1, (int)$this->get('page', 1));
         $perPage = 25;
 
-        $total = $this->tenantRepo->countFiltered($search, $status);
+        /* CSV-Export der aktuellen Auswahl (gleiche Filter, ohne Paginierung) */
+        if ($this->get('export') === 'csv') {
+            $this->exportCsv($this->tenantRepo->listFiltered($search, $status, 5000, 0, $sort, $flag));
+            return;
+        }
+
+        $total = $this->tenantRepo->countFiltered($search, $status, $flag);
         $pages = max(1, (int)ceil($total / $perPage));
         $page  = min($page, $pages);
-        $tenants = $this->tenantRepo->listFiltered($search, $status, $perPage, ($page - 1) * $perPage);
+        $tenants = $this->tenantRepo->listFiltered($search, $status, $perPage, ($page - 1) * $perPage, $sort, $flag);
 
         $this->render('admin/tenants/index.twig', [
-            'tenants'    => $tenants,
-            'total'      => $total,
-            'page'       => $page,
-            'per_page'   => $perPage,
-            'pages'      => $pages,
-            'search'     => $search,
-            'status'     => $status,
-            'counts'     => $this->tenantRepo->getStats(),
-            'page_title' => 'Praxen verwalten',
+            'tenants'      => $tenants,
+            'total'        => $total,
+            'page'         => $page,
+            'per_page'     => $perPage,
+            'pages'        => $pages,
+            'search'       => $search,
+            'status'       => $status,
+            'sort'         => $sort,
+            'flag'         => $flag,
+            'counts'       => $this->tenantRepo->getStats(),
+            'flag_counts'  => $this->tenantRepo->flagCounts(),
+            'kpi'          => $this->tenantKpis(),
+            'tickets'      => $this->openTicketsByTenant(array_map(static fn($t) => (int)$t['id'], $tenants)),
+            'has_login'    => $this->tenantRepo->hasColumn('last_login_at'),
+            'page_title'   => 'Praxen verwalten',
         ]);
+    }
+
+    /** Kennzahlen für den Kopf der Praxis-Übersicht. Jede Zahl fällt bei Fehlern auf 0 zurück. */
+    private function tenantKpis(): array
+    {
+        $safe = function (callable $fn, $fallback = 0) {
+            try { return $fn(); } catch (\Throwable) { return $fallback; }
+        };
+        $rev = new \Saas\Repositories\RevenueRepository($this->db);
+        return [
+            'mrr'        => (float)$safe(fn() => $rev->mrr(), 0.0),
+            'trial_soon' => (int)$safe(fn() => $this->tenantRepo->countTrialExpiringSoon(7)),
+            'new_month'  => (int)$safe(fn() => $this->tenantRepo->countNewThisMonth()),
+            'churn'      => (int)$safe(fn() => $this->tenantRepo->countChurnThisMonth()),
+            'open_tickets' => (int)$safe(fn() => $this->db->fetchColumn(
+                "SELECT COUNT(*) FROM feedback WHERE status IN ('open','in_progress') AND type <> 'broadcast'"
+            )),
+        ];
+    }
+
+    /** Offene Support-Anfragen je Praxis-ID. */
+    private function openTicketsByTenant(array $ids): array
+    {
+        $ids = array_values(array_filter($ids));
+        if (!$ids) { return []; }
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT tenant_id, COUNT(*) AS n FROM feedback
+                 WHERE status IN ('open','in_progress') AND type <> 'broadcast'
+                   AND tenant_id IN (" . implode(',', array_fill(0, count($ids), '?')) . ")
+                 GROUP BY tenant_id",
+                $ids
+            );
+        } catch (\Throwable) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $r) { $out[(int)$r['tenant_id']] = (int)$r['n']; }
+        return $out;
+    }
+
+    private function exportCsv(array $rows): void
+    {
+        $this->auditLog->log('tenant.export_csv', $this->adminActor(), 'tenants', null, count($rows) . ' Zeilen');
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="praxen-' . date('Y-m-d') . '.csv"');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, ['ID', 'Praxis', 'Inhaber', 'E-Mail', 'Telefon', 'PLZ', 'Ort', 'Land', 'Plan', 'Status',
+            'Abo-Status', 'Sonderpreis', 'Testphase bis', 'Nächste Abrechnung', 'Letzter Login', 'Founder', 'Erstellt'], ';');
+        foreach ($rows as $t) {
+            fputcsv($out, [
+                $t['id'] ?? '', $t['practice_name'] ?? '', $t['owner_name'] ?? '', $t['email'] ?? '', $t['phone'] ?? '',
+                $t['zip'] ?? '', $t['city'] ?? '', $t['country'] ?? '', $t['plan_name'] ?? '', $t['status'] ?? '',
+                $t['sub_status'] ?? '', $t['grandfathered_price'] ?? '', $t['trial_ends_at'] ?? '', $t['next_billing'] ?? '',
+                $t['last_login_at'] ?? '', !empty($t['is_founder']) ? 'ja' : '', $t['created_at'] ?? '',
+            ], ';');
+        }
+        fclose($out);
+        exit;
     }
 
     public function show(array $params = []): void
@@ -112,8 +188,66 @@ class TenantController extends Controller
             'plans'        => $plans,
             'flags'        => $flags,
             'sub_events'   => $subEvents,
+            'support'      => $this->tenantSupport((int)$tenant['id']),
+            'usage'        => $prefix !== '' ? $this->tenantUsage($prefix) : [],
             'page_title'   => $tenant['practice_name'],
         ]);
+    }
+
+    /** Letzte Support-Anfragen dieser Praxis (für die Detailansicht). */
+    private function tenantSupport(int $tenantId): array
+    {
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT id, subject, type, status, priority, user_name, created_at, unread_replies, is_read
+                 FROM feedback WHERE tenant_id = ? AND type <> 'broadcast'
+                 ORDER BY created_at DESC LIMIT 8",
+                [$tenantId]
+            );
+            $open = (int)$this->db->fetchColumn(
+                "SELECT COUNT(*) FROM feedback WHERE tenant_id = ? AND status IN ('open','in_progress') AND type <> 'broadcast'",
+                [$tenantId]
+            );
+            $all = (int)$this->db->fetchColumn(
+                "SELECT COUNT(*) FROM feedback WHERE tenant_id = ? AND type <> 'broadcast'",
+                [$tenantId]
+            );
+            return ['rows' => $rows, 'open' => $open, 'total' => $all];
+        } catch (\Throwable) {
+            return ['rows' => [], 'open' => 0, 'total' => 0];
+        }
+    }
+
+    /**
+     * Nutzungszahlen aus den Praxis-Tabellen (nur Anzahl, keine Inhalte).
+     * Tabellen, die es im Präfix nicht gibt, werden übersprungen.
+     */
+    private function tenantUsage(string $prefix): array
+    {
+        if (!preg_match('/^[A-Za-z0-9_]+$/', $prefix)) { return []; }
+        $map = [
+            'patients'      => ['Patienten', 'bi-heart'],
+            'owners'        => ['Besitzer', 'bi-people'],
+            'appointments'  => ['Termine', 'bi-calendar-event'],
+            'invoices'      => ['Rechnungen', 'bi-receipt'],
+            'users'         => ['Benutzer', 'bi-person-badge'],
+        ];
+        $out = [];
+        foreach ($map as $table => [$label, $icon]) {
+            $full = $prefix . $table;
+            if (!$this->db->tableExists($full)) { continue; }
+            try {
+                $out[] = [
+                    'key'   => $table,
+                    'label' => $label,
+                    'icon'  => $icon,
+                    'count' => (int)$this->db->fetchColumn("SELECT COUNT(*) FROM `{$full}`"),
+                ];
+            } catch (\Throwable) {
+                /* Tabelle nicht lesbar — überspringen */
+            }
+        }
+        return $out;
     }
 
     public function createForm(array $params = []): void

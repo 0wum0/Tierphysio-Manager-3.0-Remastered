@@ -1,0 +1,14 @@
+{% if pages > 1 %}
+<div class="tn-pager">
+    <span>Seite {{ page }} von {{ pages }} · {{ (page - 1) * per_page + 1 }}–{{ min(page * per_page, total) }} von {{ total }}</span>
+    <div class="pg">
+        {% if page > 1 %}<a href="/admin/tenants?{{ base|merge({'page': page - 1})|filter(v => v)|url_encode }}" aria-label="Vorherige Seite"><i class="bi bi-chevron-left"></i></a>{% endif %}
+        {% for p in 1..pages %}
+            {% if p == 1 or p == pages or (p >= page - 2 and p <= page + 2) %}
+                {% if p == page %}<span class="on">{{ p }}</span>{% else %}<a href="/admin/tenants?{{ base|merge({'page': p > 1 ? p : ''})|filter(v => v)|url_encode }}">{{ p }}</a>{% endif %}
+            {% elseif p == page - 3 or p == page + 3 %}<span style="border:0">…</span>{% endif %}
+        {% endfor %}
+        {% if page < pages %}<a href="/admin/tenants?{{ base|merge({'page': page + 1})|filter(v => v)|url_encode }}" aria-label="Nächste Seite"><i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+</div>
+{% endif %}

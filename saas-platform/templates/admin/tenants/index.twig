@@ -3,151 +3,252 @@
 
 {% block content %}
 {% import 'admin/_macros.twig' as ui %}
+{% include 'admin/tenants/_tenant_css.twig' %}
 {% set statusDe = {'active':'Aktiv','trial':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','trialing':'Testphase','past_due':'Zahlung überfällig','grace':'Karenzzeit','founders_discount':'Founder-Preis'} %}
-{% set qs = (search ? '&q=' ~ search|url_encode : '') %}
-<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
-    <p class="text-secondary mb-0" style="font-size:.875rem;">{{ total }} {{ total == 1 ? 'Praxis' : 'Praxen' }}{% if search or status %} gefunden{% else %} insgesamt{% endif %}</p>
-    <div class="d-flex gap-2 flex-wrap">
-        <form method="GET" action="/admin/tenants" class="d-flex gap-2">
-            {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
-            <input type="search" name="q" value="{{ search }}" class="form-control form-control-sm" placeholder="Name, E-Mail oder Ort suchen …" style="width:240px;" aria-label="Praxen suchen">
-            <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Suchen"><i class="bi bi-search"></i></button>
-            {% if search %}<a href="/admin/tenants{{ status ? '?status=' ~ status : '' }}" class="btn btn-sm btn-outline-secondary" aria-label="Suche zurücksetzen"><i class="bi bi-x"></i></a>{% endif %}
+{% set statusColor = {'active':'#22c55e','trial':'#60a5fa','trialing':'#60a5fa','pending':'#f59e0b','paused':'#fb923c','suspended':'#ef4444','cancelled':'#94a3b8','past_due':'#f59e0b','grace':'#f59e0b','founders_discount':'#22c55e'} %}
+{% set statusIcon = {'active':'bi-check-circle-fill','trial':'bi-hourglass-split','pending':'bi-clock','paused':'bi-pause-circle-fill','suspended':'bi-slash-circle-fill','cancelled':'bi-x-circle-fill'} %}
+{% set base = {'q': search, 'status': status, 'sort': sort != 'new' ? sort : '', 'flag': flag} %}
+{% set now = 'now'|date('U') %}
+
+<div class="tn-wrap">
+
+{# ── Kennzahlen ── #}
+<div class="tn-kpis">
+    <a href="/admin/tenants" class="tn-kpi" style="--k:#818cf8;">
+        <div class="ic"><i class="bi bi-buildings"></i></div>
+        <div><div class="l">Praxen</div><div class="v">{{ counts.total }}</div>
+        <div class="s"><b>{{ counts.active }}</b> aktiv</div></div>
+    </a>
+    <a href="/admin/tenants?status=trial" class="tn-kpi" style="--k:#60a5fa;">
+        <div class="ic"><i class="bi bi-hourglass-split"></i></div>
+        <div><div class="l">Testphase</div><div class="v">{{ counts.trial }}</div>
+        <div class="s"><b>{{ kpi.trial_soon }}</b> enden in 7 Tagen</div></div>
+    </a>
+    <a href="/admin/revenue" class="tn-kpi" style="--k:#22c55e;">
+        <div class="ic"><i class="bi bi-graph-up-arrow"></i></div>
+        <div><div class="l">MRR</div><div class="v">{{ kpi.mrr|number_format(0, ',', '.') }} €</div>
+        <div class="s">aus aktiven Abos</div></div>
+    </a>
+    <div class="tn-kpi" style="--k:#a78bfa;">
+        <div class="ic"><i class="bi bi-stars"></i></div>
+        <div><div class="l">Neu im Monat</div><div class="v">{{ kpi.new_month }}</div>
+        <div class="s">{% if kpi.churn > 0 %}<b style="color:var(--tp-red)">{{ kpi.churn }}</b> gekündigt{% else %}keine Kündigung{% endif %}</div></div>
+    </div>
+    <a href="/admin/feedback" class="tn-kpi" style="--k:{{ kpi.open_tickets > 0 ? '#f87171' : '#34d399' }};">
+        <div class="ic"><i class="bi bi-life-preserver"></i></div>
+        <div><div class="l">Support offen</div><div class="v">{{ kpi.open_tickets }}</div>
+        <div class="s">{{ kpi.open_tickets > 0 ? 'Anfragen warten' : 'alles erledigt' }}</div></div>
+    </a>
+</div>
+
+{# ── Werkzeugleiste ── #}
+<div class="tn-toolbar">
+    <form method="GET" action="/admin/tenants" class="tn-search" role="search">
+        {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+        {% if flag %}<input type="hidden" name="flag" value="{{ flag }}">{% endif %}
+        {% if sort != 'new' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+        <i class="bi bi-search"></i>
+        <input type="search" name="q" id="tn-q" value="{{ search }}" class="form-control" placeholder="Praxis, Inhaber, E-Mail oder Ort …" aria-label="Praxen suchen" autocomplete="off">
+        {% if not search %}<kbd>/</kbd>{% endif %}
+    </form>
+    <div class="tn-tools">
+        <form method="GET" action="/admin/tenants" id="tn-sort-form">
+            {% for k, v in base|filter((v, k) => v and k != 'sort') %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+            <select name="sort" class="form-select" aria-label="Sortierung" onchange="this.form.submit()">
+                {% for k, l in {'new':'Neueste zuerst','oldest':'Älteste zuerst','name':'Name A–Z','trial':'Testphase endet zuerst','login':'Zuletzt aktiv','idle':'Am längsten inaktiv'} %}
+                <option value="{{ k }}" {{ sort == k ? 'selected' }}>{{ l }}</option>
+                {% endfor %}
+            </select>
         </form>
-        <form method="POST" action="/admin/tenants/fix-storage" onsubmit="return confirm('Storage-Ordner für alle Praxen ohne Ordner anlegen?');">
-            <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-sm btn-outline-warning" title="Fehlende Storage-Ordner für alle Mandanten anlegen">
-                <i class="bi bi-folder-symlink me-1"></i>Storage reparieren
-            </button>
-        </form>
-        <a href="/admin/tenants/create" class="btn btn-sm btn-primary">
-            <i class="bi bi-plus-lg me-1"></i>Neue Praxis
+        <div class="tn-seg" role="group" aria-label="Ansicht">
+            <button type="button" data-view="list" title="Listenansicht" aria-label="Listenansicht"><i class="bi bi-list-ul"></i></button>
+            <button type="button" data-view="grid" title="Kachelansicht" aria-label="Kachelansicht"><i class="bi bi-grid-3x2-gap"></i></button>
+        </div>
+        <a href="/admin/tenants?{{ base|merge({'export':'csv'})|filter(v => v)|url_encode }}" class="btn btn-outline-secondary" title="Aktuelle Auswahl als CSV (Excel) herunterladen">
+            <i class="bi bi-filetype-csv"></i><span class="d-none d-xl-inline">Export</span>
         </a>
+        <div class="dropdown">
+            <button class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Weitere Werkzeuge"><i class="bi bi-three-dots"></i></button>
+            <div class="dropdown-menu dropdown-menu-end" style="border-radius:12px;">
+                <form method="POST" action="/admin/tenants/fix-storage" onsubmit="return confirm('Storage-Ordner für alle Praxen ohne Ordner anlegen?');">
+                    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+                    <button type="submit" class="dropdown-item"><i class="bi bi-folder-symlink me-2 text-warning"></i>Storage reparieren</button>
+                </form>
+                <a class="dropdown-item" href="/admin/feedback"><i class="bi bi-life-preserver me-2"></i>Support-Anfragen</a>
+                <a class="dropdown-item" href="/admin/revenue"><i class="bi bi-graph-up me-2"></i>Umsatz</a>
+            </div>
+        </div>
+        <a href="/admin/tenants/create" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Neue Praxis</a>
     </div>
 </div>
 
-<div class="d-flex gap-2 flex-wrap mb-3" role="tablist" aria-label="Nach Status filtern">
+{# ── Status-Reiter ── #}
+<div class="tn-tabs" role="tablist" aria-label="Nach Status filtern">
     {% set tabs = [['', 'Alle', counts.total], ['active', 'Aktiv', counts.active], ['trial', 'Testphase', counts.trial], ['pending', 'Ausstehend', counts.pending], ['paused', 'Pausiert', counts.paused], ['suspended', 'Gesperrt', counts.suspended], ['cancelled', 'Gekündigt', counts.cancelled]] %}
     {% for t in tabs %}{% if t[0] == '' or t[2] > 0 %}
-    <a href="/admin/tenants{{ t[0] or search ? '?' : '' }}{{ t[0] ? 'status=' ~ t[0] : '' }}{{ t[0] and search ? '&' : '' }}{{ search ? 'q=' ~ search|url_encode : '' }}"
-       class="btn btn-sm {{ status == t[0] ? 'btn-primary' : 'btn-outline-secondary' }}" role="tab" aria-selected="{{ status == t[0] ? 'true' : 'false' }}">
-        {{ t[1] }} <span class="opacity-75">{{ t[2] }}</span>
+    <a href="/admin/tenants?{{ base|merge({'status': t[0]})|filter(v => v)|url_encode }}" class="tn-tab {{ status == t[0] ? 'on' }}" role="tab" aria-selected="{{ status == t[0] ? 'true' : 'false' }}">
+        {% if t[0] %}<span class="dot" style="--d:{{ statusColor[t[0]] }}"></span>{% endif %}{{ t[1] }} <span class="n">{{ t[2] }}</span>
     </a>
     {% endif %}{% endfor %}
 </div>
 
-<div class="card">
-    <div class="table-responsive">
-        <table class="table mb-0">
-            <thead>
-                <tr>
-                    <th class="px-4" style="width:40px;">#</th>
-                    <th>Praxis</th>
-                    <th>Therapeut / E-Mail</th>
-                    <th>Plan</th>
-                    <th>Status</th>
-                    <th>Trial-Ende / Billing</th>
-                    <th>Erstellt</th>
-                    <th></th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for tenant in tenants %}
-                {% set statusMap = {
-                    'active':             'badge-active',
-                    'trial':              'badge-trial',
-                    'trialing':           'badge-trial',
-                    'pending':            'badge-pending',
-                    'suspended':          'badge-suspended',
-                    'cancelled':          'badge-cancelled',
-                    'paused':             'badge-paused',
-                    'past_due':           'bg-warning-lt text-warning',
-                    'grace':              'bg-warning-lt text-warning',
-                    'founders_discount':  'bg-success-lt text-success',
-                } %}
-                <tr class="{{ tenant.status in ['suspended','cancelled'] ? 'row-inactive row-' ~ tenant.status : '' }}">
-                    <td class="px-4 text-secondary" style="font-size:.8rem;">{{ tenant.id }}</td>
-                    <td>
-                        <div class="fw-medium">
-                            <a href="/admin/tenants/{{ tenant.id }}" class="text-reset text-decoration-none">{{ tenant.practice_name }}</a>{{ ui.state(tenant.status) }}
-                            {% if tenant.is_founder %}
-                            <span title="Early-Tester Founder ({{ tenant.grandfathered_price ?? '39'}}€/Monat)" style="display:inline-block;background:linear-gradient(135deg,#f59e0b,#d97706);color:#2a1600;border-radius:4px;font-size:.6rem;font-weight:700;padding:1px 5px;vertical-align:2px;letter-spacing:.03em;">★ FOUNDER</span>
-                            {% endif %}
-                        </div>
-                        <div style="font-size:.75rem;color:#64748b;">{{ tenant.city }}{% if tenant.country %}, {{ tenant.country }}{% endif %}</div>
-                    </td>
-                    <td>
-                        <div style="font-size:.875rem;">{{ tenant.owner_name }}</div>
-                        <div style="font-size:.75rem;color:#64748b;">{{ tenant.email }}</div>
-                    </td>
-                    <td>
-                        <span class="badge bg-secondary">{{ tenant.plan_name ?? '–' }}</span>
-                        {% if tenant.grandfathered_price %}
-                        <span class="badge bg-success-lt text-success fs-xxs" title="{{ tenant.grandfathered_reason }}">{{ tenant.grandfathered_price }}€</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ statusDe[tenant.status] ?? tenant.status }}</span>
-                        {% if tenant.sub_status and tenant.sub_status != tenant.status and tenant.status in ['active','trial'] %}
-                        <span class="badge {{ statusMap[tenant.sub_status] ?? 'bg-secondary' }} fs-xxs">{{ statusDe[tenant.sub_status] ?? tenant.sub_status }}</span>
-                        {% endif %}
-                    </td>
-                    <td style="font-size:.75rem;">
-                        {% if tenant.trial_ends_at %}
-                            {% set trialEnd = tenant.trial_ends_at|date('U') %}
-                            {% set now = 'now'|date('U') %}
-                            {% if trialEnd < now %}
-                            <span class="text-danger"><i class="bi bi-clock-history"></i> {{ tenant.trial_ends_at|date('d.m.Y') }}</span>
-                            {% else %}
-                            <span class="text-warning"><i class="bi bi-hourglass-split"></i> {{ tenant.trial_ends_at|date('d.m.Y') }}</span>
-                            {% endif %}
-                        {% elseif tenant.next_billing %}
-                            <span class="text-muted"><i class="bi bi-calendar-check"></i> {{ tenant.next_billing|date('d.m.Y') }}</span>
-                        {% else %}
-                            <span class="text-muted">–</span>
-                        {% endif %}
-                        {% if tenant.last_login_at %}
-                        <div class="text-muted" style="font-size:.7rem;" title="Letzter Login">↩ {{ tenant.last_login_at|date('d.m.Y') }}</div>
-                        {% endif %}
-                    </td>
-                    <td class="text-secondary" style="font-size:.8rem;">{{ tenant.created_at|date('d.m.Y') }}</td>
-                    <td>
-                        <a href="/admin/tenants/{{ tenant.id }}" class="btn btn-sm btn-outline-secondary" aria-label="Praxis öffnen" title="Praxis öffnen">
-                            <i class="bi bi-eye"></i>
-                        </a>
-                    </td>
-                </tr>
-                {% else %}
-                <tr>
-                    <td colspan="8" class="text-center text-secondary py-5">
-                        <i class="bi bi-building d-block mb-2" style="font-size:2rem;"></i>
-                        {% if search or status %}Keine Praxis passt zu dieser Auswahl.
-                        <a href="/admin/tenants" class="d-block mt-2">Filter zurücksetzen</a>
-                        {% else %}Noch keine Praxen vorhanden.
-                        <a href="/admin/tenants/create" class="d-block mt-2">Erste Praxis erstellen</a>{% endif %}
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+{# ── Schnellfilter ── #}
+{% set chips = [
+    ['trial_soon', 'Testphase endet ≤ 7 Tage', 'bi-alarm', '#60a5fa'],
+    ['trial_over', 'Testphase abgelaufen', 'bi-exclamation-octagon', '#ef4444'],
+    ['idle', 'Seit 30 Tagen inaktiv', 'bi-moon-stars', '#f59e0b'],
+    ['never', 'Nie eingeloggt', 'bi-person-dash', '#fb923c'],
+    ['founder', 'Founder', 'bi-star-fill', '#eab308'],
+    ['no_db', 'Ohne Datenbank', 'bi-database-x', '#a78bfa'],
+] %}
+<div class="tn-chips">
+    <span class="lbl"><i class="bi bi-funnel"></i> Schnellfilter</span>
+    {% for c in chips %}{% if flag == c[0] or (flag_counts[c[0]] ?? 0) > 0 %}
+    <a href="/admin/tenants?{{ base|merge({'flag': flag == c[0] ? '' : c[0], 'page': ''})|filter(v => v)|url_encode }}" class="tn-chip {{ flag == c[0] ? 'on' }}" style="--c:{{ c[3] }}">
+        <i class="bi {{ c[2] }}"></i>{{ c[1] }} <span class="n">{{ flag_counts[c[0]] ?? 0 }}</span>{% if flag == c[0] %}<i class="bi bi-x-lg ms-1"></i>{% endif %}
+    </a>
+    {% endif %}{% endfor %}
+    {% if search or status or flag or sort != 'new' %}
+    <a href="/admin/tenants" class="tn-chip" style="--c:var(--tp-tx-2)"><i class="bi bi-arrow-counterclockwise"></i>Alles zurücksetzen</a>
+    {% endif %}
+    <span class="ms-auto" style="font-size:.78rem;color:var(--tp-tx-2);">{{ total }} {{ total == 1 ? 'Praxis' : 'Praxen' }}{% if search or status or flag %} gefunden{% endif %}</span>
+</div>
 
-    {% if pages > 1 %}
-    <div class="card-footer d-flex justify-content-between align-items-center px-4 py-3">
-        <span class="text-secondary" style="font-size:.8rem;">Seite {{ page }} von {{ pages }}</span>
-        <div class="d-flex gap-1">
-            {% if page > 1 %}
-                <a href="/admin/tenants?page={{ page - 1 }}{% if status %}&status={{ status }}{% endif %}{{ qs }}" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-chevron-left"></i>
-                </a>
-            {% endif %}
-            {% if page < pages %}
-                <a href="/admin/tenants?page={{ page + 1 }}{% if status %}&status={{ status }}{% endif %}{{ qs }}" class="btn btn-sm btn-outline-secondary">
-                    <i class="bi bi-chevron-right"></i>
-                </a>
+{# ── Datensätze vorbereiten ── #}
+{% import 'admin/tenants/_tenant_macros.twig' as m %}
+
+{% set rows = [] %}
+{% for t in tenants %}
+    {% set lifetime = t.trial_ends_at and t.trial_ends_at starts with '2099' %}
+    {% set trialDays = (t.trial_ends_at and not lifetime) ? ((t.trial_ends_at|date('U') - now) / 86400)|round(0, 'ceil') : null %}
+    {% set loginDays = t.last_login_at ? ((now - t.last_login_at|date('U')) / 86400)|round(0, 'floor') : null %}
+    {% set rows = rows|merge([{ 't': t, 'lifetime': lifetime, 'trialDays': trialDays, 'loginDays': loginDays, 'tickets': tickets[t.id] ?? 0 }]) %}
+{% endfor %}
+
+
+
+
+{% if rows is empty %}
+<div class="tn-list">
+    <div class="tn-empty">
+        <div class="ic"><i class="bi bi-buildings"></i></div>
+        {% if search or status or flag %}
+            <div class="fw-semibold mb-1" style="color:var(--tp-tx-1)">Keine Praxis passt zu dieser Auswahl.</div>
+            <a href="/admin/tenants">Filter zurücksetzen</a>
+        {% else %}
+            <div class="fw-semibold mb-1" style="color:var(--tp-tx-1)">Noch keine Praxen vorhanden.</div>
+            <a href="/admin/tenants/create">Erste Praxis erstellen</a>
+        {% endif %}
+    </div>
+</div>
+{% else %}
+
+{# ── Listenansicht ── #}
+<div class="tn-list" id="tn-list">
+    <div class="tn-head">
+        <div>Praxis</div><div>Inhaber</div><div>Plan</div><div>Status</div><div>Testphase / Abrechnung</div><div>Letzter Login</div><div></div>
+    </div>
+    {% for r in rows %}{% set t = r.t %}
+    <div class="tn-row {{ t.status in ['suspended','cancelled'] ? 'dim' }}" style="--sc:{{ statusColor[t.status] ?? '#64748b' }}" data-href="/admin/tenants/{{ t.id }}">
+        <div class="tn-name">
+            <div class="tn-av" style="--h:{{ (t.id * 47) % 360 }}">{{ m.initials(t.practice_name) }}<span class="st" style="--sc:{{ statusColor[t.status] ?? '#64748b' }}"></span></div>
+            <div class="tn-nm">
+                <a href="/admin/tenants/{{ t.id }}">{{ t.practice_name }}{% if t.is_founder %}<span class="tn-founder" title="Early-Tester Founder">★ FOUNDER</span>{% endif %}</a>
+                <div class="tn-sub">#{{ t.id }}{% if t.city %} · <i class="bi bi-geo-alt"></i> {{ t.city }}{% if t.country and t.country != 'DE' %}, {{ t.country }}{% endif %}{% endif %} · seit {{ t.created_at|date('m/Y') }}
+                {% if r.tickets %}<a href="/admin/tenants/{{ t.id }}#support" class="tn-tk ms-1" title="Offene Support-Anfragen" onclick="event.stopPropagation()"><i class="bi bi-chat-dots-fill"></i>{{ r.tickets }}</a>{% endif %}</div>
+            </div>
+        </div>
+        <div class="tn-cell c-owner">
+            <span class="d-block text-truncate" style="color:var(--tp-tx-1)">{{ t.owner_name ?: '–' }}</span>
+            <span class="tn-sub">{{ t.email }}</span>
+        </div>
+        <div class="tn-cell c-first">
+            <span class="tn-plan"><i class="bi bi-box"></i>{{ t.plan_name ?? 'Kein Plan' }}</span>{% if t.grandfathered_price %}<span class="tn-price" title="Sonderpreis: {{ t.grandfathered_reason }}"><i class="bi bi-lock-fill"></i> {{ t.grandfathered_price|number_format(0, ',', '.') }} €</span>{% endif %}
+        </div>
+        <div class="tn-cell">
+            <span class="tn-pill" style="--c:{{ statusColor[t.status] ?? '#94a3b8' }}"><i class="bi {{ statusIcon[t.status] ?? 'bi-circle' }}"></i>{{ statusDe[t.status] ?? t.status }}</span>
+            {% if t.sub_status and t.sub_status != t.status and t.status in ['active','trial'] and t.sub_status not in ['active'] %}
+            <span class="tn-pill mt-1" style="--c:{{ statusColor[t.sub_status] ?? '#94a3b8' }};font-size:.64rem;">Abo: {{ statusDe[t.sub_status] ?? t.sub_status }}</span>
             {% endif %}
         </div>
+        <div class="tn-cell">{{ m.trialCell(r) }}</div>
+        <div class="tn-cell">{{ m.loginCell(r, has_login) }}</div>
+        {{ m.actions(t) }}
     </div>
-    {% endif %}
+    {% endfor %}
+    {% include 'admin/tenants/_pager.twig' %}
 </div>
+
+{# ── Kachelansicht ── #}
+<div class="tn-grid-wrap" id="tn-grid" hidden>
+    <div class="tn-grid">
+        {% for r in rows %}{% set t = r.t %}
+        <div class="tn-card {{ t.status in ['suspended','cancelled'] ? 'dim' }}" style="--sc:{{ statusColor[t.status] ?? '#64748b' }}" data-href="/admin/tenants/{{ t.id }}">
+            <div class="d-flex gap-3 align-items-center">
+                <div class="tn-av" style="--h:{{ (t.id * 47) % 360 }}">{{ m.initials(t.practice_name) }}<span class="st" style="--sc:{{ statusColor[t.status] ?? '#64748b' }}"></span></div>
+                <div class="tn-nm flex-grow-1">
+                    <a href="/admin/tenants/{{ t.id }}">{{ t.practice_name }}</a>
+                    <div class="tn-sub">{{ t.owner_name ?: t.email }}</div>
+                </div>
+                {{ m.actions(t) }}
+            </div>
+            <div class="d-flex gap-1 flex-wrap mt-2">
+                <span class="tn-pill" style="--c:{{ statusColor[t.status] ?? '#94a3b8' }}"><i class="bi {{ statusIcon[t.status] ?? 'bi-circle' }}"></i>{{ statusDe[t.status] ?? t.status }}</span>
+                <span class="tn-plan">{{ t.plan_name ?? 'Kein Plan' }}</span>
+                {% if t.is_founder %}<span class="tn-founder" style="margin:0;align-self:center">★ FOUNDER</span>{% endif %}
+                {% if r.tickets %}<span class="tn-tk"><i class="bi bi-chat-dots-fill"></i>{{ r.tickets }} offen</span>{% endif %}
+            </div>
+            <div class="meta">
+                <div><div class="k">Testphase / Abo</div>{{ m.trialCell(r) }}</div>
+                <div><div class="k">Letzter Login</div>{{ m.loginCell(r, has_login) }}</div>
+            </div>
+            <div class="foot">
+                <span><i class="bi bi-geo-alt"></i> {{ t.city ?: '–' }}</span>
+                <span>#{{ t.id }} · seit {{ t.created_at|date('d.m.Y') }}</span>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% include 'admin/tenants/_pager.twig' %}
+</div>
+{% endif %}
+</div>
+<div class="tn-toast" id="tn-toast"></div>
+
+<script>
+(function () {
+    // Zeile/Kachel anklicken → Detail (Links, Buttons, Menüs behalten ihr Verhalten)
+    document.querySelectorAll('[data-href]').forEach(function (el) {
+        el.addEventListener('click', function (e) {
+            if (e.target.closest('a,button,.dropdown-menu,input,form')) return;
+            if (e.metaKey || e.ctrlKey) { window.open(el.dataset.href, '_blank'); return; }
+            location.href = el.dataset.href;
+        });
+    });
+    // Ansicht umschalten (gespeichert)
+    var list = document.getElementById('tn-list'), grid = document.getElementById('tn-grid');
+    function setView(v) {
+        if (list && grid) { list.hidden = v === 'grid'; grid.hidden = v !== 'grid'; }
+        document.querySelectorAll('.tn-seg [data-view]').forEach(function (b) { b.classList.toggle('on', b.dataset.view === v); });
+        try { localStorage.setItem('tn_view', v); } catch (e) {}
+    }
+    document.querySelectorAll('.tn-seg [data-view]').forEach(function (b) { b.addEventListener('click', function () { setView(b.dataset.view); }); });
+    var saved = 'list'; try { saved = localStorage.getItem('tn_view') || 'list'; } catch (e) {}
+    setView(saved);
+    // "/" fokussiert die Suche
+    var q = document.getElementById('tn-q');
+    document.addEventListener('keydown', function (e) {
+        if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); q && q.focus(); }
+    });
+    // Kopieren
+    var toast = document.getElementById('tn-toast'), tt;
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy);
+            toast.textContent = 'Kopiert: ' + b.dataset.copy; toast.classList.add('show');
+            clearTimeout(tt); tt = setTimeout(function () { toast.classList.remove('show'); }, 1800);
+        });
+    });
+})();
+</script>
 {% endblock %}

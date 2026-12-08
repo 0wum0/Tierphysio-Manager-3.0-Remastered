@@ -92,3 +92,21 @@ Umgesetzt an drei Stellen:
 - Fenster vergrößerbar (`localStorage sb_wide`), Handy Vollbild wie bisher (visualViewport)
 - API additiv: `/api/admin/support/threads` liefert zusätzlich `type`, `user_name`; `/threads/{id}` im `thread` zusätzlich `type`, `priority`, `user_name`, `current_url`, `platform`, `created_at`
 - `/threads/{id}/reply` neue optionale Felder `notify=0|1` und `mail_text`: bei Mehrfach-Sendung benachrichtigen nur die letzte Teil-Nachricht (eine E-Mail/Push statt einer pro Bild); `mail_text` liefert den Text für die Mail, wenn die letzte Teil-Nachricht nur eine Datei ist. Ohne die Felder Verhalten wie bisher.
+
+## Praxis-Übersicht & Detailansicht neu (2026-12-08)
+
+**Übersicht `/admin/tenants`** (`templates/admin/tenants/index.twig`)
+- Kennzahlen-Kopf: Praxen/aktiv, Testphase (endet ≤ 7 Tage), MRR (`RevenueRepository::mrr()`), Neu im Monat/Kündigungen, offene Support-Anfragen.
+- Suche (Taste `/`), Sortierung `?sort=new|oldest|name|trial|login|idle`, Status-Reiter, Schnellfilter `?flag=trial_soon|trial_over|idle|never|founder|no_db` (mit Anzahl).
+- Liste ↔ Kacheln (localStorage `tn_view`), farbige Initialen-Avatare, Status-Streifen, Testphasen-Countdown mit Balken, „Letzter Login vor X T.", Badge offene Tickets, Aktionsmenü (Öffnen, Bearbeiten, Support, Aktivitätslog, E-Mail, kopieren, Telefon).
+- CSV-Export der aktuellen Auswahl: `?export=csv` (Semikolon, UTF-8 BOM, Audit-Log `tenant.export_csv`).
+- `TenantRepository::listFiltered/countFiltered` haben optionale Parameter `$sort`, `$flag` (abwärtskompatibel); `hasColumn()` prüft Spalten wie `last_login_at`/`is_founder`, die per Migration kommen; `flagCounts()`.
+
+**Detail `/admin/tenants/{id}`** (`show.twig`)
+- Hero mit Avatar, Kontakt, Status-/Plan-/Lizenz-/Sonderpreis-Pillen, Kennzahlen (Plan & Preis, Lizenz-Countdown, letzter Login, Support, Kunde seit).
+- Reiter (per `#hash` verlinkbar): Übersicht · Abo & Lizenz · Funktionen · Support · Technik · Verlauf.
+- Neu: letzte Support-Anfragen der Praxis (`feedback.tenant_id`, ohne Broadcasts), Nutzungszahlen (nur `COUNT(*)` aus `{prefix}patients/owners/appointments/invoices/users`, keine Inhalte), Kopier-Knöpfe (E-Mail, Präfix, UUID), Testphase-Schnellwahl 14/30/90/365 mit Datumsvorschau, Health-Check läuft beim Öffnen von „Technik" automatisch, Feature-Flag-Suche + Speicher-Rückmeldung, Hinweisbanner bei Testphase ≤ 7 Tage oder abgelaufen.
+- Alle bisherigen POST-Formulare (activate, suspend, reactivate, cancel, delete, set-trial, set-grandfathered, set-founder, license, run-migrations, repair, features) unverändert mit CSRF übernommen. Löschen liegt in „Technik → Gefahrenzone" (nur superadmin), Kündigen im ⋯-Menü.
+- Gemeinsame Styles in `_tenant_css.twig` (nur `--tp-*` Variablen → hell & dunkel), Makros `_tenant_macros.twig`, Paginierung `_pager.twig`.
+
+TODO: Nutzungszahlen ggf. um Speicherplatz (Storage-Ordnergröße) ergänzen; Impersonation („Als Praxis anmelden") existiert nicht — bewusst nicht gebaut.

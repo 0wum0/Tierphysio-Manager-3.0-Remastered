@@ -1,0 +1,49 @@
+{# Makros der Praxis-Übersicht #}
+{% macro initials(name) %}{% set parts = (name ?: '?')|trim|split(' ')|filter(p => p) %}{{ (parts|first|slice(0,1) ~ (parts|length > 1 ? parts|last|slice(0,1) : (parts|first|slice(1,1))))|upper }}{% endmacro %}
+
+{% macro trialCell(r) %}
+    {% if r.lifetime %}
+        <span class="tn-cd" style="--c:#a78bfa"><i class="bi bi-infinity"></i>Lifetime</span>
+    {% elseif r.trialDays is not null %}
+        {% if r.trialDays < 0 %}
+            <span class="tn-cd" style="--c:var(--tp-red)"><i class="bi bi-exclamation-octagon"></i>abgelaufen vor {{ -r.trialDays }} T.</span>
+        {% else %}
+            {% set c = r.trialDays <= 3 ? 'var(--tp-red)' : (r.trialDays <= 7 ? 'var(--tp-yellow)' : 'var(--tp-blue)') %}
+            <span class="tn-cd" style="--c:{{ c }}"><i class="bi bi-hourglass-split"></i>{{ r.trialDays == 0 ? 'endet heute' : 'noch ' ~ r.trialDays ~ (r.trialDays == 1 ? ' Tag' : ' Tage') }}</span>
+            <div class="tn-bar" style="--c:{{ c }}"><span style="width:{{ max(4, min(100, (r.trialDays / 30 * 100)|round)) }}%"></span></div>
+        {% endif %}
+        <span class="tn-sub">bis {{ r.t.trial_ends_at|date('d.m.Y') }}</span>
+    {% elseif r.t.next_billing %}
+        <span class="tn-cd"><i class="bi bi-calendar-check"></i>{{ r.t.next_billing|date('d.m.Y') }}</span>
+        <span class="tn-sub">nächste Abrechnung</span>
+    {% else %}
+        <span class="tn-sub">–</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro loginCell(r, has_login) %}
+    {% if not has_login %}<span class="tn-sub">–</span>
+    {% elseif r.loginDays is null %}<span class="tn-cd" style="--c:var(--tp-orange)"><i class="bi bi-person-dash"></i>nie</span>
+    {% else %}
+        {% set c = r.loginDays > 30 ? 'var(--tp-yellow)' : (r.loginDays <= 1 ? 'var(--tp-green)' : 'var(--tp-tx-2)') %}
+        <span class="tn-cd" style="--c:{{ c }}" title="{{ r.t.last_login_at|date('d.m.Y H:i') }}"><i class="bi bi-activity"></i>{{ r.loginDays == 0 ? 'heute' : (r.loginDays == 1 ? 'gestern' : 'vor ' ~ r.loginDays ~ ' T.') }}</span>
+    {% endif %}
+{% endmacro %}
+
+{% macro actions(t) %}
+<div class="dropdown tn-act" onclick="event.stopPropagation()">
+    <button class="btn btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Aktionen für {{ t.practice_name }}"><i class="bi bi-three-dots-vertical"></i></button>
+    <div class="dropdown-menu dropdown-menu-end">
+        <a class="dropdown-item" href="/admin/tenants/{{ t.id }}"><i class="bi bi-box-arrow-up-right"></i>Öffnen</a>
+        <a class="dropdown-item" href="/admin/tenants/{{ t.id }}/edit"><i class="bi bi-pencil"></i>Bearbeiten</a>
+        <a class="dropdown-item" href="/admin/tenants/{{ t.id }}#support"><i class="bi bi-life-preserver"></i>Support-Verlauf</a>
+        {% if t.db_name %}<a class="dropdown-item" href="/admin/tenants/{{ t.id }}/activity"><i class="bi bi-clock-history"></i>Aktivitätslog</a>{% endif %}
+        <div class="dropdown-divider"></div>
+        {% if t.email %}
+        <a class="dropdown-item" href="mailto:{{ t.email }}"><i class="bi bi-envelope"></i>E-Mail schreiben</a>
+        <button type="button" class="dropdown-item" data-copy="{{ t.email }}"><i class="bi bi-clipboard"></i>E-Mail kopieren</button>
+        {% endif %}
+        {% if t.phone %}<a class="dropdown-item" href="tel:{{ t.phone|replace({' ':''}) }}"><i class="bi bi-telephone"></i>{{ t.phone }}</a>{% endif %}
+    </div>
+</div>
+{% endmacro %}

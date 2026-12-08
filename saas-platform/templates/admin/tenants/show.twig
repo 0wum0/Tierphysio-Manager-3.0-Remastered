@@ -3,375 +3,348 @@
 
 {% block content %}
 {% import 'admin/_macros.twig' as ui %}
+{% import 'admin/tenants/_tenant_macros.twig' as m %}
+{% include 'admin/tenants/_tenant_css.twig' %}
 {% set statusDe = {'active':'Aktiv','trial':'Testphase','trialing':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','past_due':'Zahlung überfällig','grace':'Karenzzeit','expired':'Abgelaufen'} %}
-{% set statusMap = {
-    'active':    'badge-active',
-    'trial':     'badge-trial',
-    'pending':   'badge-pending',
-    'suspended': 'badge-suspended',
-    'cancelled': 'badge-cancelled',
-    'paused':    'badge-paused'
-} %}
+{% set statusColor = {'active':'#22c55e','trial':'#60a5fa','trialing':'#60a5fa','pending':'#f59e0b','paused':'#fb923c','suspended':'#ef4444','cancelled':'#94a3b8','past_due':'#f59e0b','grace':'#f59e0b','expired':'#94a3b8'} %}
+{% set statusIcon = {'active':'bi-check-circle-fill','trial':'bi-hourglass-split','pending':'bi-clock','paused':'bi-pause-circle-fill','suspended':'bi-slash-circle-fill','cancelled':'bi-x-circle-fill'} %}
+{% set typeIcon = {'bug':'bi-bug','feature':'bi-lightbulb','support':'bi-life-preserver','question':'bi-question-circle','praise':'bi-heart','other':'bi-chat-dots'} %}
+{% set fbStatus = {'open':['Offen','#f59e0b'],'in_progress':['In Bearbeitung','#60a5fa'],'resolved':['Erledigt','#22c55e'],'closed':['Geschlossen','#94a3b8']} %}
+{% set now = 'now'|date('U') %}
+{% set sc = statusColor[tenant.status] ?? '#64748b' %}
+{% set hue = (tenant.id * 47) % 360 %}
+{% set lifetime = tenant.trial_ends_at and tenant.trial_ends_at starts with '2099' %}
+{% set trialDays = (tenant.trial_ends_at and not lifetime) ? ((tenant.trial_ends_at|date('U') - now) / 86400)|round(0, 'ceil') : null %}
+{% set loginDays = tenant.last_login_at is defined and tenant.last_login_at ? ((now - tenant.last_login_at|date('U')) / 86400)|round(0, 'floor') : null %}
+{% set ageDays = ((now - tenant.created_at|date('U')) / 86400)|round(0, 'floor') %}
+{% set sup = support ?? {'rows': [], 'open': 0, 'total': 0} %}
+{% set flagsOn = flags|filter(v => v)|length %}
 
-<div class="d-flex align-items-center justify-content-between mb-4">
-    <a href="/admin/tenants" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-arrow-left me-1"></i>Zurück
-    </a>
-    <div class="d-flex gap-2">
-        <a href="/admin/tenants/{{ tenant.id }}/edit" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-pencil me-1"></i>Bearbeiten
-        </a>
-        {% if tenant.status == 'pending' %}
-        <form method="POST" action="/admin/tenants/{{ tenant.id }}/activate" class="d-inline">
-            {{ csrf_field()|raw }}
-            <button class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1"></i>Aktivieren</button>
-        </form>
-        {% endif %}
-        {% if tenant.status == 'active' or tenant.status == 'trial' or tenant.status == 'paused' %}
-        <form method="POST" action="/admin/tenants/{{ tenant.id }}/suspend" class="d-inline" onsubmit="return confirm('Praxis wirklich sperren?')">
-            {{ csrf_field()|raw }}
-            <button class="btn btn-sm btn-warning"><i class="bi bi-pause-circle me-1"></i>Sperren</button>
-        </form>
-        {% endif %}
-        {% if tenant.status == 'suspended' or tenant.status == 'paused' %}
-        <form method="POST" action="/admin/tenants/{{ tenant.id }}/reactivate" class="d-inline">
-            {{ csrf_field()|raw }}
-            <button class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1"></i>Reaktivieren</button>
-        </form>
-        {% endif %}
-        {% if tenant.status != 'cancelled' %}
-        <form method="POST" action="/admin/tenants/{{ tenant.id }}/cancel" class="d-inline" onsubmit="return confirm('Abo wirklich kündigen?')">
-            {{ csrf_field()|raw }}
-            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Kündigen</button>
-        </form>
-        {% endif %}
-        {% if auth_role == 'superadmin' %}
-        <form method="POST" action="/admin/tenants/{{ tenant.id }}/delete" class="d-inline" onsubmit="return confirm('Praxis ENDGÜLTIG löschen? Diese Aktion kann nicht rückgängig gemacht werden!')">
-            {{ csrf_field()|raw }}
-            <button class="btn btn-sm btn-danger"><i class="bi bi-trash me-1"></i>Löschen</button>
-        </form>
-        {% endif %}
-    </div>
+<div class="tn-wrap">
+
+<div class="d-flex align-items-center gap-2 mb-3" style="font-size:.82rem;">
+    <a href="/admin/tenants" class="text-decoration-none" style="color:var(--tp-tx-2)"><i class="bi bi-arrow-left me-1"></i>Alle Praxen</a>
+    <span style="color:var(--tp-tx-3)">/</span>
+    <span style="color:var(--tp-tx-1);font-weight:600" class="text-truncate">{{ tenant.practice_name }}</span>
 </div>
 
+{# ── Hero ── #}
+<section class="tn-hero" style="--h:{{ hue }}">
+    <div class="tn-hero-top">
+        <div class="tn-av lg" style="--h:{{ hue }}">{{ m.initials(tenant.practice_name) }}<span class="st" style="--sc:{{ sc }}"></span></div>
+        <div class="flex-grow-1" style="min-width:0">
+            <h1>{{ tenant.practice_name }}{% if tenant.is_founder %}<span class="tn-founder" style="font-size:.62rem;vertical-align:5px">★ FOUNDER</span>{% endif %}</h1>
+            <div class="who">
+                {% if tenant.owner_name %}<span><i class="bi bi-person me-1"></i>{{ tenant.owner_name }}</span>{% endif %}
+                {% if tenant.email %}<a href="mailto:{{ tenant.email }}"><i class="bi bi-envelope me-1"></i>{{ tenant.email }}</a>{% endif %}
+                {% if tenant.phone %}<a href="tel:{{ tenant.phone|replace({' ':''}) }}"><i class="bi bi-telephone me-1"></i>{{ tenant.phone }}</a>{% endif %}
+                {% if tenant.city %}<span><i class="bi bi-geo-alt me-1"></i>{{ tenant.zip }} {{ tenant.city }}{% if tenant.country and tenant.country != 'DE' %}, {{ tenant.country }}{% endif %}</span>{% endif %}
+            </div>
+            <div class="pills">
+                <span class="tn-pill" style="--c:{{ sc }}"><i class="bi {{ statusIcon[tenant.status] ?? 'bi-circle' }}"></i>{{ statusDe[tenant.status] ?? tenant.status }}</span>
+                <span class="tn-plan"><i class="bi bi-box"></i>{{ tenant.plan_name ?? 'Kein Plan' }}</span>
+                {% if lifetime %}<span class="tn-pill" style="--c:#a78bfa"><i class="bi bi-infinity"></i>Lifetime-Lizenz</span>{% endif %}
+                {% if subscription and subscription.grandfathered_price %}<span class="tn-pill" style="--c:#22c55e"><i class="bi bi-lock-fill"></i>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} € Sonderpreis</span>{% endif %}
+                {% if subscription and subscription.status and subscription.status not in ['active'] %}<span class="tn-pill" style="--c:{{ statusColor[subscription.status] ?? '#94a3b8' }}">Abo: {{ statusDe[subscription.status] ?? subscription.status }}</span>{% endif %}
+                {% if sup.open %}<a href="#support" data-tab-link="support" class="tn-pill text-decoration-none" style="--c:#ef4444"><i class="bi bi-chat-dots-fill"></i>{{ sup.open }} offene Anfrage{{ sup.open > 1 ? 'n' }}</a>{% endif %}
+            </div>
+        </div>
+        <div class="tn-hero-actions">
+            <a href="/admin/tenants/{{ tenant.id }}/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Bearbeiten</a>
+            {% if tenant.status == 'pending' %}
+            <form method="POST" action="/admin/tenants/{{ tenant.id }}/activate" class="d-inline">
+                {{ csrf_field()|raw }}
+                <button class="btn btn-sm btn-success"><i class="bi bi-check-circle me-1"></i>Aktivieren</button>
+            </form>
+            {% endif %}
+            {% if tenant.status == 'suspended' or tenant.status == 'paused' %}
+            <form method="POST" action="/admin/tenants/{{ tenant.id }}/reactivate" class="d-inline">
+                {{ csrf_field()|raw }}
+                <button class="btn btn-sm btn-success"><i class="bi bi-play-circle me-1"></i>Reaktivieren</button>
+            </form>
+            {% endif %}
+            {% if tenant.status == 'active' or tenant.status == 'trial' or tenant.status == 'paused' %}
+            <form method="POST" action="/admin/tenants/{{ tenant.id }}/suspend" class="d-inline" onsubmit="return confirm('Praxis wirklich sperren?')">
+                {{ csrf_field()|raw }}
+                <button class="btn btn-sm btn-outline-warning"><i class="bi bi-pause-circle me-1"></i>Sperren</button>
+            </form>
+            {% endif %}
+            <div class="dropdown">
+                <button class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-label="Weitere Aktionen"><i class="bi bi-three-dots"></i></button>
+                <div class="dropdown-menu dropdown-menu-end" style="border-radius:12px;font-size:.84rem;">
+                    {% if tenant.email %}
+                    <a class="dropdown-item" href="mailto:{{ tenant.email }}"><i class="bi bi-envelope me-2"></i>E-Mail schreiben</a>
+                    <button type="button" class="dropdown-item" data-copy="{{ tenant.email }}"><i class="bi bi-clipboard me-2"></i>E-Mail kopieren</button>
+                    {% endif %}
+                    {% if tenant.db_name %}<a class="dropdown-item" href="/admin/tenants/{{ tenant.id }}/activity"><i class="bi bi-clock-history me-2"></i>Aktivitätslog</a>{% endif %}
+                    <a class="dropdown-item" href="/admin/feedback"><i class="bi bi-life-preserver me-2"></i>Alle Support-Anfragen</a>
+                    {% if tenant.status != 'cancelled' %}
+                    <div class="dropdown-divider"></div>
+                    <form method="POST" action="/admin/tenants/{{ tenant.id }}/cancel" onsubmit="return confirm('Abo wirklich kündigen?')">
+                        {{ csrf_field()|raw }}
+                        <button class="dropdown-item text-danger"><i class="bi bi-x-circle me-2"></i>Abo kündigen</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="tn-stats">
+        <div class="tn-stat">
+            <div class="k"><i class="bi bi-box"></i>Plan</div>
+            <div class="v">{{ tenant.plan_name ?? '–' }}</div>
+            <div class="s">{% if subscription and subscription.grandfathered_price %}{{ subscription.grandfathered_price|number_format(2, ',', '.') }} €/Monat (fix){% elseif subscription and subscription.amount %}{{ subscription.amount|number_format(2, ',', '.') }} {{ subscription.currency }} / {{ subscription.billing_cycle == 'yearly' ? 'Jahr' : 'Monat' }}{% else %}kein bezahltes Abo{% endif %}</div>
+        </div>
+        <div class="tn-stat">
+            <div class="k"><i class="bi bi-hourglass-split"></i>Lizenz</div>
+            {% if lifetime %}<div class="v" style="color:#a78bfa">Lifetime</div><div class="s">unbegrenzt kostenlos</div>
+            {% elseif trialDays is not null %}<div class="v" style="color:{{ trialDays < 0 ? 'var(--tp-red)' : (trialDays <= 7 ? 'var(--tp-yellow)' : 'var(--tp-tx-1)') }}">{{ trialDays < 0 ? 'abgelaufen' : (trialDays == 0 ? 'endet heute' : trialDays ~ ' Tage') }}</div><div class="s">{{ trialDays < 0 ? 'seit' : 'bis' }} {{ tenant.trial_ends_at|date('d.m.Y') }}</div>
+            {% elseif subscription and subscription.next_billing %}<div class="v">{{ subscription.next_billing|date('d.m.Y') }}</div><div class="s">nächste Abrechnung</div>
+            {% else %}<div class="v">–</div><div class="s">keine Testphase</div>{% endif %}
+        </div>
+        <div class="tn-stat">
+            <div class="k"><i class="bi bi-activity"></i>Letzter Login</div>
+            {% if tenant.last_login_at is not defined %}<div class="v">–</div><div class="s">nicht erfasst</div>
+            {% elseif loginDays is null %}<div class="v" style="color:var(--tp-orange)">nie</div><div class="s">noch nicht angemeldet</div>
+            {% else %}<div class="v" style="color:{{ loginDays > 30 ? 'var(--tp-yellow)' : 'var(--tp-tx-1)' }}">{{ loginDays == 0 ? 'heute' : (loginDays == 1 ? 'gestern' : 'vor ' ~ loginDays ~ ' Tagen') }}</div><div class="s">{{ tenant.last_login_at|date('d.m.Y H:i') }}</div>{% endif %}
+        </div>
+        <div class="tn-stat">
+            <div class="k"><i class="bi bi-life-preserver"></i>Support</div>
+            <div class="v" style="color:{{ sup.open ? 'var(--tp-red)' : 'var(--tp-tx-1)' }}">{{ sup.open }} offen</div>
+            <div class="s">{{ sup.total }} Anfragen insgesamt</div>
+        </div>
+        <div class="tn-stat">
+            <div class="k"><i class="bi bi-calendar-heart"></i>Kunde seit</div>
+            <div class="v">{{ ageDays < 1 ? 'heute' : (ageDays < 60 ? ageDays ~ ' Tagen' : (ageDays / 30)|round(0, 'floor') ~ ' Monaten') }}</div>
+            <div class="s">{{ tenant.created_at|date('d.m.Y') }}</div>
+        </div>
+    </div>
+
+    <nav class="tn-nav" role="tablist" aria-label="Bereiche">
+        <button type="button" data-tab="overview" role="tab"><i class="bi bi-grid"></i>Übersicht</button>
+        <button type="button" data-tab="billing" role="tab"><i class="bi bi-credit-card"></i>Abo &amp; Lizenz</button>
+        {% if tenant.db_name %}<button type="button" data-tab="features" role="tab"><i class="bi bi-toggles"></i>Funktionen <span style="font-size:.68rem;color:var(--tp-tx-2)">{{ flagsOn }}/{{ flags|length }}</span></button>{% endif %}
+        <button type="button" data-tab="support" role="tab"><i class="bi bi-life-preserver"></i>Support{% if sup.open %} <span class="n">{{ sup.open }}</span>{% endif %}</button>
+        <button type="button" data-tab="tech" role="tab"><i class="bi bi-hdd-stack"></i>Technik</button>
+        <button type="button" data-tab="history" role="tab"><i class="bi bi-clock-history"></i>Verlauf</button>
+    </nav>
+</section>
+
 {% if tenant.status in ['suspended','cancelled','paused','pending'] %}
-{% set banner = {'suspended':['danger','bi-slash-circle-fill','Diese Praxis ist gesperrt. Mitarbeiter können sich nicht anmelden, bis sie reaktiviert wird.'],'cancelled':['secondary','bi-x-circle-fill','Das Abo dieser Praxis ist gekündigt.'],'paused':['info','bi-pause-circle-fill','Diese Praxis ist pausiert.'],'pending':['warning','bi-hourglass-split','Diese Praxis wartet auf Freischaltung.']} %}
-<div class="alert alert-{{ banner[tenant.status][0] }} d-flex align-items-center gap-2 mb-3" role="status"><i class="bi {{ banner[tenant.status][1] }}"></i><span>{{ banner[tenant.status][2] }}</span></div>
+{% set banner = {'suspended':['#ef4444','bi-slash-circle-fill','Diese Praxis ist gesperrt. Mitarbeiter können sich nicht anmelden, bis sie reaktiviert wird.'],'cancelled':['#94a3b8','bi-x-circle-fill','Das Abo dieser Praxis ist gekündigt.'],'paused':['#60a5fa','bi-pause-circle-fill','Diese Praxis ist pausiert.'],'pending':['#f59e0b','bi-hourglass-split','Diese Praxis wartet auf Freischaltung.']} %}
+<div class="tn-banner" role="status" style="--c:{{ banner[tenant.status][0] }}"><i class="bi {{ banner[tenant.status][1] }}"></i><span>{{ banner[tenant.status][2] }}</span></div>
+{% endif %}
+{% if trialDays is not null and trialDays >= 0 and trialDays <= 7 and tenant.status not in ['cancelled','suspended'] %}
+<div class="tn-banner" role="status" style="--c:#f59e0b"><i class="bi bi-alarm"></i><span>Die Testphase endet {{ trialDays == 0 ? 'heute' : 'in ' ~ trialDays ~ (trialDays == 1 ? ' Tag' : ' Tagen') }}. Zeit für eine Nachricht an die Praxis oder eine Verlängerung unter <a href="#billing" data-tab-link="billing">Abo &amp; Lizenz</a>.</span></div>
 {% endif %}
 
+{% if trialDays is not null and trialDays < 0 and tenant.status == 'trial' %}
+<div class="tn-banner" role="status" style="--c:#ef4444"><i class="bi bi-exclamation-octagon"></i><span>Die Testphase ist seit {{ -trialDays }} {{ -trialDays == 1 ? 'Tag' : 'Tagen' }} abgelaufen. Verlängern oder Lifetime vergeben unter <a href="#billing" data-tab-link="billing">Abo &amp; Lizenz</a>.</span></div>
+{% endif %}
+
+{# ═══════════ Übersicht ═══════════ #}
+<div class="tn-pane" data-pane="overview">
 <div class="row g-3">
-    {# Left column #}
-    <div class="col-lg-8">
-        {# Praxis-Info #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Praxis-Informationen</span>
-                <span class="badge {{ statusMap[tenant.status] ?? 'bg-secondary' }}">{{ statusDe[tenant.status] ?? tenant.status }}</span>
-            </div>
-            <div class="card-body px-4 py-3">
-                <div class="row g-3">
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Praxisname</div>
-                        <div class="fw-medium mt-1">{{ tenant.practice_name }}{{ ui.state(tenant.status) }}</div>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Therapeut</div>
-                        <div class="fw-medium mt-1">{{ tenant.owner_name }}</div>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">E-Mail</div>
-                        <div class="mt-1"><a href="mailto:{{ tenant.email }}">{{ tenant.email }}</a></div>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Telefon</div>
-                        <div class="mt-1">{{ tenant.phone ?: '–' }}</div>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Adresse</div>
-                        <div class="mt-1">
-                            {% if tenant.address %}{{ tenant.address }}<br>{% endif %}
-                            {% if tenant.zip or tenant.city %}{{ tenant.zip }} {{ tenant.city }}{% endif %}
-                            {% if tenant.country %}<br><span class="badge bg-secondary">{{ tenant.country }}</span>{% endif %}
-                        </div>
-                    </div>
-                    <div class="col-sm-6">
-                        <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">UUID</div>
-                        <div class="mt-1 font-monospace" style="font-size:.75rem;color:#64748b;">{{ tenant.uuid }}</div>
-                    </div>
+    <div class="col-xl-8">
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-building"></i>Praxis-Informationen</h3>
+                <a href="/admin/tenants/{{ tenant.id }}/edit" class="btn btn-xs btn-outline-secondary"><i class="bi bi-pencil me-1"></i>Ändern</a></div>
+            <div class="tn-box-b">
+                <div class="tn-kv">
+                    <div><div class="k">Praxisname</div><div class="v">{{ tenant.practice_name }}{{ ui.state(tenant.status) }}</div></div>
+                    <div><div class="k">Therapeut / Inhaber</div><div class="v">{{ tenant.owner_name ?: '–' }}</div></div>
+                    <div><div class="k">E-Mail</div><div class="v">{% if tenant.email %}<a href="mailto:{{ tenant.email }}">{{ tenant.email }}</a><button class="tn-copy" data-copy="{{ tenant.email }}" title="Kopieren"><i class="bi bi-clipboard"></i></button>{% else %}–{% endif %}</div></div>
+                    <div><div class="k">Telefon</div><div class="v">{% if tenant.phone %}<a href="tel:{{ tenant.phone|replace({' ':''}) }}">{{ tenant.phone }}</a>{% else %}–{% endif %}</div></div>
+                    <div><div class="k">Adresse</div><div class="v">
+                        {% if tenant.address %}{{ tenant.address }}<br>{% endif %}
+                        {% if tenant.zip or tenant.city %}{{ tenant.zip }} {{ tenant.city }}{% endif %}
+                        {% if tenant.country %} <span class="tn-plan" style="font-size:.66rem;padding:.05rem .35rem">{{ tenant.country }}</span>{% endif %}
+                        {% if not tenant.address and not tenant.city %}–{% endif %}
+                    </div></div>
+                    <div><div class="k">Zahlungsart</div><div class="v">{{ tenant.payment_provider is defined and tenant.payment_provider ? tenant.payment_provider|capitalize : '–' }}</div></div>
                 </div>
                 {% if tenant.notes %}
-                <hr style="border-color:#334155;">
-                <div class="text-secondary" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Notizen</div>
-                <div class="mt-1" style="font-size:.875rem;">{{ tenant.notes }}</div>
+                <div class="k mt-3 mb-1" style="font-size:.67rem;text-transform:uppercase;letter-spacing:.06em;color:var(--tp-tx-2);font-weight:700;">Interne Notizen</div>
+                <div class="tn-note">{{ tenant.notes }}</div>
                 {% endif %}
             </div>
         </div>
 
-        {# Subscription Events (audit log) #}
-        {% if sub_events is defined and sub_events|length > 0 %}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Abo-Ereignisse</span>
-                <span class="badge bg-secondary" style="font-size:.7rem;">{{ sub_events|length }} Einträge</span>
-            </div>
-            <div class="card-body px-4 py-2" style="max-height:280px;overflow-y:auto;">
-                <div style="position:relative;padding-left:1.5rem;">
-                    <div style="position:absolute;left:.5rem;top:0;bottom:0;width:2px;background:#334155;"></div>
-                    {% for ev in sub_events %}
-                    <div style="position:relative;margin-bottom:.9rem;">
-                        <div style="position:absolute;left:-1.125rem;top:.2rem;width:.5rem;height:.5rem;border-radius:50%;background:#6366f1;"></div>
-                        <div class="d-flex justify-content-between align-items-start">
-                            <span class="fw-semibold" style="font-size:.78rem;color:#c4b5fd;">{{ ev.event }}</span>
-                            <span style="font-size:.65rem;color:#64748b;white-space:nowrap;margin-left:.5rem;">{{ ev.created_at|date('d.m.Y H:i') }}</span>
-                        </div>
-                        {% if ev.actor and ev.actor != 'system' %}
-                        <div style="font-size:.65rem;color:#64748b;">von: {{ ev.actor }}</div>
-                        {% endif %}
-                        {% if ev.details %}
-                        {% set details = ev.details|json_decode %}
-                        {% if details %}
-                        <div style="font-size:.68rem;color:#94a3b8;margin-top:.15rem;">
-                            {% for k, v in details %}{{ k }}: <span class="text-light">{{ v }}</span>{% if not loop.last %} · {% endif %}{% endfor %}
-                        </div>
-                        {% endif %}
-                        {% endif %}
-                    </div>
+        {% if usage %}
+        <div class="tn-box">
+            <div class="tn-box-h"><h3 style="--k:#22c55e"><i class="bi bi-bar-chart"></i>Nutzung</h3><span style="font-size:.72rem;color:var(--tp-tx-2)">nur Anzahl, keine Inhalte</span></div>
+            <div class="tn-box-b">
+                <div class="tn-usage">
+                    {% for u in usage %}
+                    <div class="tn-use"><i class="bi {{ u.icon }}"></i><div class="v">{{ u.count|number_format(0, ',', '.') }}</div><div class="k">{{ u.label }}</div></div>
                     {% endfor %}
                 </div>
             </div>
         </div>
         {% endif %}
+    </div>
+    <div class="col-xl-4">
+        <div class="tn-box">
+            <div class="tn-box-h"><h3 style="--k:#ef4444"><i class="bi bi-life-preserver"></i>Letzte Anfragen</h3>
+                <button class="btn btn-xs btn-outline-secondary" data-tab-link="support">Alle</button></div>
+            <div class="tn-box-b py-1">
+                {% for f in sup.rows|slice(0, 3) %}
+                <a class="tn-ticket" href="/admin/feedback/{{ f.id }}">
+                    <span class="ti"><i class="bi {{ typeIcon[f.type] ?? 'bi-chat-dots' }}"></i></span>
+                    <span class="flex-grow-1" style="min-width:0"><span class="t d-block">{{ f.subject ?: 'Ohne Betreff' }}</span>
+                    <span class="tn-sub d-block">{{ f.created_at|date('d.m.Y H:i') }}</span></span>
+                    <span class="tn-pill" style="--c:{{ fbStatus[f.status][1] ?? '#94a3b8' }};font-size:.64rem">{{ fbStatus[f.status][0] ?? f.status }}</span>
+                </a>
+                {% else %}
+                <div class="text-center py-3" style="font-size:.82rem;color:var(--tp-tx-2)"><i class="bi bi-emoji-smile d-block mb-1" style="font-size:1.4rem"></i>Noch keine Support-Anfragen.</div>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="tn-box">
+            <div class="tn-box-h"><h3 style="--k:#a78bfa"><i class="bi bi-lightning-charge"></i>Schnellzugriff</h3></div>
+            <div class="tn-box-b d-grid gap-2">
+                <button class="btn btn-sm btn-outline-secondary text-start" data-tab-link="billing"><i class="bi bi-hourglass-split me-2"></i>Testphase verlängern / Lifetime</button>
+                {% if tenant.db_name %}<button class="btn btn-sm btn-outline-secondary text-start" data-tab-link="features"><i class="bi bi-toggles me-2"></i>Funktionen freischalten</button>{% endif %}
+                <button class="btn btn-sm btn-outline-secondary text-start" data-tab-link="tech" data-health-auto><i class="bi bi-heart-pulse me-2"></i>System-Health prüfen</button>
+                {% if tenant.email %}<a class="btn btn-sm btn-outline-secondary text-start" href="mailto:{{ tenant.email }}"><i class="bi bi-envelope me-2"></i>E-Mail an die Praxis</a>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+</div>
 
-        {# Subscription History #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Abo-Verlauf</span></div>
+{# ═══════════ Abo & Lizenz ═══════════ #}
+<div class="tn-pane" data-pane="billing">
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-box"></i>Aktueller Plan</h3>
+                <a href="/admin/tenants/{{ tenant.id }}/edit" class="btn btn-xs btn-outline-secondary">Plan ändern</a></div>
+            <div class="tn-box-b">
+                <div class="d-flex align-items-baseline gap-2 flex-wrap">
+                    <span style="font-size:1.3rem;font-weight:780;color:var(--tp-tx-1)">{{ tenant.plan_name ?? '–' }}</span>
+                    <span class="tn-mono" style="color:var(--tp-tx-2)">{{ tenant.plan_slug ?? '' }}</span>
+                    <span class="ms-auto" style="font-size:.8rem;color:var(--tp-tx-2)"><i class="bi bi-people me-1"></i>Max. Benutzer: <b style="color:var(--tp-tx-1)">{{ tenant.max_users == -1 ? 'Unbegrenzt' : (tenant.max_users ?? '–') }}</b></span>
+                </div>
+                {% if tenant.plan_features %}
+                    {% set features = tenant.plan_features ? tenant.plan_features|json_decode : [] %}
+                    <div class="d-flex flex-wrap gap-1 mt-3">
+                        {% for f in features %}
+                        <span class="tn-pill" style="--c:var(--tp-accent);font-weight:600"><i class="bi bi-check2"></i>{{ f }}</span>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-receipt"></i>Abo-Verlauf</h3><span style="font-size:.72rem;color:var(--tp-tx-2)">{{ all_subs|length }} Einträge</span></div>
             <div class="table-responsive">
-                <table class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th class="px-4">Plan</th>
-                            <th>Zyklus</th>
-                            <th>Betrag</th>
-                            <th>Status</th>
-                            <th>Start</th>
-                            <th>Ende</th>
-                        </tr>
-                    </thead>
+                <table class="table mb-0" style="font-size:.84rem;">
+                    <thead><tr><th class="ps-3">Plan</th><th>Zyklus</th><th>Betrag</th><th>Status</th><th>Start</th><th>Ende</th></tr></thead>
                     <tbody>
                         {% for sub in all_subs %}
                         <tr>
-                            <td class="px-4"><span class="badge bg-secondary">{{ sub.plan_name }}</span></td>
-                            <td style="font-size:.8rem;">{{ sub.billing_cycle == 'monthly' ? 'Monatlich' : 'Jährlich' }}</td>
+                            <td class="ps-3"><span class="tn-plan">{{ sub.plan_name }}</span></td>
+                            <td>{{ sub.billing_cycle == 'monthly' ? 'Monatlich' : 'Jährlich' }}</td>
                             <td class="fw-medium">
                                 {% if sub.grandfathered_price %}
-                                    <span class="text-warning" title="Sonderpreis">
-                                        <i class="bi bi-lock-fill me-1" style="font-size:.7rem;"></i>{{ sub.grandfathered_price|number_format(2, ',', '.') }} €
-                                    </span>
+                                    <span style="color:var(--tp-green)" title="Sonderpreis"><i class="bi bi-lock-fill me-1" style="font-size:.7rem;"></i>{{ sub.grandfathered_price|number_format(2, ',', '.') }} €</span>
                                 {% else %}
                                     {{ sub.amount|number_format(2, ',', '.') }} {{ sub.currency }}
                                 {% endif %}
                             </td>
-                            <td>
-                                {% set subStatus = {'active':'badge-active','trial':'badge-paused','trialing':'badge-paused','cancelled':'badge-cancelled','past_due':'badge-pending','expired':'badge-cancelled','suspended':'badge-cancelled'} %}
-                                <span class="badge {{ subStatus[sub.status] ?? 'bg-secondary' }}">{{ statusDe[sub.status] ?? sub.status }}</span>
-                            </td>
-                            <td style="font-size:.8rem;">{{ sub.started_at|date('d.m.Y') }}</td>
-                            <td style="font-size:.8rem;">{{ sub.ends_at ? sub.ends_at|date('d.m.Y') : '–' }}</td>
+                            <td><span class="tn-pill" style="--c:{{ statusColor[sub.status] ?? '#94a3b8' }}">{{ statusDe[sub.status] ?? sub.status }}</span></td>
+                            <td>{{ sub.started_at|date('d.m.Y') }}</td>
+                            <td>{{ sub.ends_at ? sub.ends_at|date('d.m.Y') : '–' }}</td>
                         </tr>
                         {% else %}
-                        <tr><td colspan="6" class="text-center text-secondary py-3 px-4">Kein Abo vorhanden.</td></tr>
+                        <tr><td colspan="6" class="text-center py-4" style="color:var(--tp-tx-2)">Kein Abo vorhanden.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </div>
+
+        {# Lizenz-Tokens #}
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-key"></i>Lizenz-Tokens</h3>
+                <form method="POST" action="/admin/tenants/{{ tenant.id }}/license">
+                    {{ csrf_field()|raw }}
+                    <button class="btn btn-xs btn-outline-primary"><i class="bi bi-key me-1"></i>Neu ausstellen</button>
+                </form>
+            </div>
+            <div class="tn-box-b">
+                {% for lic in licenses %}
+                <div class="d-flex justify-content-between py-1" style="font-size:.8rem;border-bottom:1px dashed var(--tp-bdr-1)">
+                    <span style="color:var(--tp-tx-2)"><i class="bi bi-patch-check me-1" style="color:var(--tp-green)"></i>Ausgestellt {{ lic.issued_at|date('d.m.Y H:i') }}</span>
+                    <span style="color:var(--tp-tx-2)">Läuft ab
+                        {% if lic.expires_at starts with '2099' %}<span style="color:#a78bfa;"><i class="bi bi-infinity"></i> Lifetime</span>{% else %}{{ lic.expires_at|date('d.m.Y') }}{% endif %}
+                    </span>
+                </div>
+                {% else %}
+                <div style="font-size:.82rem;color:var(--tp-tx-2)">Keine aktiven Tokens.</div>
+                {% endfor %}
+            </div>
+        </div>
     </div>
 
-    {# Right column #}
-    <div class="col-lg-4">
-        {# Current Plan #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Aktueller Plan</span></div>
-            <div class="card-body px-4">
-                <div class="fw-bold fs-5 mb-1">{{ tenant.plan_name ?? '–' }}</div>
-                <div class="text-secondary mb-2" style="font-size:.8rem;">{{ tenant.plan_slug ?? '' }}</div>
-                {% if tenant.plan_features %}
-                    {% set features = tenant.plan_features ? tenant.plan_features|json_decode : [] %}
-                    <div class="d-flex flex-wrap gap-1 mt-2">
-                        {% for f in features %}
-                        <span class="badge bg-primary bg-opacity-25 text-primary" style="font-size:.7rem;">{{ f }}</span>
-                        {% endfor %}
-                    </div>
-                {% endif %}
-                <hr style="border-color:#334155;">
-                <div class="text-secondary" style="font-size:.75rem;">Max. Benutzer</div>
-                <div class="fw-medium">{{ tenant.max_users == -1 ? 'Unbegrenzt' : tenant.max_users }}</div>
-            </div>
-        </div>
-
-        {# Infrastructure #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Infrastruktur</span></div>
-            <div class="card-body px-4">
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="text-secondary" style="font-size:.8rem;">Datenbank</span>
-                    {% if tenant.db_created %}
-                        <span class="text-success" style="font-size:.8rem;"><i class="bi bi-check-circle"></i> Erstellt</span>
-                    {% else %}
-                        <span class="text-warning" style="font-size:.8rem;"><i class="bi bi-clock"></i> Ausstehend</span>
-                    {% endif %}
-                </div>
-                {% if tenant.db_name %}
-                <div class="font-monospace text-secondary mb-3" style="font-size:.75rem;">{{ tenant.db_name }}</div>
-                {% endif %}
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="text-secondary" style="font-size:.8rem;">Admin-Benutzer</span>
-                    {% if tenant.admin_created %}
-                        <span class="text-success" style="font-size:.8rem;"><i class="bi bi-check-circle"></i> Erstellt</span>
-                    {% else %}
-                        <span class="text-warning" style="font-size:.8rem;"><i class="bi bi-clock"></i> Ausstehend</span>
-                    {% endif %}
-                </div>
-                
-                <hr style="border-color:#334155;">
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/run-migrations" class="mb-2">
-                    {{ csrf_field()|raw }}
-                    <button type="submit" class="btn btn-sm btn-outline-primary w-100">
-                        <i class="bi bi-arrow-up-circle me-1"></i>Migrationen nachholen
-                    </button>
-                </form>
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/repair" onsubmit="return confirm('ACHTUNG: Dies erzwingt eine Neusynchronisation ALLER Datenbank-Tabellen für diese Praxis. Vorhandene Daten bleiben erhalten, aber die Struktur wird auf v48 aktualisiert. Fortfahren?')">
-                    {{ csrf_field()|raw }}
-                    <button type="submit" class="btn btn-sm btn-outline-warning w-100">
-                        <i class="bi bi-tools me-1"></i>Tabellen reparieren (Force)
-                    </button>
-                </form>
-            </div>
-        </div>
-
+    <div class="col-xl-4">
         {# Lizenz & Nutzungsdauer #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Lizenz & Nutzungsdauer</span></div>
-            <div class="card-body px-4 py-3">
-                {# Aktueller Trial-Status #}
+        <div class="tn-box tn-form">
+            <div class="tn-box-h"><h3 style="--k:#a78bfa"><i class="bi bi-hourglass-split"></i>Lizenz &amp; Nutzungsdauer</h3></div>
+            <div class="tn-box-b">
                 {% if tenant.trial_ends_at %}
-                <div class="mb-3">
-                    <div class="text-secondary mb-1" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.05em;">Kostenlos bis</div>
-                    {% if tenant.trial_ends_at starts with '2099' %}
-                        <span class="badge" style="background:#7c3aed;font-size:.85rem;"><i class="bi bi-infinity me-1"></i>Lifetime-Lizenz</span>
-                    {% else %}
-                        <span class="fw-medium">{{ tenant.trial_ends_at|date('d.m.Y') }}</span>
-                    {% endif %}
+                <div class="mb-3 d-flex justify-content-between align-items-center">
+                    <span style="font-size:.72rem;color:var(--tp-tx-2);text-transform:uppercase;letter-spacing:.05em;font-weight:700">Kostenlos bis</span>
+                    {% if lifetime %}<span class="tn-pill" style="--c:#a78bfa"><i class="bi bi-infinity"></i>Lifetime-Lizenz</span>
+                    {% else %}<span class="fw-semibold" style="color:var(--tp-tx-1)">{{ tenant.trial_ends_at|date('d.m.Y') }}</span>{% endif %}
                 </div>
                 {% endif %}
-
-                {# Lifetime vergeben #}
                 <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-trial" class="mb-3">
                     {{ csrf_field()|raw }}
                     <input type="hidden" name="trial_type" value="lifetime">
-                    <button type="submit" class="btn btn-sm w-100" style="background:#7c3aed;color:#fff;border:none;">
+                    <button type="submit" class="btn btn-sm w-100" style="background:linear-gradient(135deg,#7c3aed,#6366f1);color:#fff;border:none;border-radius:9px;">
                         <i class="bi bi-infinity me-1"></i>Lifetime-Lizenz vergeben
                     </button>
                 </form>
-
-                {# Custom Trial-Dauer #}
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-trial">
+                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-trial" id="trial-days-form">
                     {{ csrf_field()|raw }}
                     <input type="hidden" name="trial_type" value="days">
-                    <div class="mb-2">
-                        <label class="form-label" style="font-size:.75rem;color:#94a3b8;">Kostenlose Nutzung (Tage)</label>
-                        <div class="input-group input-group-sm">
-                            <input type="number" name="trial_days" class="form-control form-control-sm"
-                                   style="background:#0f172a;border-color:#334155;color:#f1f5f9;"
-                                   value="30" min="1" max="3650">
-                            <button type="submit" class="btn btn-sm btn-outline-success">Vergeben</button>
-                        </div>
-                        <div class="mt-1" style="font-size:.7rem;color:#64748b;">z.B. 30 = 1 Monat, 365 = 1 Jahr</div>
+                    <label class="form-label">Kostenlose Nutzung (Tage)</label>
+                    <div class="d-flex gap-1 mb-2 flex-wrap">
+                        {% for d in [14, 30, 90, 365] %}<button type="button" class="btn btn-xs btn-outline-secondary" data-days="{{ d }}">{{ d == 365 ? '1 Jahr' : d ~ ' T.' }}</button>{% endfor %}
                     </div>
+                    <div class="input-group input-group-sm">
+                        <input type="number" name="trial_days" class="form-control form-control-sm" value="30" min="1" max="3650">
+                        <button type="submit" class="btn btn-sm btn-outline-success">Vergeben</button>
+                    </div>
+                    <div class="mt-1" style="font-size:.7rem;color:var(--tp-tx-2);">Ab heute gerechnet: <b id="trial-preview"></b></div>
                 </form>
             </div>
         </div>
 
-        {# Early Tester / Founders System #}
-        <div class="card mb-3" style="border-color:rgba(245,158,11,.35);">
-            <div class="card-header px-4 py-3 d-flex align-items-center gap-2" style="background:rgba(245,158,11,.07);">
-                <span style="font-size:1rem;">★</span>
-                <span class="fw-semibold">Early Tester / Founder</span>
-                {% if tenant.is_founder %}
-                <span class="badge bg-warning text-dark ms-auto">AKTIV</span>
-                {% endif %}
-            </div>
-            <div class="card-body px-4 py-3">
-                {% if tenant.is_founder %}
-                <div class="mb-3 p-2 rounded" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);">
-                    <div class="fw-semibold text-warning" style="font-size:.9rem;">★ Founder-Status aktiv</div>
-                    {% if tenant.founder_since %}
-                    <div class="text-secondary" style="font-size:.72rem;">Seit: {{ tenant.founder_since|date('d.m.Y') }}</div>
-                    {% endif %}
-                    {% if subscription and subscription.grandfathered_price %}
-                    <div class="text-warning mt-1" style="font-size:.85rem;">
-                        Sonderpreis: <strong>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} €/Monat</strong>
-                        <span class="text-secondary" style="font-size:.72rem;">(statt regulärem Preis)</span>
-                    </div>
-                    {% endif %}
-                </div>
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-founder">
-                    {{ csrf_field()|raw }}
-                    <input type="hidden" name="enable" value="0">
-                    <button type="submit" class="btn btn-sm btn-outline-warning w-100" onclick="return confirm('Founder-Status entfernen?')">
-                        <i class="bi bi-x me-1"></i>Founder-Status entfernen
-                    </button>
-                </form>
-                {% else %}
-                <p class="text-muted fs-sm mb-3">
-                    Setzt automatisch einen Grandfathered-Preis (Early-Tester-Konditionen).
-                    <br>Regulärer Preis wird dauerhaft auf den Founders-Preis eingefroren — kein Einmal-Betrag!
-                </p>
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-founder">
-                    {{ csrf_field()|raw }}
-                    <input type="hidden" name="enable" value="1">
-                    <button type="submit" class="btn btn-sm btn-warning w-100">
-                        <i class="bi bi-star me-1"></i>Als Founder setzen (automatisch €39/Monat)
-                    </button>
-                </form>
-                {% endif %}
-            </div>
-        </div>
-
-        {# Sonderpreis (Grandfathered Pricing) #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Sonderpreis (Early Adopter / Vertrag)</span></div>
-            <div class="card-body px-4 py-3">
+        {# Sonderpreis #}
+        <div class="tn-box tn-form">
+            <div class="tn-box-h"><h3 style="--k:#22c55e"><i class="bi bi-lock"></i>Sonderpreis</h3>{% if subscription and subscription.grandfathered_price %}<span class="tn-pill" style="--c:#22c55e">eingefroren</span>{% endif %}</div>
+            <div class="tn-box-b">
                 {% if subscription and subscription.grandfathered_price %}
-                <div class="mb-3 p-2 rounded" style="background:rgba(234,179,8,.08);border:1px solid rgba(234,179,8,.25);">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-warning fw-semibold" style="font-size:.9rem;">
-                            <i class="bi bi-lock me-1"></i>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} €/Monat
-                        </span>
-                        <span class="badge bg-warning text-dark" style="font-size:.7rem;">eingefroren</span>
-                    </div>
-                    {% if subscription.grandfathered_reason %}
-                    <div class="text-secondary mt-1" style="font-size:.7rem;">Grund: {{ subscription.grandfathered_reason }}</div>
-                    {% endif %}
-                    {% if subscription.pricing_note %}
-                    <div class="text-secondary" style="font-size:.7rem;">{{ subscription.pricing_note }}</div>
-                    {% endif %}
+                <div class="mb-3 p-2" style="border-radius:10px;background:var(--tp-green-s);">
+                    <div class="fw-semibold" style="color:var(--tp-green)"><i class="bi bi-lock me-1"></i>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} €/Monat</div>
+                    {% if subscription.grandfathered_reason %}<div style="font-size:.72rem;color:var(--tp-tx-2)">Grund: {{ subscription.grandfathered_reason }}</div>{% endif %}
+                    {% if subscription.pricing_note %}<div style="font-size:.72rem;color:var(--tp-tx-2)">{{ subscription.pricing_note }}</div>{% endif %}
                 </div>
                 {% endif %}
                 <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-grandfathered">
                     {{ csrf_field()|raw }}
                     <div class="mb-2">
-                        <label class="form-label" style="font-size:.75rem;color:#94a3b8;">Preis (€/Monat) — 0 zum Entfernen</label>
-                        <input type="number" name="grandfathered_price" step="0.01" min="0"
-                               class="form-control form-control-sm"
-                               style="background:#0f172a;border-color:#334155;color:#f1f5f9;"
-                               value="{{ subscription.grandfathered_price ?? '' }}"
-                               placeholder="z.B. 19.00">
+                        <label class="form-label">Preis (€/Monat) — 0 zum Entfernen</label>
+                        <input type="number" name="grandfathered_price" step="0.01" min="0" class="form-control form-control-sm" value="{{ subscription.grandfathered_price ?? '' }}" placeholder="z.B. 19.00">
                     </div>
                     <div class="mb-2">
-                        <label class="form-label" style="font-size:.75rem;color:#94a3b8;">Begründung</label>
-                        <select name="grandfathered_reason" class="form-select form-select-sm"
-                                style="background:#0f172a;border-color:#334155;color:#f1f5f9;">
+                        <label class="form-label">Begründung</label>
+                        <select name="grandfathered_reason" class="form-select form-select-sm">
                             <option value="founders-discount" {{ subscription.grandfathered_reason == 'founders-discount' ? 'selected' : '' }}>★ Founder Discount</option>
                             <option value="early-adopter" {{ subscription.grandfathered_reason == 'early-adopter' ? 'selected' : '' }}>Early Adopter</option>
                             <option value="tester" {{ subscription.grandfathered_reason == 'tester' ? 'selected' : '' }}>Tester</option>
@@ -381,184 +354,293 @@
                         </select>
                     </div>
                     <div class="mb-2">
-                        <input type="text" name="pricing_note" class="form-control form-control-sm"
-                               style="background:#0f172a;border-color:#334155;color:#f1f5f9;"
-                               placeholder="Optionale Notiz…"
-                               value="{{ subscription.pricing_note ?? '' }}">
+                        <input type="text" name="pricing_note" class="form-control form-control-sm" placeholder="Optionale Notiz…" value="{{ subscription.pricing_note ?? '' }}">
                     </div>
-                    <button type="submit" class="btn btn-sm btn-outline-warning w-100">
-                        <i class="bi bi-lock me-1"></i>Sonderpreis setzen
-                    </button>
+                    <button type="submit" class="btn btn-sm btn-outline-success w-100"><i class="bi bi-lock me-1"></i>Sonderpreis setzen</button>
                 </form>
             </div>
         </div>
 
-        {# Lizenz-Tokens #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Lizenz-Tokens</span>
-                <form method="POST" action="/admin/tenants/{{ tenant.id }}/license">
+        {# Founder #}
+        <div class="tn-box" style="border-color:rgba(245,158,11,.35);">
+            <div class="tn-box-h" style="background:rgba(245,158,11,.07);border-radius:var(--tn-r) var(--tn-r) 0 0"><h3 style="--k:#f59e0b"><i class="bi bi-star-fill"></i>Early Tester / Founder</h3>
+                {% if tenant.is_founder %}<span class="badge bg-warning text-dark">AKTIV</span>{% endif %}</div>
+            <div class="tn-box-b">
+                {% if tenant.is_founder %}
+                <div class="mb-3 p-2" style="border-radius:10px;background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);">
+                    <div class="fw-semibold text-warning" style="font-size:.9rem;">★ Founder-Status aktiv</div>
+                    {% if tenant.founder_since %}<div style="font-size:.72rem;color:var(--tp-tx-2)">Seit: {{ tenant.founder_since|date('d.m.Y') }}</div>{% endif %}
+                    {% if subscription and subscription.grandfathered_price %}
+                    <div class="text-warning mt-1" style="font-size:.85rem;">Sonderpreis: <strong>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} €/Monat</strong></div>
+                    {% endif %}
+                </div>
+                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-founder">
                     {{ csrf_field()|raw }}
-                    <button class="btn btn-xs btn-outline-primary" style="font-size:.75rem;padding:.2rem .6rem;">
-                        <i class="bi bi-key me-1"></i>Neu ausstellen
-                    </button>
+                    <input type="hidden" name="enable" value="0">
+                    <button type="submit" class="btn btn-sm btn-outline-warning w-100" onclick="return confirm('Founder-Status entfernen?')"><i class="bi bi-x me-1"></i>Founder-Status entfernen</button>
                 </form>
-            </div>
-            <div class="card-body px-4 py-3">
-                {% if licenses %}
-                {% for lic in licenses %}
-                <div class="d-flex justify-content-between mb-1" style="font-size:.75rem;">
-                    <span class="text-secondary">Ausgestellt {{ lic.issued_at|date('d.m.Y H:i') }}</span>
-                    <span class="text-secondary">Läuft ab
-                        {% if lic.expires_at starts with '2099' %}
-                            <span style="color:#a78bfa;"><i class="bi bi-infinity"></i> Lifetime</span>
-                        {% else %}
-                            {{ lic.expires_at|date('d.m.Y') }}
-                        {% endif %}
-                    </span>
-                </div>
-                {% endfor %}
                 {% else %}
-                <div class="text-secondary" style="font-size:.8rem;">Keine aktiven Tokens.</div>
+                <p style="font-size:.8rem;color:var(--tp-tx-2)" class="mb-3">
+                    Setzt automatisch einen Grandfathered-Preis (Early-Tester-Konditionen).
+                    Der reguläre Preis wird dauerhaft auf den Founders-Preis eingefroren — kein Einmal-Betrag!
+                </p>
+                <form method="POST" action="/admin/tenants/{{ tenant.id }}/set-founder">
+                    {{ csrf_field()|raw }}
+                    <input type="hidden" name="enable" value="1">
+                    <button type="submit" class="btn btn-sm btn-warning w-100"><i class="bi bi-star me-1"></i>Als Founder setzen (automatisch €39/Monat)</button>
+                </form>
                 {% endif %}
-            </div>
-        </div>
-
-        {# Health Check #}
-        {% if tenant.db_name %}
-        <div class="card mb-3" id="health-card">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold"><i class="bi bi-heart-pulse me-2 text-success"></i>System-Health</span>
-                <button id="health-check-btn" class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:.2rem .6rem;">
-                    <i class="bi bi-arrow-clockwise me-1"></i>Prüfen
-                </button>
-            </div>
-            <div class="card-body px-4 py-3" id="health-body">
-                <div style="font-size:.8rem;color:#64748b;text-align:center;padding:.5rem 0;">
-                    <i class="bi bi-info-circle me-1"></i>Auf "Prüfen" klicken um Health-Status zu laden.
-                </div>
-            </div>
-        </div>
-        {% endif %}
-
-        {# Feature Flags #}
-        {% if tenant.db_name %}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold"><i class="bi bi-toggles me-2" style="color:#a78bfa;"></i>Feature-Flags</span>
-                <a href="/admin/tenants/{{ tenant.id }}/activity" class="btn btn-xs btn-outline-secondary" style="font-size:.75rem;padding:.2rem .6rem;">
-                    <i class="bi bi-clock-history me-1"></i>Aktivitätslog
-                </a>
-            </div>
-            <div class="card-body px-4 py-2">
-                {% if flags %}
-                {% for feature, enabled in flags %}
-                <div class="d-flex align-items-center justify-content-between py-2" style="border-bottom:1px solid #1e293b;">
-                    <span style="font-size:.8rem;color:#cbd5e1;">{{ feature|replace({'_enabled': '', '_': ' '})|title }}</span>
-                    <div class="form-check form-switch mb-0">
-                        <input class="form-check-input feature-toggle" type="checkbox"
-                               data-tenant="{{ tenant.id }}"
-                               data-feature="{{ feature }}"
-                               {% if enabled %}checked{% endif %}
-                               style="cursor:pointer;">
-                    </div>
-                </div>
-                {% endfor %}
-                {% else %}
-                <div style="font-size:.8rem;color:#64748b;padding:.5rem 0;">Keine Feature-Flags verfügbar (DB noch nicht eingerichtet).</div>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        {# Meta #}
-        <div class="card">
-            <div class="card-body px-4 py-3" style="font-size:.8rem;color:#64748b;">
-                <div class="d-flex justify-content-between mb-1">
-                    <span>Erstellt</span><span>{{ tenant.created_at|date('d.m.Y H:i') }}</span>
-                </div>
-                <div class="d-flex justify-content-between">
-                    <span>Aktualisiert</span><span>{{ tenant.updated_at|date('d.m.Y H:i') }}</span>
-                </div>
             </div>
         </div>
     </div>
 </div>
+</div>
+
+{# ═══════════ Funktionen ═══════════ #}
+{% if tenant.db_name %}
+<div class="tn-pane" data-pane="features">
+    <div class="tn-box">
+        <div class="tn-box-h flex-wrap"><h3 style="--k:#a78bfa"><i class="bi bi-toggles"></i>Feature-Flags <span style="font-size:.74rem;color:var(--tp-tx-2);font-weight:600" id="flag-count">{{ flagsOn }} von {{ flags|length }} aktiv</span></h3>
+            <div class="d-flex gap-2 align-items-center">
+                <div class="tn-search" style="max-width:240px;flex:0 1 240px"><i class="bi bi-search"></i><input type="search" id="flag-filter" class="form-control form-control-sm" placeholder="Funktion suchen …" style="height:32px"></div>
+            </div>
+        </div>
+        <div class="tn-box-b">
+            {% if flags %}
+            <div class="tn-flags">
+                {% for feature, enabled in flags %}
+                <label class="tn-flag" data-name="{{ feature|replace({'_enabled': '', '_': ' '})|lower }}">
+                    <span class="nm">{{ feature|replace({'_enabled': '', '_': ' '})|title }}</span>
+                    <span class="form-check form-switch mb-0">
+                        <input class="form-check-input feature-toggle" type="checkbox" data-tenant="{{ tenant.id }}" data-feature="{{ feature }}" {% if enabled %}checked{% endif %}>
+                    </span>
+                </label>
+                {% endfor %}
+            </div>
+            <div style="font-size:.72rem;color:var(--tp-tx-2)" class="mt-3"><i class="bi bi-info-circle me-1"></i>Änderungen werden sofort gespeichert und gelten für diese Praxis zusätzlich zum Plan.</div>
+            {% else %}
+            <div style="font-size:.84rem;color:var(--tp-tx-2)">Keine Feature-Flags verfügbar (DB noch nicht eingerichtet).</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+{# ═══════════ Support ═══════════ #}
+<div class="tn-pane" data-pane="support">
+    <div class="tn-box">
+        <div class="tn-box-h"><h3 style="--k:#ef4444"><i class="bi bi-life-preserver"></i>Support-Anfragen <span style="font-size:.74rem;color:var(--tp-tx-2);font-weight:600">{{ sup.open }} offen · {{ sup.total }} gesamt</span></h3>
+            <a href="/admin/feedback" class="btn btn-xs btn-outline-secondary">Zum Support-Postfach</a></div>
+        <div class="tn-box-b py-1">
+            {% for f in sup.rows %}
+            <a class="tn-ticket" href="/admin/feedback/{{ f.id }}">
+                <span class="ti" {% if f.priority in ['high','critical'] %}style="background:var(--tp-red-s);color:var(--tp-red)"{% endif %}><i class="bi {{ typeIcon[f.type] ?? 'bi-chat-dots' }}"></i></span>
+                <span class="flex-grow-1" style="min-width:0">
+                    <span class="t d-block">{% if f.unread_replies or not f.is_read %}<i class="bi bi-circle-fill me-1" style="font-size:.45rem;color:var(--tp-accent);vertical-align:2px"></i>{% endif %}{{ f.subject ?: 'Ohne Betreff' }}</span>
+                    <span class="tn-sub d-block">#{{ f.id }} · {{ f.user_name ?: 'Praxis' }} · {{ f.created_at|date('d.m.Y H:i') }}{% if f.priority in ['high','critical'] %} · <b style="color:var(--tp-red)">{{ f.priority == 'critical' ? 'Kritisch' : 'Hoch' }}</b>{% endif %}</span>
+                </span>
+                <span class="tn-pill" style="--c:{{ fbStatus[f.status][1] ?? '#94a3b8' }}">{{ fbStatus[f.status][0] ?? f.status }}</span>
+                <i class="bi bi-chevron-right" style="color:var(--tp-tx-3)"></i>
+            </a>
+            {% else %}
+            <div class="tn-empty py-4"><div class="ic"><i class="bi bi-emoji-smile"></i></div>Diese Praxis hat noch keine Support-Anfragen gestellt.</div>
+            {% endfor %}
+            {% if sup.total > sup.rows|length %}<div class="text-center py-2" style="font-size:.78rem;color:var(--tp-tx-2)">Die letzten {{ sup.rows|length }} von {{ sup.total }} Anfragen.</div>{% endif %}
+        </div>
+    </div>
+</div>
+
+{# ═══════════ Technik ═══════════ #}
+<div class="tn-pane" data-pane="tech">
+<div class="row g-3">
+    <div class="col-xl-6">
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-hdd-stack"></i>Infrastruktur</h3></div>
+            <div class="tn-box-b">
+                <div class="tn-check"><span class="ci {{ tenant.db_created ? 'ok' : 'no' }}"><i class="bi {{ tenant.db_created ? 'bi-check-lg' : 'bi-clock' }}"></i></span>
+                    <div class="flex-grow-1"><div class="fw-semibold">Datenbank</div><div class="tn-sub">{{ tenant.db_created ? 'Erstellt' : 'Ausstehend' }}</div></div></div>
+                <div class="tn-check"><span class="ci {{ tenant.admin_created ? 'ok' : 'no' }}"><i class="bi {{ tenant.admin_created ? 'bi-check-lg' : 'bi-clock' }}"></i></span>
+                    <div class="flex-grow-1"><div class="fw-semibold">Admin-Benutzer</div><div class="tn-sub">{{ tenant.admin_created ? 'Erstellt' : 'Ausstehend' }}</div></div></div>
+                <div class="tn-kv mt-3">
+                    {% if tenant.db_name %}<div><div class="k">Tabellen-Präfix</div><div class="v tn-mono">{{ tenant.db_name }}<button class="tn-copy" data-copy="{{ tenant.db_name }}" title="Kopieren"><i class="bi bi-clipboard"></i></button></div></div>{% endif %}
+                    <div><div class="k">Praxis-ID</div><div class="v tn-mono">#{{ tenant.id }}{% if tenant.tid is defined and tenant.tid %} · {{ tenant.tid }}{% endif %}</div></div>
+                    <div style="grid-column:1/-1"><div class="k">UUID</div><div class="v tn-mono">{{ tenant.uuid }}<button class="tn-copy" data-copy="{{ tenant.uuid }}" title="Kopieren"><i class="bi bi-clipboard"></i></button></div></div>
+                    <div><div class="k">Erstellt</div><div class="v">{{ tenant.created_at|date('d.m.Y H:i') }}</div></div>
+                    <div><div class="k">Aktualisiert</div><div class="v">{{ tenant.updated_at|date('d.m.Y H:i') }}</div></div>
+                </div>
+                <div class="d-grid gap-2 mt-3">
+                    <form method="POST" action="/admin/tenants/{{ tenant.id }}/run-migrations">
+                        {{ csrf_field()|raw }}
+                        <button type="submit" class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-arrow-up-circle me-1"></i>Migrationen nachholen</button>
+                    </form>
+                    <form method="POST" action="/admin/tenants/{{ tenant.id }}/repair" onsubmit="return confirm('ACHTUNG: Dies erzwingt eine Neusynchronisation ALLER Datenbank-Tabellen für diese Praxis. Vorhandene Daten bleiben erhalten, aber die Struktur wird auf v48 aktualisiert. Fortfahren?')">
+                        {{ csrf_field()|raw }}
+                        <button type="submit" class="btn btn-sm btn-outline-warning w-100"><i class="bi bi-tools me-1"></i>Tabellen reparieren (Force)</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        {% if tenant.db_name %}
+        <div class="tn-box" id="health-card">
+            <div class="tn-box-h"><h3 style="--k:#22c55e"><i class="bi bi-heart-pulse"></i>System-Health</h3>
+                <button id="health-check-btn" class="btn btn-xs btn-outline-secondary"><i class="bi bi-arrow-clockwise me-1"></i>Prüfen</button></div>
+            <div class="tn-box-b" id="health-body">
+                <div style="font-size:.82rem;color:var(--tp-tx-2);text-align:center;padding:.5rem 0;"><i class="bi bi-info-circle me-1"></i>Wird beim Öffnen dieses Bereichs automatisch geprüft.</div>
+            </div>
+        </div>
+        <div class="tn-box">
+            <div class="tn-box-h"><h3><i class="bi bi-clock-history"></i>Aktivitätslog</h3>
+                <a href="/admin/tenants/{{ tenant.id }}/activity" class="btn btn-xs btn-outline-secondary">Öffnen</a></div>
+            <div class="tn-box-b" style="font-size:.82rem;color:var(--tp-tx-2)">Die letzten 100 Aktionen innerhalb der Praxis (Logins, Änderungen, Exporte).</div>
+        </div>
+        {% endif %}
+        {% if auth_role == 'superadmin' %}
+        <div class="tn-box tn-danger">
+            <div class="tn-box-h"><h3><i class="bi bi-exclamation-octagon"></i>Gefahrenzone</h3></div>
+            <div class="tn-box-b">
+                <p style="font-size:.8rem;color:var(--tp-tx-2)">Löscht die Praxis endgültig. Das kann nicht rückgängig gemacht werden.</p>
+                <form method="POST" action="/admin/tenants/{{ tenant.id }}/delete" onsubmit="return confirm('Praxis ENDGÜLTIG löschen? Diese Aktion kann nicht rückgängig gemacht werden!')">
+                    {{ csrf_field()|raw }}
+                    <button class="btn btn-sm btn-danger"><i class="bi bi-trash me-1"></i>Praxis löschen</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+</div>
+
+{# ═══════════ Verlauf ═══════════ #}
+<div class="tn-pane" data-pane="history">
+    <div class="tn-box">
+        <div class="tn-box-h"><h3><i class="bi bi-clock-history"></i>Abo-Ereignisse</h3><span style="font-size:.72rem;color:var(--tp-tx-2)">{{ sub_events|default([])|length }} Einträge</span></div>
+        <div class="tn-box-b">
+            {% if sub_events is defined and sub_events|length > 0 %}
+            <div class="tn-tl">
+                {% for ev in sub_events %}
+                {% set evc = ev.event matches '/cancel|suspend|fail|delete/' ? '#ef4444' : (ev.event matches '/activ|paid|creat|reactiv/' ? '#22c55e' : (ev.event matches '/trial|founder|price/' ? '#a78bfa' : 'var(--tp-accent)')) %}
+                <div class="tn-tl-i" style="--c:{{ evc }}">
+                    <div class="d-flex justify-content-between gap-2 flex-wrap">
+                        <span class="e">{{ ev.event }}</span>
+                        <span class="m">{{ ev.created_at|date('d.m.Y H:i') }}</span>
+                    </div>
+                    {% if ev.actor and ev.actor != 'system' %}<div class="m"><i class="bi bi-person me-1"></i>{{ ev.actor }}</div>{% endif %}
+                    {% if ev.details %}
+                    {% set details = ev.details|json_decode %}
+                    {% if details %}
+                    <div class="m mt-1">{% for k, v in details %}{{ k }}: <b style="color:var(--tp-tx-1)">{{ v is iterable ? v|json_encode : v }}</b>{% if not loop.last %} · {% endif %}{% endfor %}</div>
+                    {% endif %}
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="tn-empty py-4"><div class="ic"><i class="bi bi-clock-history"></i></div>Noch keine Abo-Ereignisse.</div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+</div>
+<div class="tn-toast" id="tn-toast"></div>
 
 <script>
 (function() {
-    // ── Health Check ───────────────────────────────────────────────────────
-    const btn    = document.getElementById('health-check-btn');
-    const body   = document.getElementById('health-body');
-    const tenantId = {{ tenant.id }};
+    var tenantId = {{ tenant.id }};
+    var toastEl = document.getElementById('tn-toast'), tt;
+    function toast(msg) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove('show'); }, 1800); }
 
-    if (btn && body) {
-        btn.addEventListener('click', async () => {
-            btn.disabled = true;
-            body.innerHTML = '<div style="text-align:center;padding:.75rem;font-size:.8rem;color:#64748b;"><span class="spinner-border spinner-border-sm me-2"></span>Prüfe…</div>';
-            try {
-                const res  = await fetch('/admin/tenants/' + tenantId + '/health-api', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-                const data = await res.json();
-                const statusColor = data.status === 'ok' ? '#6ee7b7' : (data.status === 'warning' ? '#fde68a' : '#fca5a5');
-                const statusIcon  = data.status === 'ok' ? 'bi-check-circle-fill' : (data.status === 'warning' ? 'bi-exclamation-triangle-fill' : 'bi-x-circle-fill');
-                let html = `<div class="d-flex align-items-center gap-2 mb-3">
-                    <i class="bi ${statusIcon}" style="color:${statusColor};font-size:1.2rem;"></i>
-                    <span class="fw-semibold" style="color:${statusColor};text-transform:uppercase;font-size:.75rem;">${data.status}</span>
-                </div>`;
-                // Individual checks
-                if (data.checks) {
-                    for (const [key, chk] of Object.entries(data.checks)) {
-                        const ok   = chk.ok;
-                        const icon = ok ? 'bi-check-circle text-success' : 'bi-x-circle text-danger';
-                        const label = key.replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
-                        html += `<div class="d-flex justify-content-between align-items-center mb-1" style="font-size:.78rem;">
-                            <span style="color:#94a3b8;">${label}</span>
-                            <span><i class="bi ${icon}"></i></span>
-                        </div>`;
-                    }
-                }
-                // Issues list
-                if (data.issues && data.issues.length > 0) {
-                    html += '<hr style="border-color:#1e293b;margin:.5rem 0;">';
-                    html += '<div style="font-size:.75rem;color:#f87171;">';
-                    data.issues.forEach(i => { html += `<div><i class="bi bi-dot me-1"></i>${i}</div>`; });
-                    html += '</div>';
-                }
-                body.innerHTML = html;
-            } catch (e) {
-                body.innerHTML = '<div style="font-size:.8rem;color:#f87171;">Fehler beim Laden des Health-Status.</div>';
-            } finally {
-                btn.disabled = false;
-            }
-        });
+    // ── Reiter (per #hash merkbar) ────────────────────────────────────────
+    var tabs = document.querySelectorAll('.tn-nav [data-tab]');
+    var healthLoaded = false;
+    function showTab(name, push) {
+        if (!document.querySelector('[data-pane="' + name + '"]')) name = 'overview';
+        tabs.forEach(function (b) { var on = b.dataset.tab === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+        document.querySelectorAll('.tn-pane').forEach(function (p) { p.classList.toggle('on', p.dataset.pane === name); });
+        if (push) history.replaceState(null, '', '#' + name);
+        if (name === 'tech' && !healthLoaded) { healthLoaded = true; runHealth(); }
     }
+    tabs.forEach(function (b) { b.addEventListener('click', function () { showTab(b.dataset.tab, true); }); });
+    document.querySelectorAll('[data-tab-link]').forEach(function (a) {
+        a.addEventListener('click', function (e) { e.preventDefault(); showTab(a.dataset.tabLink, true); document.querySelector('.tn-nav').scrollIntoView({behavior: 'smooth', block: 'start'}); });
+    });
+    showTab((location.hash || '#overview').slice(1), false);
 
-    // ── Feature Flag Toggles ───────────────────────────────────────────────
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
-                   || '{{ csrf_token() }}';
+    // ── Kopieren ──────────────────────────────────────────────────────────
+    document.querySelectorAll('[data-copy]').forEach(function (b) {
+        b.addEventListener('click', function (e) { e.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(b.dataset.copy); toast('Kopiert: ' + b.dataset.copy); });
+    });
 
-    document.querySelectorAll('.feature-toggle').forEach(toggle => {
-        toggle.addEventListener('change', async function() {
-            const feature = this.dataset.feature;
-            const enabled = this.checked ? '1' : '0';
-            const tid     = this.dataset.tenant;
-            this.disabled = true;
-            try {
-                const body = new URLSearchParams({ feature, enabled, _csrf: csrfToken });
-                await fetch('/admin/tenants/' + tid + '/features', {
-                    method: 'POST',
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: body.toString(),
+    // ── Testphase: Schnellwahl + Vorschau ─────────────────────────────────
+    var daysInput = document.querySelector('#trial-days-form input[name=trial_days]'), preview = document.getElementById('trial-preview');
+    function upd() { if (!daysInput || !preview) return; var d = new Date(); d.setDate(d.getDate() + (parseInt(daysInput.value, 10) || 0)); preview.textContent = 'bis ' + d.toLocaleDateString('de-DE'); }
+    document.querySelectorAll('[data-days]').forEach(function (b) { b.addEventListener('click', function () { daysInput.value = b.dataset.days; upd(); }); });
+    daysInput && daysInput.addEventListener('input', upd); upd();
+
+    // ── Health Check ──────────────────────────────────────────────────────
+    var btn = document.getElementById('health-check-btn'), body = document.getElementById('health-body');
+    function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+    async function runHealth() {
+        if (!btn || !body) return;
+        btn.disabled = true;
+        body.innerHTML = '<div style="text-align:center;padding:.75rem;font-size:.82rem;color:var(--tp-tx-2);"><span class="spinner-border spinner-border-sm me-2"></span>Prüfe…</div>';
+        try {
+            var res = await fetch('/admin/tenants/' + tenantId + '/health-api', { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+            var data = await res.json();
+            var st = data.status === 'ok' ? ['ok', 'bi-check-lg', 'Alles in Ordnung'] : (data.status === 'warning' ? ['no', 'bi-exclamation-lg', 'Warnung'] : ['bad', 'bi-x-lg', 'Kritisch']);
+            var html = '<div class="tn-check" style="border-bottom:1px solid var(--tp-bdr-2)"><span class="ci ' + st[0] + '" style="width:34px;height:34px;flex-basis:34px"><i class="bi ' + st[1] + '"></i></span><div><div class="fw-bold">' + st[2] + '</div><div class="tn-sub">Geprüft ' + new Date().toLocaleTimeString('de-DE', {hour: '2-digit', minute: '2-digit'}) + ' Uhr</div></div></div>';
+            if (data.checks) {
+                Object.entries(data.checks).forEach(function (kv) {
+                    var ok = kv[1] && kv[1].ok;
+                    var label = kv[0].replace(/_/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+                    html += '<div class="tn-check"><span class="ci ' + (ok ? 'ok' : 'bad') + '"><i class="bi ' + (ok ? 'bi-check-lg' : 'bi-x-lg') + '"></i></span><div class="flex-grow-1">' + esc(label) + '</div></div>';
                 });
+            }
+            if (data.issues && data.issues.length) {
+                html += '<div class="mt-2 p-2" style="border-radius:10px;background:var(--tp-red-s);font-size:.78rem;color:var(--tp-red)">';
+                data.issues.forEach(function (i) { html += '<div><i class="bi bi-dot"></i>' + esc(i) + '</div>'; });
+                html += '</div>';
+            }
+            body.innerHTML = html;
+        } catch (e) {
+            body.innerHTML = '<div style="font-size:.82rem;color:var(--tp-red);">Fehler beim Laden des Health-Status.</div>';
+        } finally {
+            btn.disabled = false;
+        }
+    }
+    btn && btn.addEventListener('click', runHealth);
+
+    // ── Feature Flags ─────────────────────────────────────────────────────
+    var csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
+    var countEl = document.getElementById('flag-count');
+    function recount() { if (!countEl) return; var all = document.querySelectorAll('.feature-toggle'); var on = [].filter.call(all, function (x) { return x.checked; }).length; countEl.textContent = on + ' von ' + all.length + ' aktiv'; }
+    document.querySelectorAll('.feature-toggle').forEach(function (toggle) {
+        toggle.addEventListener('change', async function () {
+            var el = this, row = el.closest('.tn-flag');
+            el.disabled = true; row && row.classList.add('saving');
+            try {
+                var res = await fetch('/admin/tenants/' + el.dataset.tenant + '/features', {
+                    method: 'POST',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: new URLSearchParams({ feature: el.dataset.feature, enabled: el.checked ? '1' : '0', _csrf: csrfToken }).toString(),
+                });
+                if (!res.ok) throw new Error(res.status);
+                row && (row.classList.add('saved'), setTimeout(function () { row.classList.remove('saved'); }, 1200));
+                toast((el.checked ? 'Aktiviert: ' : 'Deaktiviert: ') + row.querySelector('.nm').textContent);
             } catch (e) {
-                this.checked = !this.checked; // revert on error
+                el.checked = !el.checked;
+                toast('Speichern fehlgeschlagen');
             } finally {
-                this.disabled = false;
+                el.disabled = false; row && row.classList.remove('saving'); recount();
             }
         });
+    });
+    var ff = document.getElementById('flag-filter');
+    ff && ff.addEventListener('input', function () {
+        var q = ff.value.trim().toLowerCase();
+        document.querySelectorAll('.tn-flag').forEach(function (r) { r.style.display = !q || r.dataset.name.indexOf(q) !== -1 ? '' : 'none'; });
     });
 })();
 </script>
