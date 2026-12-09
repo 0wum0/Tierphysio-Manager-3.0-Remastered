@@ -58,3 +58,5 @@ Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleic
 - iOS-Mindestversion in beiden Apps auf 15.0 angehoben (Podfile + pbxproj), passend zu dem, was Flutter im CI ohnehin setzt.
 - Erster echter Upload: Signatur klappte, App Store Connect lehnte ab („built with iOS 18.5 SDK … must be built with iOS 26 SDK“). Workflow läuft jetzt auf `macos-26` und wählt das neueste Xcode 26. Ab April 2027 verlangt Apple Xcode 27 → dann Runner/Xcode anheben.
 - Fehler hinter `| tail` wurden verschluckt (falsche Erfolgsmeldung) → `shell: bash` (pipefail) als Standard im iOS-Job.
+- **2026-12-09: Erster erfolgreicher Upload beider Apps zu App Store Connect** (Xcode 26 / iOS-26.5-SDK). Hinweis von Apple: ab April 2027 Xcode 27 nötig.
+- Offen: TestFlight-Tester einladen, Store-Einträge (Screenshots, Beschreibung, Datenschutz-Angaben) für die Einreichung.
