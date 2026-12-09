@@ -35,7 +35,8 @@ concurrency:
 jobs:
   build-ios:
     name: iOS ${{ matrix.name }}
-    runs-on: macos-15
+    # Apple nimmt Uploads nur noch mit dem iOS-26-SDK (Xcode 26) an.
+    runs-on: macos-26
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -49,6 +50,7 @@ jobs:
             dir: portal_app
     defaults:
       run:
+        shell: bash
         working-directory: ${{ matrix.dir }}
     steps:
       - name: Auswahl prüfen
@@ -58,6 +60,14 @@ jobs:
           WANT="${{ github.event.inputs.app || 'beide' }}"
           if [ "$WANT" = "beide" ] || [ "$WANT" = "${{ matrix.key }}" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+      - name: Xcode 26 wählen
+        if: steps.pick.outputs.run == 'true'
+        working-directory: .
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          [ -n "$X" ] || { echo "::error::Kein Xcode 26 auf dem Runner gefunden"; ls -d /Applications/Xcode*; exit 1; }
+          sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
         if: steps.pick.outputs.run == 'true'
       - uses: subosito/flutter-action@v2
         id: flutter1
