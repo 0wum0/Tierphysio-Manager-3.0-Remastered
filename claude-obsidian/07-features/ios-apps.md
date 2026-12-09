@@ -46,6 +46,7 @@ Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleic
 
 ## TODOs
 - [ ] Inhaber: Bundle-ID Portal entscheiden, App-Einträge + API-Schlüssel + Secrets anlegen
-- [ ] Erster Workflow-Lauf, Signierfehler beheben (kein macOS hier – bisher ungetestet)
+- [x] Erster Workflow-Lauf ohne Signatur: beide Apps grün (09.12., Lauf 48199829778). Vorher behoben: Flutter-Download-Abbruch (Wiederholung eingebaut), Test-Datenbank für Bild-Cache auf macOS (`databaseFactoryFfi`)
+- [ ] Erster signierter Lauf mit Apple-Secrets + Upload zu TestFlight
 - [ ] Gerätetest per TestFlight: Kamera/Galerie, Diktat (Mikrofon), Benachrichtigungen, Karte, Datei-Öffnen (PDF im Support)
 - [ ] Optional: Push über APNs statt nur lokaler Benachrichtigungen
