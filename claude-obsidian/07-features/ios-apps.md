@@ -4,8 +4,8 @@ Stand: 08.12.2026 · Apple-Developer-Account vorhanden · noch kein Build auf ei
 
 Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleicher Funktionsstand):
 - Praxis-App `flutter_app/` – Bundle-ID `de.therapano.app`, Name „TheraPano“, Version aus `pubspec.yaml`.
-- Portal-App `portal_app/` – Bundle-ID `de.therapano.therapanoPortal`, Name „TheraPano Portal“.
-  Offene Frage an den Inhaber: vor der ersten Registrierung bei Apple auf `de.therapano.portal` umbenennen? (nach Anlage nicht mehr änderbar)
+- Portal-App `portal_app/` – Bundle-ID `de.therapano.portal` (iOS, Entscheidung Inhaber 09.12.; vorher `de.therapano.therapanoPortal`), Name „TheraPano Portal“.
+  Android behält seine bisherige Paket-ID (Play-Store-Kontinuität).
 
 ## Was im Projekt vorbereitet ist (08.12.)
 - `ios/Podfile` (beide): `platform :ios, '13.0'`, Plugins auf 13.0 gezogen; `Flutter/Debug|Release.xcconfig` binden die Pods-Konfiguration ein.
@@ -30,7 +30,7 @@ Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleic
 - Ohne Secrets: nur Test + unsignierter Build als Kompilierprüfung.
 
 ### Einmalige Schritte (Inhaber, nicht im Chat!)
-1. developer.apple.com → Identifiers: App-IDs `de.therapano.app` und Portal-ID anlegen. Xcode kann sie mit Admin-Schlüssel auch selbst registrieren.
+1. developer.apple.com → Identifiers: App-IDs `de.therapano.app` und `de.therapano.portal` anlegen. Xcode kann sie mit Admin-Schlüssel auch selbst registrieren.
 2. App Store Connect → Apps → „+“ → beide Apps mit diesen Bundle-IDs anlegen.
 3. App Store Connect → Benutzer und Zugriff → Integrationen → API-Schlüssel (Rolle **Admin**) erzeugen, `.p8` herunterladen.
 4. GitHub → Settings → Secrets → Actions:
@@ -45,7 +45,8 @@ Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleic
 - Datenschutz-URL, Support-URL, Screenshots (6,7"/6,5" iPhone, 12,9" iPad, da `TARGETED_DEVICE_FAMILY = 1,2`), App-Datenschutz-Angaben.
 
 ## TODOs
-- [ ] Inhaber: Bundle-ID Portal entscheiden, App-Einträge + API-Schlüssel + Secrets anlegen
+- [x] Bundle-IDs festgelegt: `de.therapano.app`, `de.therapano.portal` (09.12.)
+- [ ] Inhaber: App-Einträge + API-Schlüssel + Secrets anlegen
 - [x] Erster Workflow-Lauf ohne Signatur: beide Apps grün (09.12., Lauf 48199829778). Vorher behoben: Flutter-Download-Abbruch (Wiederholung eingebaut), Test-Datenbank für Bild-Cache auf macOS (`databaseFactoryFfi`)
 - [ ] Erster signierter Lauf mit Apple-Secrets + Upload zu TestFlight
 - [ ] Gerätetest per TestFlight: Kamera/Galerie, Diktat (Mikrofon), Benachrichtigungen, Karte, Datei-Öffnen (PDF im Support)
