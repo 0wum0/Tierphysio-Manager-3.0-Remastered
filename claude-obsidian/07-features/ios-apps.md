@@ -51,3 +51,8 @@ Beide iOS-Apps sind **dieselben Flutter-Projekte** wie Android (V2-Design, gleic
 - [ ] Erster signierter Lauf mit Apple-Secrets + Upload zu TestFlight
 - [ ] Gerätetest per TestFlight: Kamera/Galerie, Diktat (Mikrofon), Benachrichtigungen, Karte, Datei-Öffnen (PDF im Support)
 - [ ] Optional: Push über APNs statt nur lokaler Benachrichtigungen
+
+## 2026-12-09 – Signatur ohne Testgerät
+- Signierter Lauf scheiterte: Xcode wollte beim Archivieren ein *Development*-Profil anlegen („Your team has no devices…“).
+- Lösung: Archiv wird unsigniert gebaut (`CODE_SIGNING_ALLOWED=NO`), signiert wird erst beim `-exportArchive` mit Methode `app-store-connect` (Verteilungszertifikat/-profil per API-Schlüssel, kein iPhone nötig).
+- iOS-Mindestversion in beiden Apps auf 15.0 angehoben (Podfile + pbxproj), passend zu dem, was Flutter im CI ohnehin setzt.

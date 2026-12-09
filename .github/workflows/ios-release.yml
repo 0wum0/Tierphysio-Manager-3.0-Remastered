@@ -9,6 +9,8 @@
 #   APP_STORE_CONNECT_ISSUER_ID   Issuer-ID (App Store Connect → Benutzer und Zugriff → Integrationen)
 #   APP_STORE_CONNECT_KEY_P8      Inhalt der AuthKey_XXXX.p8-Datei (Text, inkl. BEGIN/END-Zeilen)
 # Der Schlüssel braucht die Rolle „Admin“, damit Xcode Zertifikate/Profile automatisch anlegen darf.
+# Das Archiv wird unsigniert gebaut und erst beim Export mit dem Verteilungszertifikat signiert:
+# so braucht es kein Entwicklerprofil und kein registriertes iPhone.
 # Die App-Einträge (Bundle-ID) müssen vorher in App Store Connect angelegt sein.
 name: iOS App
 on:
@@ -105,7 +107,7 @@ jobs:
       - name: Flutter-Build (ohne Signatur)
         if: steps.pick.outputs.run == 'true'
         run: flutter build ios --release --no-pub --no-codesign --build-number=${{ github.run_number }}
-      - name: Archiv signieren
+      - name: Archiv bauen (Signatur erst beim Export)
         if: steps.pick.outputs.run == 'true' && steps.sign.outputs.signed == 'true'
         working-directory: ${{ matrix.dir }}/ios
         env:
@@ -115,10 +117,7 @@ jobs:
         run: |
           xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
-            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "$RUNNER_TEMP/asc/AuthKey_$KID.p8" \
-            -authenticationKeyID "$KID" -authenticationKeyIssuerID "$ISS" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             archive | tail -n 40
           test -d "$RUNNER_TEMP/Runner.xcarchive"
       - name: IPA exportieren / zu TestFlight hochladen
