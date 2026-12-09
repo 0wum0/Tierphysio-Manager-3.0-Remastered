@@ -60,6 +60,7 @@ jobs:
           WANT="${{ github.event.inputs.app || 'beide' }}"
           if [ "$WANT" = "beide" ] || [ "$WANT" = "${{ matrix.key }}" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.pick.outputs.run == 'true'
       - name: Xcode 26 wählen
         if: steps.pick.outputs.run == 'true'
         working-directory: .
@@ -68,7 +69,6 @@ jobs:
           [ -n "$X" ] || { echo "::error::Kein Xcode 26 auf dem Runner gefunden"; ls -d /Applications/Xcode*; exit 1; }
           sudo xcode-select -s "$X/Contents/Developer"
           xcodebuild -version
-        if: steps.pick.outputs.run == 'true'
       - uses: subosito/flutter-action@v2
         id: flutter1
         if: steps.pick.outputs.run == 'true'
