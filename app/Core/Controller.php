@@ -95,6 +95,9 @@ abstract class Controller
     {
         $token = $this->post('_csrf_token') ?? ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
         if (!$this->session->validateCsrfToken($token)) {
+            if ($this->isAjax()) {
+                $this->json(['ok' => false, 'message' => 'Die Sitzung ist abgelaufen oder die Seite war zu lange offen. Bitte die Seite neu laden (F5) und es noch einmal versuchen.'], 403);
+            }
             http_response_code(403);
             $this->flash('error', $this->translator->trans('errors.csrf_invalid'));
             $this->redirectBack();
