@@ -380,7 +380,9 @@ class ReminderDunningController extends Controller
                 $this->repo->markReminderSent($reminderId, $owner['email']);
                 return ['sent' => true, 'message' => ''];
             }
-            return ['sent' => false, 'message' => $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.'];
+            $why = $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.';
+            if (!$this->mailService->usesSmtp()) { $why .= ' Hinweis: Es ist kein E-Mail-Server (SMTP) eingerichtet – bitte unter Einstellungen → E-Mail eintragen und die Test-E-Mail senden.'; }
+            return ['sent' => false, 'message' => $why];
         } catch (\Throwable $e) {
             error_log('[Mahnwesen] Erinnerung #' . $reminderId . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
             return ['sent' => false, 'message' => 'Fehler beim Erstellen/Senden (' . mb_substr($e->getMessage(), 0, 160) . ')'];
@@ -402,7 +404,9 @@ class ReminderDunningController extends Controller
                 $this->repo->markDunningSent($dunningId, $owner['email']);
                 return ['sent' => true, 'message' => ''];
             }
-            return ['sent' => false, 'message' => $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.'];
+            $why = $this->mailService->getLastError() ?: 'Der Mailserver hat die E-Mail nicht angenommen.';
+            if (!$this->mailService->usesSmtp()) { $why .= ' Hinweis: Es ist kein E-Mail-Server (SMTP) eingerichtet – bitte unter Einstellungen → E-Mail eintragen und die Test-E-Mail senden.'; }
+            return ['sent' => false, 'message' => $why];
         } catch (\Throwable $e) {
             error_log('[Mahnwesen] Mahnung #' . $dunningId . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
             return ['sent' => false, 'message' => 'Fehler beim Erstellen/Senden (' . mb_substr($e->getMessage(), 0, 160) . ')'];

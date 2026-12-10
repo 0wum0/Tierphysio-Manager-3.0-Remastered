@@ -112,18 +112,21 @@ class IntakeController extends Controller
 
         /* Einladungslink: /anmeldung/{slug}?invite={token} → gleicher voller Anmeldebogen, vorausgefüllt */
         $invite      = null;
+        $inviteNotice = '';
         $inviteToken = trim((string)($_GET['invite'] ?? ''));
         if ($inviteToken !== '') {
             $row = $this->findOpenInvite($inviteToken);
-            if (!$row || ($row['status'] ?? '') === 'abgelaufen' || (!empty($row['expires_at']) && strtotime((string)$row['expires_at']) < time())) {
-                $this->renderPublic('@patient-invite/invalid.twig', ['page_title' => 'Link ungültig', 'invite' => $row ?: null]);
-                return;
+            if (!$row) {
+                $inviteNotice = 'Dein persönlicher Einladungslink konnte nicht zugeordnet werden – das ist kein Problem: Du kannst dich hier ganz normal anmelden.';
+                error_log('[Einladung] Token nicht gefunden (slug=' . $slug . ', token=' . substr($inviteToken, 0, 8) . '…)');
+            } elseif (($row['status'] ?? '') === 'angenommen') {
+                $inviteNotice = 'Mit diesem Einladungslink wurde bereits eine Anmeldung abgeschickt. Möchtest du ein weiteres Tier anmelden, kannst du das hier tun.';
+            } elseif (($row['status'] ?? '') === 'abgelaufen' || (!empty($row['expires_at']) && strtotime((string)$row['expires_at']) < time())) {
+                $inviteNotice = 'Der Einladungslink ist abgelaufen – du kannst dich trotzdem direkt hier anmelden.';
+                $row = null;
+            } else {
+                $invite = $row;
             }
-            if (($row['status'] ?? '') === 'angenommen') {
-                $this->renderPublic('@patient-invite/already_used.twig', ['page_title' => 'Bereits registriert']);
-                return;
-            }
-            $invite = $row;
         }
 
         $this->ensureMigrations();
@@ -134,6 +137,7 @@ class IntakeController extends Controller
             'intake_slug'    => $slug,
             'invite'         => $invite,
             'invite_token'   => $invite ? $inviteToken : '',
+            'invite_notice'  => $inviteNotice,
             'form_key'       => $formDef['key'],
             'anamnese_title' => $formDef['title'],
             'anamnese_schema'=> $formDef['schema'],

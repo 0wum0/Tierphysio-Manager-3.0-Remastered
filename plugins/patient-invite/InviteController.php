@@ -97,7 +97,7 @@ class InviteController extends Controller
 
         /* Generate token + persist invite (bestehende Logik, unverändert) */
         $token     = bin2hex(random_bytes(32));
-        $expiresAt = date('Y-m-d H:i:s', strtotime('+7 days'));
+        $expiresAt = date('Y-m-d H:i:s', strtotime('+30 days'));
         $user      = $this->session->getUser();
 
         $inviteId = $this->repo->create([
@@ -304,17 +304,25 @@ class InviteController extends Controller
         $this->applyTenantContextForToken($token);
         $invite = $this->repo->findByToken($token);
 
-        /* Bereits verwendet → freundliche Seite „Bereits registriert“ statt „Link ungültig“ */
-        if ($invite && ($invite['status'] ?? '') === 'angenommen') {
-            $this->renderPublic('@patient-invite/already_used.twig', [
-                'page_title' => 'Bereits registriert',
-            ]);
-            return;
-        }
-
-        /* Expired or not found */
-        if (!$invite || !$this->repo->isTokenValid($token)) {
-            $this->renderPublic('@patient-invite/invalid.twig', [
+        /* Abgelaufen / unbekannt / bereits benutzt: Anmeldung wird NIE blockiert.
+           Ist die Praxis bekannt (tid oder gefundener Token), geht es auf den normalen
+           Anmeldebogen weiter – dort steht ein freundlicher Hinweis. */
+        $valid = $invite && $this->repo->isTokenValid($token) && ($invite['status'] ?? '') !== 'angenommen';
+        if (!$valid) {
+            $tidParam = trim((string)($_GET['tid'] ?? ''));
+            $known    = $tidParam !== '' || $invite;
+            if ($known) {
+                try {
+                    $dbX  = Application::getInstance()->getContainer()->get(Database::class);
+                    $slugX = \Plugins\PatientIntake\IntakeController::deriveSlugFromPrefix($dbX->getPrefix());
+                } catch (\Throwable) { $slugX = ''; }
+                if ($slugX !== '') {
+                    error_log('[Einladung] landing: Token nicht (mehr) gültig → normaler Anmeldebogen (token=' . substr($token, 0, 8) . '…, gefunden=' . ($invite ? 'ja:' . ($invite['status'] ?? '?') : 'nein') . ')');
+                    $this->redirect('/anmeldung/' . rawurlencode($slugX) . '?invite=' . rawurlencode($token));
+                    return;
+                }
+            }
+            $this->renderPublic($invite && ($invite['status'] ?? '') === 'angenommen' ? '@patient-invite/already_used.twig' : '@patient-invite/invalid.twig', [
                 'page_title' => 'Link ungültig',
                 'invite'     => $invite,
             ]);

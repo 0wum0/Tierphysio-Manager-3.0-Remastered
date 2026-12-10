@@ -107,3 +107,8 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
 ## Nachtrag 17 (03.12.): PDF-Schriftzüge getrennt + Demo-Fotos
 - Auftrag Florian: Schriftzüge pro Praxis trennen, bestehende nicht verlieren. Umgesetzt, Details in [[07-features/invoice-branding]]. Vorher geprüft: Server-`public/assets/img` = Git-Stand (keine Praxis-Uploads vorhanden, die verloren gehen könnten).
 - Demo-Praxis: 6 Tiere ohne Foto bekamen gemeinfreie Fotos (CC0/Public-Domain-Mark von Flickr, über Openverse gesucht), über die normale Upload-Funktion `/patienten/{id}/foto` hochgeladen. Wikimedia/Openverse drosseln Anfragen aus der Cloud schnell (429).
+
+## Nachtrag 14 (10.12.) – Einladungslink „ungültig", Mahnung-Anlage
+- Einladungslinks blockieren die Anmeldung nie mehr: unbekannt/abgelaufen/benutzt → normaler Anmeldebogen mit freundlichem Hinweis (`invite_notice`), Gültigkeit 30 statt 7 Tage, Landing leitet bei bekannter Praxis (`tid`) immer weiter, Grund wird mit `[Einladung]` geloggt.
+- Erinnerung/Mahnung: `created_by` wird NULL statt 0 (FK auf users), Anlage in try/catch mit klarer Meldung; Hinweis, wenn kein SMTP eingerichtet ist (`MailService::usesSmtp()`).
+- Offen: Datenschutzerklärung für Therapeuten – Text von Eileen liegt nicht vor; Standardtext ist nicht juristisch geprüft.

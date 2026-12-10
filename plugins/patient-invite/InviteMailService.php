@@ -39,7 +39,7 @@ class InviteMailService
         if ($note !== '') {
             $msg .= "\n\n💬 {$note}";
         }
-        $msg .= "\n\nKlicken Sie auf den folgenden Link, um Ihr Tier und sich selbst zu registrieren:\n👉 {$inviteUrl}\n\nDer Link ist 7 Tage gültig.";
+        $msg .= "\n\nKlicken Sie auf den folgenden Link, um Ihr Tier und sich selbst zu registrieren:\n👉 {$inviteUrl}\n\nDer Link ist 30 Tage gültig.";
 
         return 'https://wa.me/' . ltrim($phone, '+') . '?text=' . rawurlencode($msg);
     }

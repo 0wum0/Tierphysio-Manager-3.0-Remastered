@@ -828,6 +828,12 @@ HTML;
        MAILER FACTORY
     ══════════════════════════════════════════════════════════ */
 
+    /** true, wenn die Praxis einen eigenen SMTP-Server eingetragen hat */
+    public function usesSmtp(): bool
+    {
+        return trim((string)$this->settingsRepository->get('smtp_host', '')) !== '';
+    }
+
     private function createMailer(): PHPMailer
     {
         $mailer      = new PHPMailer(true);
