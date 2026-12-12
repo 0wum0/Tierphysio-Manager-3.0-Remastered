@@ -624,9 +624,11 @@
             </div>
             {% endif %}
             {% if flash.error is defined %}
-            <div class="alert alert-danger alert-dismissible d-flex align-items-center mb-3" role="alert" data-auto-dismiss="8000">
+            <div class="alert alert-danger alert-dismissible d-flex align-items-center mb-3" role="alert" data-auto-dismiss="20000">
                 <svg class="sa-icon sa-icon-danger me-2 flex-shrink-0"><use href="/themes/smart-tierphysio/icons/sprite.svg#alert-circle"></use></svg>
-                <span>{{ flash.error }}</span>
+                <span class="flex-grow-1">{{ flash.error }}</span>
+                <button type="button" class="btn btn-sm btn-outline-danger ms-2 flex-shrink-0 tp-report-flash" data-error="{{ flash.error|e('html_attr') }}"
+                        onclick="if(window.TPSupport&&window.TPSupport.reportError){window.TPSupport.reportError(this.getAttribute('data-error'));}">An Support senden</button>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Schließen"></button>
             </div>
             {% endif %}
@@ -1050,6 +1052,24 @@
             '</div>';
         toast.classList.add('tp-toast');
         if (notif.id) toast.dataset.toast = notif.id;
+
+        /* Fehler-Hinweise: Knopf „An Support senden“ – öffnet eine vorausgefüllte Fehlermeldung */
+        var isError = colorKey === 'error' || colorKey === 'danger' || notif.type === 'error' || notif.type === 'danger';
+        if (isError && notif.message && window.TPSupport && window.TPSupport.reportError) {
+            var rb = document.createElement('button');
+            rb.type = 'button';
+            rb.className = 'tp-report-btn';
+            rb.textContent = 'An Support senden';
+            rb.style.cssText = 'margin:.55rem 0 0 calc(34px + .6rem);background:' + c.bg + ';border:1px solid ' + c.border + ';color:' + c.text + ';border-radius:7px;font-size:.74rem;font-weight:600;padding:.28rem .7rem;cursor:pointer;';
+            rb.addEventListener('click', function (e) {
+                e.stopPropagation();
+                window.TPSupport.reportError(notif.message);
+                toast.style.opacity = '0';
+                setTimeout(function(){ if(toast.parentNode) toast.parentNode.removeChild(toast); }, 300);
+            });
+            toast.appendChild(rb);
+            if (ms > 0 && ms < 15000) ms = 15000;   /* genug Zeit zum Klicken */
+        }
 
         if (notif.url) {
             toast.addEventListener('click', function(e){

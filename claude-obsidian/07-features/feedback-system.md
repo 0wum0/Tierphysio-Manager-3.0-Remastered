@@ -172,3 +172,10 @@ Tests: `flutter_app/test/support_messenger_test.dart` (320/412/900 px, hell/dunk
 - [ ] Anhang-Preview im SaaS-Admin (derzeit nur externer Link)
 - [ ] `templates/layouts/base.twig` (Standard-Layout ohne Theme) auf `partials/support_messenger.twig` umstellen
 - [x] Praxis-App (Flutter): Support-Chat an neue Funktionen angleichen – erledigt 2026-12-08 (App 2.0.3, s. unten)
+
+## Fehler direkt an den Support senden (2026-12-12)
+- Jede **Fehler-Einblendung** (`showAppToast` mit type/color `error`/`danger`, auch Flash-Fehler als Toast) und die rote **Flash-Fehlerbox** (`flash.error` in `smart-tierphysio/layout.twig` und `layouts/base.twig`) haben den Knopf **„An Support senden“**.
+- Klick → `window.TPSupport.reportError(text)` (in `partials/support_messenger.twig`): öffnet „Neue Anfrage“ mit Art **Fehler**, Priorität **Hoch**, Betreff „Fehlermeldung: …“ und Nachricht mit Fehlertext, Seite und Zeitpunkt + „Was wollte ich gerade tun?“. Der Nutzer ergänzt und sendet; Screenshot kann angehängt werden.
+- Fehler-Toasts bleiben dafür mindestens 15 s sichtbar, die Flash-Fehlerbox 20 s.
+- Lokal getestet (Playwright): Toast-Knopf und Flash-Knopf öffnen das vorausgefüllte Formular, Absenden → 200, Eintrag in `feedback` mit type=bug, priority=high.
+- TODO: gleicher Knopf in den Apps (Fehler-SnackBars → Support-Chat vorausgefüllt).

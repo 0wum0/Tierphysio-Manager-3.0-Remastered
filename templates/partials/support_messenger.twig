@@ -689,7 +689,22 @@ body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
         bsModal.show();
         if (id) setTimeout(function () { where === 'news' ? openNewsThread(id) : openThread(id); }, 120);
     }
-    window.TPSupport = { open: openSupport };   /* z. B. TPSupport.open('new') aus anderen Seiten */
+    /* Fehlermeldung direkt als Support-Anfrage (Knopf „An Support senden“ an Fehler-Hinweisen).
+       Füllt Art = Fehler, Priorität = Hoch, Betreff und Nachricht vor – der Nutzer ergänzt nur noch. */
+    function reportError(errorText) {
+        var txt = String(errorText || '').trim().slice(0, 1500);
+        showTab(tabNew);
+        if (success.style.display === 'block') resetForm();
+        setRadio('type', 'bug'); setRadio('priority', 'high');
+        subjEl.value = 'Fehlermeldung: ' + (txt.replace(/\s+/g, ' ').slice(0, 70) || 'unbekannt') + (txt.length > 70 ? ' …' : '');
+        var when = new Date().toLocaleString('de-DE');
+        msgEl.value = 'Diese Fehlermeldung wurde angezeigt:\n„' + txt + '“\n\nSeite: ' + window.location.pathname + '\nZeitpunkt: ' + when +
+            '\n\nWas wollte ich gerade tun?\n';
+        updateTypeUi(); updateCount(); saveDraft();
+        openSupport('new');
+        setTimeout(function () { msgEl.focus(); try { msgEl.setSelectionRange(msgEl.value.length, msgEl.value.length); } catch (e) {} }, 250);
+    }
+    window.TPSupport = { open: openSupport, reportError: reportError };   /* z. B. TPSupport.open('new') aus anderen Seiten */
 
     fab.addEventListener('click', function () {
         if (urlInput) urlInput.value = window.location.pathname;
