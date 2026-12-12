@@ -112,3 +112,11 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
 - Einladungslinks blockieren die Anmeldung nie mehr: unbekannt/abgelaufen/benutzt → normaler Anmeldebogen mit freundlichem Hinweis (`invite_notice`), Gültigkeit 30 statt 7 Tage, Landing leitet bei bekannter Praxis (`tid`) immer weiter, Grund wird mit `[Einladung]` geloggt.
 - Erinnerung/Mahnung: `created_by` wird NULL statt 0 (FK auf users), Anlage in try/catch mit klarer Meldung; Hinweis, wenn kein SMTP eingerichtet ist (`MailService::usesSmtp()`).
 - Offen: Datenschutzerklärung für Therapeuten – Text von Eileen liegt nicht vor; Standardtext ist nicht juristisch geprüft.
+
+## Nachtrag 2026-12-12 – Erinnerung/Mahnung: „Duplicate entry '0' for key PRIMARY“ (Support #60)
+- **Ursache:** Bei der Pilotpraxis fehlt seit dem DB-Rücksprung (Okt. 2026) das `AUTO_INCREMENT` auf `id` in `{prefix}invoice_reminders` (vermutlich auch `invoice_dunnings`). Der erste Eintrag bekam id=0, jeder weitere scheiterte mit 1062.
+- **Fix:** `ReminderDunningRepository::insertRow()` prüft die `id`-Spalte (`SHOW COLUMNS … Extra`). Ohne AUTO_INCREMENT:
+  - keine Zeile mit id=0 → `ALTER TABLE … MODIFY id … AUTO_INCREMENT` (ändert keine Daten);
+  - Zeile mit id=0 vorhanden → Tabelle bleibt unverändert, neue Einträge bekommen `MAX(id)+1` explizit. Bestehende Einträge werden weder geändert noch gelöscht.
+- Lokal getestet (MariaDB): beide Fälle, Erinnerung + Mahnung.
+- **TODO:** Prüfen, ob nach dem Rücksprung weitere Tabellen dieser Praxis ohne AUTO_INCREMENT sind (Befundbögen haben eigenen Self-Heal) → generischer Check im Admin.

@@ -33,6 +33,59 @@ class ReminderDunningRepository
         }
     }
 
+
+    /** @var array<string,bool> */
+    private array $autoIncCache = [];
+
+    /**
+     * Nach dem Datenbank-Rücksprung fehlt bei manchen Praxen das AUTO_INCREMENT auf `id`
+     * (Tabelle aus einem Dump ohne Zähler angelegt). Dann bekommt jeder neue Eintrag id=0
+     * → „Duplicate entry '0' for key PRIMARY“ ab dem zweiten Eintrag.
+     * Reparatur: Zähler nur ergänzen, wenn KEINE Zeile mit id=0 existiert (dann ändert das
+     * keine Daten). Sonst bleibt die Tabelle, wie sie ist, und neue Einträge bekommen die ID
+     * MAX(id)+1 explizit – bestehende Einträge werden nie verändert oder gelöscht.
+     */
+    private function hasAutoIncrement(string $table): bool
+    {
+        if (isset($this->autoIncCache[$table])) { return $this->autoIncCache[$table]; }
+        $ok = true;
+        try {
+            $col = $this->db->fetch('SHOW COLUMNS FROM `' . $table . '` WHERE Field = \'id\'');
+            $ok = $col && stripos((string)($col['Extra'] ?? ''), 'auto_increment') !== false;
+            if (!$ok) {
+                $zero = $this->db->fetch('SELECT id FROM `' . $table . '` WHERE id = 0 LIMIT 1');
+                if (!$zero) {
+                    try {
+                        $this->db->execute('ALTER TABLE `' . $table . '` MODIFY `id` INT UNSIGNED NOT NULL AUTO_INCREMENT', []);
+                        $ok = true;
+                    } catch (\Throwable $e) {
+                        error_log('[Mahnwesen] AUTO_INCREMENT für ' . $table . ' nicht ergänzt: ' . $e->getMessage());
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[Mahnwesen] Spaltenprüfung ' . $table . ': ' . $e->getMessage());
+        }
+        return $this->autoIncCache[$table] = $ok;
+    }
+
+    /** INSERT mit Rückgabe der neuen ID – auch für Tabellen ohne AUTO_INCREMENT. */
+    private function insertRow(string $table, array $cols, array $values): int
+    {
+        $explicitId = null;
+        if (!$this->hasAutoIncrement($table)) {
+            $max = $this->db->fetch('SELECT COALESCE(MAX(id), 0) AS m FROM `' . $table . '`');
+            $explicitId = (int)($max['m'] ?? 0) + 1;
+            array_unshift($cols, 'id');
+            array_unshift($values, $explicitId);
+        }
+        $this->db->execute(
+            'INSERT INTO `' . $table . '` (' . implode(', ', $cols) . ') VALUES (' . implode(', ', array_fill(0, count($cols), '?')) . ')',
+            $values
+        );
+        return $explicitId ?? (int)$this->db->lastInsertId();
+    }
+
     /* ══════════════════════════════════════════════════════════
        REMINDERS
     ══════════════════════════════════════════════════════════ */
@@ -68,9 +121,9 @@ class ReminderDunningRepository
 
     public function createReminder(array $data): int
     {
-        $this->db->execute(
-            'INSERT INTO `' . $this->t('invoice_reminders') . '` (invoice_id, due_date, fee, notes, created_by)
-             VALUES (?, ?, ?, ?, ?)',
+        return $this->insertRow(
+            $this->t('invoice_reminders'),
+            ['invoice_id', 'due_date', 'fee', 'notes', 'created_by'],
             [
                 (int)$data['invoice_id'],
                 $data['due_date'] ?? null,
@@ -79,7 +132,6 @@ class ReminderDunningRepository
                 $this->safeCreatedBy($data['created_by'] ?? null),
             ]
         );
-        return (int)$this->db->lastInsertId();
     }
 
     public function markReminderSent(int $id, string $sentTo): void
@@ -179,9 +231,9 @@ class ReminderDunningRepository
 
     public function createDunning(array $data): int
     {
-        $this->db->execute(
-            'INSERT INTO `' . $this->t('invoice_dunnings') . '` (invoice_id, level, due_date, fee, notes, created_by)
-             VALUES (?, ?, ?, ?, ?, ?)',
+        return $this->insertRow(
+            $this->t('invoice_dunnings'),
+            ['invoice_id', 'level', 'due_date', 'fee', 'notes', 'created_by'],
             [
                 (int)$data['invoice_id'],
                 (int)($data['level'] ?? 1),
@@ -191,7 +243,6 @@ class ReminderDunningRepository
                 $this->safeCreatedBy($data['created_by'] ?? null),
             ]
         );
-        return (int)$this->db->lastInsertId();
     }
 
     public function markDunningSent(int $id, string $sentTo): void
