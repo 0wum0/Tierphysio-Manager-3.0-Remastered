@@ -110,6 +110,150 @@ class FeedbackController extends Controller
         ]);
     }
 
+    /**
+     * Support-Statistik: Eingang, Erledigung, offene Tickets im Verlauf, Status je Art,
+     * Störungen je Praxis, offene nach Priorität, Plattform, Reaktions-/Lösungszeiten.
+     * Zeitraum per ?range=30|90|365|all (Standard 90).
+     */
+    public function stats(array $params = []): void
+    {
+        $this->requireAuth();
+        $range  = in_array($_GET['range'] ?? '90', ['30', '90', '365', 'all'], true) ? ($_GET['range'] ?? '90') : '90';
+        $vis    = self::VISIBLE_SQL;
+        $typeSql = "COALESCE(NULLIF(f.type, ''), NULLIF(f.category, ''), 'other')";
+
+        $firstTs = $this->db->fetchColumn("SELECT MIN(f.created_at) FROM feedback f WHERE {$vis}");
+        $now     = new \DateTimeImmutable('now');
+        $from    = match ($range) {
+            '30'    => $now->modify('-30 days'),
+            '365'   => $now->modify('-365 days'),
+            'all'   => $firstTs ? new \DateTimeImmutable((string)$firstTs) : $now->modify('-30 days'),
+            default => $now->modify('-90 days'),
+        };
+        $fromSql = $from->format('Y-m-d 00:00:00');
+        $monthly = $range === '365' || ($range === 'all' && $from < $now->modify('-120 days'));
+
+        $rows = $this->db->fetchAll(
+            "SELECT f.id, f.created_at, f.resolved_at, COALESCE(f.status, 'open') AS status,
+                    COALESCE(f.priority, 'normal') AS priority, {$typeSql} AS t,
+                    COALESCE(NULLIF(f.platform, ''), 'web') AS platform,
+                    COALESCE(t.practice_name, f.tenant_name, 'Unbekannt') AS practice,
+                    (SELECT MIN(r.created_at) FROM feedback_replies r WHERE r.feedback_id = f.id AND r.sender_type = 'admin') AS first_reply
+             FROM feedback f LEFT JOIN tenants t ON t.id = f.tenant_id
+             WHERE {$vis}"
+        );
+
+        $isDone = fn(array $r) => in_array($r['status'], ['resolved', 'closed'], true);
+        $doneAt = function (array $r) use ($isDone): ?string {
+            return $isDone($r) ? ($r['resolved_at'] ?: null) : null;
+        };
+
+        /* ── Zeitachse (Wochen bzw. Monate) ── */
+        $buckets = [];
+        $cursor  = $monthly ? $from->modify('first day of this month')->setTime(0, 0) : $from->modify('monday this week')->setTime(0, 0);
+        while ($cursor <= $now) {
+            $next = $monthly ? $cursor->modify('+1 month') : $cursor->modify('+1 week');
+            $buckets[] = [
+                'label' => $monthly ? $this->monthLabel($cursor) : 'KW ' . $cursor->format('W') . ' (' . $cursor->format('d.m.') . ')',
+                'start' => $cursor->format('Y-m-d H:i:s'),
+                'end'   => $next->format('Y-m-d H:i:s'),
+                'in' => 0, 'bugs' => 0, 'done' => 0, 'open_end' => 0,
+            ];
+            $cursor = $next;
+        }
+
+        $kpi = ['reported' => 0, 'bugs' => 0, 'done_period' => 0, 'open' => 0, 'in_progress' => 0, 'done' => 0,
+                'bugs_open' => 0, 'critical_open' => 0];
+        $byType = []; $byPractice = []; $prioOpen = ['critical' => 0, 'high' => 0, 'normal' => 0, 'low' => 0];
+        $platform = []; $resolveHours = []; $replyHours = [];
+
+        foreach ($rows as $r) {
+            $created = (string)$r['created_at'];
+            $done    = $doneAt($r);
+            $inPeriod = $created >= $fromSql;
+            $st = $isDone($r) ? 'done' : ($r['status'] === 'in_progress' ? 'in_progress' : 'open');
+
+            /* Aktueller Stand (unabhängig vom Zeitraum) */
+            $kpi[$st]++;
+            if ($st !== 'done') {
+                $prioOpen[$r['priority']] = ($prioOpen[$r['priority']] ?? 0) + 1;
+                if ($r['t'] === 'bug') { $kpi['bugs_open']++; }
+                if ($r['priority'] === 'critical') { $kpi['critical_open']++; }
+            }
+
+            foreach ($buckets as &$b) {
+                if ($created >= $b['start'] && $created < $b['end']) {
+                    $b['in']++;
+                    if ($r['t'] === 'bug') { $b['bugs']++; }
+                }
+                if ($done && $done >= $b['start'] && $done < $b['end']) { $b['done']++; }
+                $endCut = min($b['end'], $now->format('Y-m-d H:i:s'));
+                if ($created < $endCut && (!$done || $done >= $endCut) && !($isDone($r) && !$done)) { $b['open_end']++; }
+            }
+            unset($b);
+
+            if ($done && $done >= $fromSql) { $kpi['done_period']++; }
+            if (!$inPeriod) { continue; }
+
+            $kpi['reported']++;
+            if ($r['t'] === 'bug') {
+                $kpi['bugs']++;
+                $byPractice[$r['practice']] ??= ['open' => 0, 'in_progress' => 0, 'done' => 0];
+                $byPractice[$r['practice']][$st]++;
+            }
+            $byType[$r['t']] ??= ['open' => 0, 'in_progress' => 0, 'done' => 0];
+            $byType[$r['t']][$st]++;
+            $platform[$r['platform']] = ($platform[$r['platform']] ?? 0) + 1;
+            if ($done) { $resolveHours[] = max(0, (strtotime($done) - strtotime($created)) / 3600); }
+            if ($r['first_reply']) { $replyHours[] = max(0, (strtotime((string)$r['first_reply']) - strtotime($created)) / 3600); }
+        }
+
+        $median = function (array $v): ?float {
+            if (!$v) { return null; }
+            sort($v); $n = count($v); $m = intdiv($n, 2);
+            return $n % 2 ? $v[$m] : ($v[$m - 1] + $v[$m]) / 2;
+        };
+
+        $typeLabels = ['bug' => 'Fehler / Störung', 'support' => 'Hilfe', 'question' => 'Frage', 'feature' => 'Wunsch',
+                       'praise' => 'Lob', 'other' => 'Sonstiges', 'broadcast' => 'Antwort auf Neuigkeit'];
+        uasort($byType, fn($a, $b) => array_sum($b) <=> array_sum($a));
+        uasort($byPractice, fn($a, $b) => array_sum($b) <=> array_sum($a));
+        $byPractice = array_slice($byPractice, 0, 8, true);
+        arsort($platform);
+        $platLabels = ['web' => 'Web', 'android' => 'Android', 'ios' => 'iOS'];
+
+        $this->render('admin/feedback/stats.twig', [
+            'page_title'  => 'Support-Statistik',
+            'range'       => $range,
+            'from'        => $from->format('d.m.Y'),
+            'monthly'     => $monthly,
+            'kpi'         => $kpi + [
+                'resolve_median_h' => $median($resolveHours),
+                'reply_median_h'   => $median($replyHours),
+                'resolve_count'    => count($resolveHours),
+                'reply_count'      => count($replyHours),
+                'total_all'        => count($rows),
+            ],
+            'timeline' => [
+                'labels'   => array_column($buckets, 'label'),
+                'in'       => array_column($buckets, 'in'),
+                'bugs'     => array_column($buckets, 'bugs'),
+                'done'     => array_column($buckets, 'done'),
+                'open_end' => array_column($buckets, 'open_end'),
+            ],
+            'by_type' => array_map(fn($k, $v) => ['key' => $k, 'label' => $typeLabels[$k] ?? $k] + $v + ['total' => array_sum($v)], array_keys($byType), $byType),
+            'by_practice' => array_map(fn($k, $v) => ['label' => $k] + $v + ['total' => array_sum($v)], array_keys($byPractice), $byPractice),
+            'prio_open' => $prioOpen,
+            'platform'  => array_map(fn($k, $v) => ['label' => $platLabels[$k] ?? ucfirst((string)$k), 'count' => $v], array_keys($platform), $platform),
+        ]);
+    }
+
+    private function monthLabel(\DateTimeImmutable $d): string
+    {
+        $m = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+        return $m[(int)$d->format('n') - 1] . ' ' . $d->format('Y');
+    }
+
     public function show(array $params = []): void
     {
         $this->requireAuth();

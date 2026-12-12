@@ -233,6 +233,7 @@ $router->get('/register/payment-success', function (array $params): void {
 
 // ── Feedback ────────────────────────────────────────────────────────────────
 $router->get('/admin/feedback',                    [FeedbackController::class, 'index']);
+$router->get('/admin/feedback/statistik',          [FeedbackController::class, 'stats']);
 $router->get('/admin/feedback/broadcast',          [FeedbackController::class, 'broadcast']);
 $router->post('/admin/feedback/broadcast',         [FeedbackController::class, 'broadcast']);
 $router->get('/admin/feedback/{id}',               [FeedbackController::class, 'show']);

@@ -179,3 +179,12 @@ Tests: `flutter_app/test/support_messenger_test.dart` (320/412/900 px, hell/dunk
 - Fehler-Toasts bleiben dafür mindestens 15 s sichtbar, die Flash-Fehlerbox 20 s.
 - Lokal getestet (Playwright): Toast-Knopf und Flash-Knopf öffnen das vorausgefüllte Formular, Absenden → 200, Eintrag in `feedback` mit type=bug, priority=high.
 - TODO: gleicher Knopf in den Apps (Fehler-SnackBars → Support-Chat vorausgefüllt).
+
+## Support-Statistik im SaaS-Admin (2026-12-12)
+- Route `GET /admin/feedback/statistik` → `FeedbackController::stats()` → `templates/admin/feedback/stats.twig`; Knopf 📊 im Kopf der Nachrichten-Liste.
+- Zeitraum `?range=30|90|365|all` (Standard 90; ab 12 Monaten monatlich, sonst wöchentlich). Ankündigungen ohne Praxis-Antwort zählen nicht (`VISIBLE_SQL`).
+- Kennzahlen „Aktueller Stand“: offen / in Bearbeitung / erledigt (resolved+closed) / offene Störungen (Art bug) + kritische.
+- Kennzahlen „Zeitraum“: gemeldet, davon Störungen, erledigt, Median erste Antwort (erste Admin-Antwort) und Median Lösungszeit (`resolved_at`).
+- Diagramme (Chart.js 4.4.3): gemeldet vs. erledigt je Woche/Monat (Tooltip „davon Störungen“), unerledigte Anfragen im Verlauf (Ende jedes Abschnitts), Status nach Art (gestapelt), Störungen nach Praxis (Top 8), unerledigte nach Dringlichkeit, Plattform; Tabelle „Übersicht nach Art“ als Textansicht.
+- Farben: Offen orange, In Bearbeitung blau, Erledigt aqua (Validator: alle Prüfungen bestanden, hell + dunkel; hell Kontrast-Warnung → Tabelle vorhanden). Hell/Dunkel wird an der echten Kartenfarbe erkannt (Admin setzt `data-bs-theme` nicht zuverlässig).
+- **Fix nebenbei:** `public/js/vendor/chart.umd.js` war durch `vendor/` in `saas-platform/.gitignore` nie im Repo → live 404, d. h. auch die Dashboard-Diagramme fehlten. Jetzt eingecheckt, `.gitignore` mit `!public/js/vendor/`.

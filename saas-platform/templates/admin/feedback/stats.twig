@@ -1,0 +1,239 @@
+{% extends 'layouts/base.twig' %}
+
+{% block content %}
+{% macro dur(h) %}{% if h is null %}–{% elseif h < 1 %}{{ (h * 60)|round }} Min.{% elseif h < 48 %}{{ h|round(1)|number_format(1, ',', '.') }} Std.{% else %}{{ (h / 24)|round(1)|number_format(1, ',', '.') }} Tage{% endif %}{% endmacro %}
+{% import _self as m %}
+<style>
+.sst-root { --s-open:#e76624; --s-prog:#338ced; --s-done:#00a888; --s-one:#9887ef; --s-in:#338ced; --s-out:#00a888; --s-surface: var(--bs-body-bg, #191919); }
+.sst-root.sst-light { --s-open:#f47230; --s-prog:#257de0; --s-done:#00b894; --s-one:#6a4ce2; --s-in:#257de0; --s-out:#00b894; }
+.sst-kpi .lbl { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.06em; color:var(--bs-secondary-color); }
+.sst-kpi .val { font-size:1.75rem; font-weight:700; line-height:1.15; margin-top:.25rem; color:var(--bs-emphasis-color); }
+.sst-kpi .sub { font-size:.75rem; color:var(--bs-secondary-color); margin-top:.2rem; }
+.sst-kpi .dot { display:inline-block; width:.6rem; height:.6rem; border-radius:50%; margin-right:.35rem; vertical-align:baseline; }
+.sst-card h6 { font-weight:700; margin:0; }
+.sst-card .hint { font-size:.75rem; color:var(--bs-secondary-color); }
+.sst-legend { display:flex; flex-wrap:wrap; gap:.4rem 1rem; font-size:.78rem; color:var(--bs-secondary-color); }
+.sst-legend span::before { content:''; display:inline-block; width:.7rem; height:.7rem; border-radius:3px; margin-right:.35rem; vertical-align:-1px; background:var(--c); }
+.sst-chart { position:relative; height:260px; }
+.sst-chart.tall { height:320px; }
+.sst-empty { display:flex; align-items:center; justify-content:center; height:100%; font-size:.85rem; color:var(--bs-secondary-color); }
+.sst-range .btn { font-size:.8rem; }
+.sst-table td, .sst-table th { font-size:.82rem; }
+</style>
+
+<div class="sst-root">
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3">
+    <div>
+        <a href="/admin/feedback" class="text-muted fs-xs text-decoration-none">← Zurück zu den Nachrichten</a>
+        <h5 class="fw-700 mb-0 mt-1">Support-Statistik</h5>
+        <div class="text-muted fs-xs">Zeitraum ab {{ from }} · Ankündigungen ohne Antwort einer Praxis sind nicht mitgezählt.</div>
+    </div>
+    <div class="btn-group sst-range" role="group" aria-label="Zeitraum">
+        {% for key, label in {'30':'30 Tage','90':'90 Tage','365':'12 Monate','all':'Gesamt'} %}
+        <a href="/admin/feedback/statistik?range={{ key }}" class="btn btn-sm {% if range == key %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
+        {% endfor %}
+    </div>
+</div>
+
+{# ── Kennzahlen ── #}
+<div class="text-muted fs-xs fw-700 text-uppercase mb-2" style="letter-spacing:.08em;">Aktueller Stand (alle Anfragen)</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl"><span class="dot" style="background:var(--s-open)"></span>Offen</div>
+        <div class="val">{{ kpi.open }}</div>
+        <div class="sub">noch nicht bearbeitet</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl"><span class="dot" style="background:var(--s-prog)"></span>In Bearbeitung</div>
+        <div class="val">{{ kpi.in_progress }}</div>
+        <div class="sub">beantwortet, noch nicht erledigt</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl"><span class="dot" style="background:var(--s-done)"></span>Erledigt</div>
+        <div class="val">{{ kpi.done }}</div>
+        <div class="sub">von {{ kpi.total_all }} Anfragen insgesamt{% if kpi.total_all > 0 %} · {{ (kpi.done / kpi.total_all * 100)|round }} %{% endif %}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl">🐛 Offene Störungen</div>
+        <div class="val {% if kpi.bugs_open > 0 %}text-danger{% endif %}">{{ kpi.bugs_open }}</div>
+        <div class="sub">{% if kpi.critical_open > 0 %}<strong class="text-danger">{{ kpi.critical_open }} kritisch</strong>{% else %}keine kritischen offen{% endif %}</div>
+    </div></div></div>
+</div>
+
+<div class="text-muted fs-xs fw-700 text-uppercase mb-2" style="letter-spacing:.08em;">Im gewählten Zeitraum</div>
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl">Gemeldet</div>
+        <div class="val">{{ kpi.reported }}</div>
+        <div class="sub">neue Anfragen seit {{ from }}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl">Davon Störungen</div>
+        <div class="val">{{ kpi.bugs }}</div>
+        <div class="sub">Art „Fehler“{% if kpi.reported > 0 %} · {{ (kpi.bugs / kpi.reported * 100)|round }} % aller Meldungen{% endif %}</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl">Erledigt</div>
+        <div class="val">{{ kpi.done_period }}</div>
+        <div class="sub">im Zeitraum abgeschlossen</div>
+    </div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 sst-kpi"><div class="card-body p-3">
+        <div class="lbl">Reaktionszeit (Median)</div>
+        <div class="val" style="font-size:1.35rem">{{ m.dur(kpi.reply_median_h) }}</div>
+        <div class="sub">bis zur ersten Antwort ({{ kpi.reply_count }}) · Lösung: {{ m.dur(kpi.resolve_median_h) }} ({{ kpi.resolve_count }})</div>
+    </div></div></div>
+</div>
+
+{# ── Diagramme ── #}
+<div class="row g-3 mb-3">
+    <div class="col-lg-7"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div><h6>Gemeldet und erledigt</h6><div class="hint">Anzahl je {{ monthly ? 'Monat' : 'Woche' }}</div></div>
+            <div class="sst-legend"><span style="--c:var(--s-in)">Gemeldet</span><span style="--c:var(--s-out)">Erledigt</span></div>
+        </div>
+        <div class="sst-chart"><canvas id="chFlow" role="img" aria-label="Gemeldete und erledigte Anfragen je Zeitabschnitt"></canvas></div>
+    </div></div></div>
+    <div class="col-lg-5"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="mb-2"><h6>Unerledigte Anfragen im Verlauf</h6><div class="hint">Offen + in Bearbeitung am Ende jeder {{ monthly ? 'Monats' : 'Woche' }}</div></div>
+        <div class="sst-chart"><canvas id="chBacklog" role="img" aria-label="Unerledigte Anfragen im Verlauf"></canvas></div>
+    </div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div><h6>Status nach Art</h6><div class="hint">Meldungen im Zeitraum, heutiger Status</div></div>
+            <div class="sst-legend"><span style="--c:var(--s-open)">Offen</span><span style="--c:var(--s-prog)">In Bearbeitung</span><span style="--c:var(--s-done)">Erledigt</span></div>
+        </div>
+        <div class="sst-chart">{% if by_type %}<canvas id="chType" role="img" aria-label="Status nach Art der Anfrage"></canvas>{% else %}<div class="sst-empty">Keine Meldungen im Zeitraum</div>{% endif %}</div>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
+            <div><h6>Störungen nach Praxis</h6><div class="hint">Top 8 nach Anzahl Fehlermeldungen im Zeitraum</div></div>
+            <div class="sst-legend"><span style="--c:var(--s-open)">Offen</span><span style="--c:var(--s-prog)">In Bearbeitung</span><span style="--c:var(--s-done)">Erledigt</span></div>
+        </div>
+        <div class="sst-chart">{% if by_practice %}<canvas id="chPractice" role="img" aria-label="Störungen nach Praxis"></canvas>{% else %}<div class="sst-empty">Keine Störungen im Zeitraum 🎉</div>{% endif %}</div>
+    </div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="mb-2"><h6>Unerledigte nach Dringlichkeit</h6><div class="hint">Offen + in Bearbeitung, alle Zeiträume</div></div>
+        <div class="sst-chart" style="height:200px"><canvas id="chPrio" role="img" aria-label="Unerledigte Anfragen nach Dringlichkeit"></canvas></div>
+    </div></div></div>
+    <div class="col-lg-6"><div class="card h-100 sst-card"><div class="card-body p-3">
+        <div class="mb-2"><h6>Gemeldet über</h6><div class="hint">Plattform der Meldungen im Zeitraum</div></div>
+        <div class="sst-chart" style="height:200px">{% if platform %}<canvas id="chPlatform" role="img" aria-label="Meldungen nach Plattform"></canvas>{% else %}<div class="sst-empty">Keine Meldungen im Zeitraum</div>{% endif %}</div>
+    </div></div></div>
+</div>
+
+{# ── Tabelle (auch als Textansicht der Diagramme) ── #}
+<div class="card sst-card mb-4"><div class="card-body p-3">
+    <h6 class="mb-2">Übersicht nach Art</h6>
+    <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0 sst-table">
+        <thead><tr><th>Art</th><th class="text-end">Gemeldet</th><th class="text-end">Offen</th><th class="text-end">In Bearbeitung</th><th class="text-end">Erledigt</th><th class="text-end">Erledigt %</th></tr></thead>
+        <tbody>
+        {% for t in by_type %}
+            <tr><td>{{ t.label }}</td><td class="text-end">{{ t.total }}</td><td class="text-end">{{ t.open }}</td><td class="text-end">{{ t.in_progress }}</td><td class="text-end">{{ t.done }}</td><td class="text-end">{{ t.total ? (t.done / t.total * 100)|round : 0 }} %</td></tr>
+        {% else %}
+            <tr><td colspan="6" class="text-muted">Keine Meldungen im Zeitraum.</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div></div>
+</div>
+
+<script src="/js/vendor/chart.umd.js?v=4.4.3"></script>
+<script>
+(function () {
+    if (typeof Chart === 'undefined') {
+        document.querySelectorAll('.sst-root canvas').forEach(function (c) {
+            var d = document.createElement('div'); d.className = 'sst-empty'; d.textContent = 'Diagramm konnte nicht geladen werden – Zahlen siehe Tabelle.'; c.replaceWith(d);
+        });
+        return;
+    }
+    var root = document.querySelector('.sst-root');
+    /* Hell/Dunkel an der tatsächlichen Kartenfarbe erkennen (Admin-Themes setzen kein einheitliches Attribut) */
+    var light = (function () {
+        var m = (getComputedStyle(document.querySelector('.sst-root .card') || document.body).backgroundColor || '').match(/\d+(\.\d+)?/g);
+        if (!m || m.length < 3) return document.documentElement.getAttribute('data-bs-theme') !== 'dark';
+        return (0.2126 * m[0] + 0.7152 * m[1] + 0.0722 * m[2]) > 140;
+    })();
+    root.classList.toggle('sst-light', light);
+    var cs = getComputedStyle(root);
+    var v = function (n) { return cs.getPropertyValue(n).trim(); };
+    var GRID = light ? '#e2e8f0' : 'rgba(148,163,184,.14)';
+    var SURFACE = getComputedStyle(document.querySelector('.card') || document.body).backgroundColor || (light ? '#fff' : '#191919');
+    Chart.defaults.color = light ? '#475569' : '#94a3b8';
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.font.size = 11;
+
+    var C = { open: v('--s-open'), prog: v('--s-prog'), done: v('--s-done'), one: v('--s-one'), inn: v('--s-in'), out: v('--s-out') };
+    var tl = {{ timeline|json_encode|raw }};
+    var byType = {{ by_type|json_encode|raw }};
+    var byPractice = {{ by_practice|json_encode|raw }};
+    var prio = {{ prio_open|json_encode|raw }};
+    var platform = {{ platform|json_encode|raw }};
+
+    var tooltip = { mode: 'index', intersect: false, padding: 10, boxPadding: 4, usePointStyle: true };
+    var intAxis = { beginAtZero: true, grid: { color: GRID }, border: { display: false }, ticks: { precision: 0 } };
+    var catAxis = { grid: { display: false }, border: { color: GRID } };
+    var bar = function (label, data, color, stack) {
+        return { label: label, data: data, backgroundColor: color, borderColor: SURFACE, borderWidth: { top: 0, bottom: 0, left: 1, right: 1 },
+                 borderRadius: 4, borderSkipped: 'start', maxBarThickness: 22, stack: stack };
+    };
+    var noLegend = { legend: { display: false } };
+
+    new Chart(document.getElementById('chFlow'), {
+        type: 'bar',
+        data: { labels: tl.labels, datasets: [bar('Gemeldet', tl['in'], C.inn), bar('Erledigt', tl.done, C.out)] },
+        options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+            plugins: Object.assign({}, noLegend, { tooltip: Object.assign({}, tooltip, { callbacks: {
+                afterBody: function (items) { var i = items[0].dataIndex; return tl.bugs[i] ? 'davon Störungen: ' + tl.bugs[i] : ''; } } }) }),
+            scales: { x: Object.assign({}, catAxis, { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 12 } }), y: intAxis } }
+    });
+
+    new Chart(document.getElementById('chBacklog'), {
+        type: 'line',
+        data: { labels: tl.labels, datasets: [{ label: 'Unerledigt', data: tl.open_end, borderColor: C.one, backgroundColor: C.one,
+            borderWidth: 2, cubicInterpolationMode: 'monotone', pointRadius: tl.labels.length > 20 ? 0 : 3, pointHoverRadius: 5, fill: false }] },
+        options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+            plugins: Object.assign({}, noLegend, { tooltip: tooltip }),
+            scales: { x: Object.assign({}, catAxis, { ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 12 } }), y: intAxis } }
+    });
+
+    function stacked(id, rows) {
+        var el = document.getElementById(id); if (!el || !rows.length) return;
+        el.parentNode.style.height = Math.max(180, rows.length * 34 + 50) + 'px';
+        new Chart(el, {
+            type: 'bar',
+            data: { labels: rows.map(function (r) { return r.label; }), datasets: [
+                bar('Offen', rows.map(function (r) { return r.open; }), C.open, 's'),
+                bar('In Bearbeitung', rows.map(function (r) { return r.in_progress; }), C.prog, 's'),
+                bar('Erledigt', rows.map(function (r) { return r.done; }), C.done, 's')
+            ] },
+            options: { indexAxis: 'y', maintainAspectRatio: false, interaction: { mode: 'index', axis: 'y', intersect: false },
+                plugins: Object.assign({}, noLegend, { tooltip: Object.assign({}, tooltip, { callbacks: {
+                    footer: function (items) { var s = 0; items.forEach(function (i) { s += i.parsed.x; }); return 'Gesamt: ' + s; } } }) }),
+                scales: { x: Object.assign({}, intAxis, { stacked: true }), y: Object.assign({}, catAxis, { stacked: true }) } }
+        });
+    }
+    stacked('chType', byType);
+    stacked('chPractice', byPractice);
+
+    function single(id, labels, data, color) {
+        var el = document.getElementById(id); if (!el) return;
+        new Chart(el, {
+            type: 'bar',
+            data: { labels: labels, datasets: [Object.assign(bar('Anzahl', data, color), { maxBarThickness: 40 })] },
+            options: { maintainAspectRatio: false, plugins: Object.assign({}, noLegend, { tooltip: Object.assign({}, tooltip, { mode: 'nearest', intersect: false }) }),
+                scales: { x: catAxis, y: intAxis } }
+        });
+    }
+    single('chPrio', ['Kritisch', 'Hoch', 'Normal', 'Niedrig'], [prio.critical || 0, prio.high || 0, prio.normal || 0, prio.low || 0], C.one);
+    single('chPlatform', platform.map(function (p) { return p.label; }), platform.map(function (p) { return p.count; }), C.inn);
+})();
+</script>
+{% endblock %}
