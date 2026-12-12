@@ -146,11 +146,86 @@ class Database
         return $pdo;
     }
 
+    /** Explizit vergebene ID der letzten selbstgeheilten INSERT-Anweisung (sonst null). */
+    private ?int $healedInsertId = null;
+
     public function query(string $sql, array $params = []): PDOStatement
     {
+        $this->healedInsertId = null;
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params);
+        try {
+            $stmt->execute($params);
+        } catch (\PDOException $e) {
+            $healed = $this->healMissingAutoIncrement($sql, $params, $e);
+            if ($healed === null) { throw $e; }
+            return $healed;
+        }
         return $stmt;
+    }
+
+    /**
+     * SELF-HEAL: Tabelle ohne AUTO_INCREMENT auf `id` (z. B. nach einer Wiederherstellung
+     * aus einem Dump). Erkennt „Duplicate entry '0' for key PRIMARY“ (1062) bzw.
+     * „Field 'id' doesn't have a default value“ (1364) bei einem einzeiligen INSERT ohne id
+     * und repariert sofort, damit die Aktion des Nutzers gleich klappt:
+     *  - keine Zeile mit id=0 und keine offene Transaktion → AUTO_INCREMENT ergänzen
+     *    (reine Strukturänderung, Daten bleiben unverändert) und INSERT wiederholen;
+     *  - sonst → INSERT mit expliziter id = MAX(id)+1 wiederholen.
+     * Bestehende Zeilen werden nie geändert oder gelöscht. Gibt null zurück, wenn der Fehler
+     * nicht dieser Fall ist (dann wird die ursprüngliche Ausnahme geworfen).
+     */
+    private function healMissingAutoIncrement(string $sql, array $params, \PDOException $e): ?PDOStatement
+    {
+        $code = (int)($e->errorInfo[1] ?? 0);
+        $msg  = $e->getMessage();
+        $isZeroDup  = $code === 1062 && preg_match("/Duplicate entry '0' for key '([\\w]+\\.)?PRIMARY'/i", $msg);
+        $isNoDefault = $code === 1364 && stripos($msg, "Field 'id'") !== false;
+        if (!$isZeroDup && !$isNoDefault) { return null; }
+
+        if (!preg_match('/^\\s*INSERT\\s+(IGNORE\\s+)?INTO\\s+`?([A-Za-z0-9_]+)`?\\s*\\(([^)]*)\\)\\s*VALUES\\s*\\((.*)\\)\\s*;?\\s*$/is', $sql, $m)) {
+            return null;
+        }
+        [, $ignore, $table, $colList, $valList] = $m;
+        $cols = array_map(fn($c) => strtolower(trim($c, " `\t\n\r")), explode(',', $colList));
+        if (in_array('id', $cols, true) || preg_match('/\\)\\s*,\\s*\\(/', $valList)) { return null; }
+
+        try {
+            $col = $this->pdo->query('SHOW COLUMNS FROM `' . $table . "` WHERE Field = 'id'")->fetch(PDO::FETCH_ASSOC);
+            if (!$col || stripos((string)($col['Extra'] ?? ''), 'auto_increment') !== false) { return null; }
+            if (!preg_match('/int/i', (string)$col['Type'])) { return null; }
+
+            $hasZero = (bool)$this->pdo->query('SELECT 1 FROM `' . $table . '` WHERE id = 0 LIMIT 1')->fetchColumn();
+            if (!$hasZero && !$this->pdo->inTransaction()) {
+                $altered = false;
+                try {
+                    $this->pdo->exec('ALTER TABLE `' . $table . '` MODIFY `id` ' . $col['Type'] . ' NOT NULL AUTO_INCREMENT');
+                    $altered = true;
+                    error_log('[DB-Self-Heal] AUTO_INCREMENT für ' . $table . ' ergänzt');
+                } catch (\Throwable $alterError) {
+                    // z. B. id wird von Fremdschlüsseln referenziert → explizite ID unten
+                    error_log('[DB-Self-Heal] ALTER ' . $table . ' nicht möglich: ' . $alterError->getMessage());
+                }
+                if ($altered) {
+                    $stmt = $this->pdo->prepare($sql);
+                    $stmt->execute($params);
+                    return $stmt;
+                }
+            }
+
+            $next  = (int)$this->pdo->query('SELECT COALESCE(MAX(id), 0) + 1 FROM `' . $table . '`')->fetchColumn();
+            $named = $params !== [] && !array_is_list($params);
+            $ph    = $named ? ':__heal_id' : '?';
+            $sql2  = 'INSERT ' . ($ignore ? 'IGNORE ' : '') . 'INTO `' . $table . '` (`id`, ' . $colList . ') VALUES (' . $ph . ', ' . $valList . ')';
+            $params2 = $named ? ([':__heal_id' => $next] + $params) : array_merge([$next], $params);
+            $stmt = $this->pdo->prepare($sql2);
+            $stmt->execute($params2);
+            $this->healedInsertId = $next;
+            error_log('[DB-Self-Heal] ' . $table . ' ohne AUTO_INCREMENT (Zeile id=0 vorhanden) – neue Zeile mit id ' . $next);
+            return $stmt;
+        } catch (\Throwable $healError) {
+            error_log('[DB-Self-Heal] ' . $table . ' fehlgeschlagen: ' . $healError->getMessage());
+            return null;
+        }
     }
 
     public function fetch(string $sql, array $params = []): array|false
@@ -188,7 +263,7 @@ class Database
     public function insert(string $sql, array $params = []): string
     {
         $stmt = $this->query($sql, $params);
-        $id   = $this->pdo->lastInsertId();
+        $id   = $this->healedInsertId !== null ? (string)$this->healedInsertId : $this->pdo->lastInsertId();
         $stmt->closeCursor();
 
         // Fallback: some MySQL/PDO configs on shared hosting return "0"
@@ -252,6 +327,7 @@ class Database
 
     public function lastInsertId(): string
     {
+        if ($this->healedInsertId !== null) { return (string)$this->healedInsertId; }
         return $this->pdo->lastInsertId();
     }
 

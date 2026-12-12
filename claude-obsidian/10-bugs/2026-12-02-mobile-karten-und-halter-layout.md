@@ -119,4 +119,9 @@ Feste Pixelbreiten in Flex-Layouts nie mit `min-width:0` kombinieren, ohne dass 
   - keine Zeile mit id=0 → `ALTER TABLE … MODIFY id … AUTO_INCREMENT` (ändert keine Daten);
   - Zeile mit id=0 vorhanden → Tabelle bleibt unverändert, neue Einträge bekommen `MAX(id)+1` explizit. Bestehende Einträge werden weder geändert noch gelöscht.
 - Lokal getestet (MariaDB): beide Fälle, Erinnerung + Mahnung.
-- **TODO:** Prüfen, ob nach dem Rücksprung weitere Tabellen dieser Praxis ohne AUTO_INCREMENT sind (Befundbögen haben eigenen Self-Heal) → generischer Check im Admin.
+- **Generischer Self-Heal (gleicher Tag):** `Database::query()` fängt bei JEDEM einzeiligen `INSERT … (cols) VALUES (…)` ohne `id` die Fehler 1062 „Duplicate entry '0' for key PRIMARY“ und 1364 „Field 'id' doesn't have a default value“ ab und repariert sofort, die Aktion des Nutzers klappt im selben Klick:
+  - keine Zeile id=0, keine offene Transaktion → `ALTER … MODIFY id <Typ> NOT NULL AUTO_INCREMENT`, INSERT wiederholen (scheitert ALTER z. B. wegen Fremdschlüsseln → explizite ID);
+  - sonst → INSERT mit `id = MAX(id)+1` wiederholen; `insert()`/`lastInsertId()` liefern diese ID.
+  - Nie werden bestehende Zeilen geändert/gelöscht. Andere Duplikat-Fehler (z. B. UNIQUE) bleiben unverändert Fehler. Log-Präfix `[DB-Self-Heal]`.
+  - Grenze: Leere Tabelle ohne AUTO_INCREMENT im nicht-strikten Modus → der allererste INSERT bekommt still id=0 (kein Fehler, nichts abzufangen); ab dem zweiten greift der Heal.
+  - Lokal getestet: strikt/nicht-strikt, mit/ohne Zeile 0, benannte und ?-Parameter, Transaktion, normaler UNIQUE-Fehler.
