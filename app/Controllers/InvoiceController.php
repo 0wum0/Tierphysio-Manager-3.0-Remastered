@@ -427,12 +427,40 @@ class InvoiceController extends Controller
             ? $this->resolvePaidAt((string)$this->post('paid_at', ''))
             : null;
 
+        /* War die Rechnung schon bezahlt, wird nur Zahlungsart/-datum korrigiert (z. B. Überweisung → Bar):
+           keine zweite Benachrichtigung, kein doppelter Verlaufseintrag. */
+        $wasPaid = ($invoice['status'] ?? '') === 'paid';
+        $oldVia  = (string)($invoice['payment_method'] ?? 'rechnung');
+
         $this->invoiceService->updateStatus((int)$params['id'], $status, $paidAt);
 
         /* Zahlungsart beim Zahlungseingang: „bar“ verbucht die Rechnung bei Barzahlungen (ohne Storno) */
         $paidVia = (string)$this->post('payment_method', '');
         if ($status === 'paid' && in_array($paidVia, ['rechnung', 'bar'], true)) {
             $this->invoiceService->setPaymentMethod((int)$params['id'], $paidVia);
+        }
+
+        if ($wasPaid && $status === 'paid') {
+            $viaLabel = fn(string $v) => $v === 'bar' ? 'bar' : 'per Überweisung';
+            $newVia   = in_array($paidVia, ['rechnung', 'bar'], true) ? $paidVia : $oldVia;
+            if ($newVia !== $oldVia && $invoice['patient_id']) {
+                try {
+                    $this->patientService->addTimelineEntry([
+                        'patient_id'   => (int)$invoice['patient_id'],
+                        'type'         => 'payment',
+                        'title'        => 'Rechnung ' . ($invoice['invoice_number'] ?? '') . ': Zahlungsart geändert',
+                        'content'      => 'Zahlung jetzt ' . $viaLabel($newVia) . ' verbucht (vorher ' . $viaLabel($oldVia) . '), Zahlungseingang ' . date('d.m.Y', strtotime((string)$paidAt)) . '.',
+                        'status_badge' => 'bezahlt',
+                        'entry_date'   => date('Y-m-d H:i:s'),
+                        'user_id'      => (int)$this->session->get('user_id'),
+                    ]);
+                } catch (\Throwable) {}
+            }
+            $this->session->flash('paid', $newVia === 'bar'
+                ? '💶 Zahlung als Barzahlung verbucht (Quittung/Kassenbuch).'
+                : '✅ Zahlung als Überweisung verbucht.');
+            $this->redirect("/rechnungen/{$params['id']}");
+            return;
         }
 
         /* ── Push-Notification: Besitzer bei Statusänderung / Bezahlung ── */

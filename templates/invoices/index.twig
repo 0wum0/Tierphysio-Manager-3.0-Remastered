@@ -66,15 +66,33 @@
                     {# Status ändern — nur für nicht gesperrte Rechnungen #}
                     {% set _isLocked = invoice.status in ['cancelled', 'cancellation'] or (invoice.invoice_type ?? 'normal') == 'cancellation' %}
                     {% if not _isLocked %}
-                    <form action="/rechnungen/{{ invoice.id }}/status" method="POST" class="flex gap-2 items-center">
+                    <form action="/rechnungen/{{ invoice.id }}/status" method="POST" class="tp-inv-status-form" style="margin:0;">
                         <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                        <select name="status" class="form-control" style="flex:1;font-size:0.85rem;">
+                        <div class="flex gap-2 items-center">
+                        <select name="status" class="form-control tp-inv-status" style="flex:1;font-size:0.85rem;">
                             <option value="draft"   {{ invoice.status == 'draft'   ? 'selected' : '' }}>{{ t('invoices.status_draft') }}</option>
                             <option value="open"    {{ invoice.status == 'open'    ? 'selected' : '' }}>{{ t('invoices.status_open') }}</option>
                             <option value="paid"    {{ invoice.status == 'paid'    ? 'selected' : '' }}>{{ t('invoices.status_paid') }}</option>
                             <option value="overdue" {{ invoice.status == 'overdue' ? 'selected' : '' }}>{{ t('invoices.status_overdue') }}</option>
                         </select>
                         <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Status speichern</button>
+                        </div>
+                        {# Beim Zahlungseingang: Zahlungsart + Datum – auch nachträglich änderbar (z. B. Überweisung → Bar) #}
+                        <div class="tp-inv-paid-wrap form-grid form-grid-2" style="gap:.6rem;margin-top:.6rem;display:{{ invoice.status == 'paid' ? 'grid' : 'none' }};">
+                            <div>
+                                <label class="text-xs text-muted" style="display:block;margin-bottom:.2rem;">Bezahlt per</label>
+                                <select name="payment_method" class="form-control" style="font-size:0.85rem;">
+                                    <option value="rechnung" {{ (invoice.payment_method ?? 'rechnung') != 'bar' ? 'selected' : '' }}>Überweisung (Rechnung)</option>
+                                    <option value="bar" {{ (invoice.payment_method ?? '') == 'bar' ? 'selected' : '' }}>Bar</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-xs text-muted" style="display:block;margin-bottom:.2rem;">Zahlungseingang am</label>
+                                <input type="date" name="paid_at" class="form-control" style="font-size:0.85rem;"
+                                       value="{{ invoice.paid_at ? invoice.paid_at|date('Y-m-d') : 'now'|date('Y-m-d') }}" max="{{ 'now'|date('Y-m-d') }}">
+                            </div>
+                            <div class="text-xs text-muted" style="grid-column:1/-1;">„Bar“ verbucht die Rechnung bei den Barzahlungen (Kassenbuch) – ohne Storno, die Rechnungsnummer bleibt.</div>
+                        </div>
                     </form>
                     {% endif %}
 
@@ -1014,6 +1032,12 @@
         sel.style.fontWeight    = '600';
     }
 
+    /* Status-Formular im Rechnungs-Fenster: bei „Bezahlt“ Zahlungsart + Datum einblenden */
+    document.querySelectorAll('.tp-inv-status-form').forEach(function (f) {
+        var st = f.querySelector('.tp-inv-status'), wrap = f.querySelector('.tp-inv-paid-wrap');
+        if (st && wrap) st.addEventListener('change', function () { wrap.style.display = st.value === 'paid' ? 'grid' : 'none'; });
+    });
+
     document.querySelectorAll('.invoice-status-select').forEach(function (sel) {
         applySelectStyle(sel, sel.dataset.current);
 
@@ -1021,6 +1045,20 @@
             var invoiceId  = sel.dataset.invoiceId;
             var newStatus  = sel.value;
             var prevStatus = sel.dataset.current;
+
+            /* „Bezahlt“ braucht Zahlungsart (Überweisung/Bar) und Datum → im Rechnungs-Fenster abfragen */
+            if (newStatus === 'paid') {
+                var modalEl = document.getElementById('modal-invoice-' + invoiceId);
+                var form = modalEl && modalEl.querySelector('.tp-inv-status-form');
+                if (form && typeof bootstrap !== 'undefined') {
+                    sel.value = prevStatus; applySelectStyle(sel, prevStatus);
+                    var st = form.querySelector('.tp-inv-status'), wrap = form.querySelector('.tp-inv-paid-wrap');
+                    st.value = 'paid'; if (wrap) wrap.style.display = 'grid';
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                    setTimeout(function () { var pm = form.querySelector('[name="payment_method"]'); if (pm) pm.focus(); }, 350);
+                    return;
+                }
+            }
 
             applySelectStyle(sel, newStatus);
             sel.disabled = true;
