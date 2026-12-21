@@ -52,6 +52,8 @@ class ServiceProvider
          * sonst matcht der Router die Danke-Route auf den Slug-Parameter. */
         $router->get('/anmeldung/{slug}/danke', [IntakeController::class, 'thankYou'], []);
         $router->get('/anmeldung/{slug}/datenschutz', [IntakeController::class, 'privacy'], []);
+        /* Fester öffentlicher Datenschutz-Link je Praxis (auch für Homepage, Ausdrucke, Formulare) */
+        $router->get('/datenschutz/{slug}',           [IntakeController::class, 'privacy'], []);
         $router->get('/anmeldung/{slug}',       [IntakeController::class, 'form'],     []);
         $router->post('/anmeldung/{slug}',      [IntakeController::class, 'submit'],   []);
 

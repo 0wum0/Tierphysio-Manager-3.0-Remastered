@@ -41,7 +41,7 @@
     {% endif %}
 
     <p class="noprint" style="margin-top:2rem;">
-        <a href="/anmeldung/{{ intake_slug }}">← Zur Anmeldung</a> ·
+        {% if from_intake ?? true %}<a href="/anmeldung/{{ intake_slug }}">← Zur Anmeldung</a> ·{% endif %}
         <a href="#" onclick="window.print();return false;">Drucken / als PDF speichern</a>
     </p>
 </div>

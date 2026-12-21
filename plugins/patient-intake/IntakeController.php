@@ -79,13 +79,21 @@ class IntakeController extends Controller
     public function privacy(array $params = []): void
     {
         $slug = (string)($params['slug'] ?? '');
+        /* Aufruf über /datenschutz/{kennung} (nicht über den Anmeldelink) → kein „Zur Anmeldung“-Link */
+        $fromIntake = str_starts_with((string)parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH), '/anmeldung/');
         if ($slug === '' || !$this->applyTenantContextFromSlug($slug)) {
+            if (!$fromIntake) {
+                /* Unbekannte Praxis: NIE einen (fremden) Text zeigen → neutraler Hinweis */
+                header('Location: /datenschutz', true, 302);
+                exit;
+            }
             $this->renderPublic('@patient-intake/invalid_slug.twig', ['page_title' => 'Anmeldelink ungültig']);
             return;
         }
         $this->renderPublic('@patient-intake/privacy.twig', array_merge([
-            'page_title'  => 'Datenschutzerklärung',
-            'intake_slug' => $slug,
+            'page_title'   => 'Datenschutzerklärung',
+            'intake_slug'  => $slug,
+            'from_intake'  => $fromIntake,
         ], $this->privacyVars()));
     }
 

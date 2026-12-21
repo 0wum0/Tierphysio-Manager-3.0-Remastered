@@ -399,60 +399,53 @@ $router->get('/dashboard/chart-data', [DashboardController::class, 'chartData'],
 $router->post('/api/dashboard/layout', [DashboardController::class, 'saveLayout'], ['auth']);
 $router->get('/api/dashboard/layout', [DashboardController::class, 'loadLayout'], ['auth']);
 
-$router->get('/datenschutz', function() use ($router) {
-    $app = \App\Core\Application::getInstance();
-    $settingsService = $app->getContainer()->get(\App\Services\SettingsService::class);
-    $settings = $settingsService->all();
+/* Datenschutzerklärung — IMMER die der passenden Praxis (jede Praxis hat ihren eigenen Text).
+ * app.therapano.de wird von allen Praxen geteilt: ohne Login/Kennung ist die Praxis unbekannt,
+ * dann wird KEIN Praxis-Text gezeigt (sonst könnte eine fremde Praxis erscheinen), sondern ein Hinweis.
+ *  - eingeloggt             → Weiterleitung auf /datenschutz/{kennung} der eigenen Praxis
+ *  - ?praxis={kennung}      → Weiterleitung auf /datenschutz/{kennung}
+ *  - sonst                  → neutraler Hinweis
+ * Die Seite selbst: /datenschutz/{kennung} (plugins/patient-intake, IntakeController::privacy). */
+$router->get('/datenschutz', function () {
+    $app     = \App\Core\Application::getInstance();
+    $session = $app->getContainer()->get(\App\Core\Session::class);
 
-    // Get GDPR text from settings
-    $gdprText = $settings['gdpr_text'] ?? '';
+    $slug = strtolower(trim((string)($_GET['praxis'] ?? '')));
+    if ($slug === '' && $session->isLoggedIn()) {
+        $slug = \App\Services\PrivacyLink::currentSlug();
+    }
+    if ($slug !== '' && preg_match('/^[0-9a-f]{4,16}$/', $slug)) {
+        header('Location: /datenschutz/' . $slug, true, 302);
+        exit;
+    }
 
-    // Replace placeholders with actual values
-    $placeholders = [
-        '{{company_name}}' => $settings['company_name'] ?? '',
-        '{{company_street}}' => $settings['company_street'] ?? '',
-        '{{company_zip}}' => $settings['company_zip'] ?? '',
-        '{{company_city}}' => $settings['company_city'] ?? '',
-        '{{company_email}}' => $settings['company_email'] ?? '',
-        '{{company_phone}}' => $settings['company_phone'] ?? '',
-    ];
-
-    $gdprText = str_replace(array_keys($placeholders), array_values($placeholders), $gdprText);
-
-    // Convert Markdown to HTML (simple implementation)
-    $gdprHtml = preg_replace('/^### (.*$)/m', '<h3 style="font-size:1rem;font-weight:600;margin:1.5rem 0 0.75rem;">$1</h3>', $gdprText);
-    $gdprHtml = preg_replace('/^## (.*$)/m', '<h2 style="font-size:1.1rem;font-weight:700;margin:0 0 1.5rem;">$1</h2>', $gdprHtml);
-    $gdprHtml = preg_replace('/^# (.*$)/m', '<h1 style="font-size:1.3rem;font-weight:800;margin:0 0 1.5rem;">$1</h1>', $gdprHtml);
-    $gdprHtml = preg_replace('/^- (.*$)/m', '<li>$1</li>', $gdprHtml);
-    $gdprHtml = preg_replace('/^(\d+)\. (.*$)/m', '<li>$2</li>', $gdprHtml);
-    $gdprHtml = preg_replace('/(<li>.*<\/li>\n?)/', '<ul>$1</ul>', $gdprHtml);
-    $gdprHtml = preg_replace('/<\/ul>\n<ul>/', '', $gdprHtml);
-    $gdprHtml = preg_replace('/\*\*(.*?)\*\*/', '<strong>$1</strong>', $gdprHtml);
-    $gdprHtml = preg_replace('/\n\n/', '</p><p style="margin:0.5rem 0;">', $gdprHtml);
-    $gdprHtml = '<p style="margin:0.5rem 0;">' . $gdprHtml . '</p>';
-    $gdprHtml = preg_replace('/<p style="margin:0\.5rem 0;"><h/', '<h', $gdprHtml);
-    $gdprHtml = preg_replace('/<\/h([1-6])><\/p>/', '</h$1>', $gdprHtml);
-    $gdprHtml = preg_replace('/<p style="margin:0\.5rem 0;"><ul>/', '<ul>', $gdprHtml);
-    $gdprHtml = preg_replace('/<\/ul><\/p>/', '</ul>', $gdprHtml);
-
-    // Output HTML directly without template (SaaS-compatible)
+    header('Content-Type: text/html; charset=utf-8');
+    header('X-Robots-Tag: noindex');
     echo '<!DOCTYPE html>
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
     <title>Datenschutzerklärung</title>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; color: #333; max-width: 900px; margin: 0 auto; padding: 20px; }
-        h1, h2, h3 { color: #2c3e50; }
-        ul { padding-left: 20px; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.65; color: #1f2937; background: #f6f7fb; margin: 0; padding: 2rem 1rem; }
+        .wrap { max-width: 720px; margin: 0 auto; background: #fff; border-radius: 16px; padding: 2rem 2.2rem; box-shadow: 0 6px 24px rgba(0,0,0,.06); }
+        h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+        .muted { color: #6b7280; font-size: .92rem; }
+        a { color: #4f46e5; }
     </style>
 </head>
 <body>
+<div class="wrap">
     <h1>Datenschutzerklärung</h1>
-    <div style="line-height:1.8;font-size:0.95rem;">
-        ' . $gdprHtml . '
-    </div>
+    <p>Jede Praxis und jede Hundeschule hat ihre <strong>eigene Datenschutzerklärung</strong>.
+       Diese Seite weiß nicht, welche Praxis du meinst.</p>
+    <p>Bitte nutze den Datenschutz-Link deiner Praxis – du findest ihn im Anmeldeformular, auf der
+       Homepage deiner Praxis oder du erhältst ihn direkt von der Praxis.</p>
+    <p class="muted">Du arbeitest selbst in einer Praxis? <a href="/login">Melde dich an</a> –
+       dann wirst du direkt zur Datenschutzerklärung deiner Praxis weitergeleitet.</p>
+</div>
 </body>
 </html>';
     exit;

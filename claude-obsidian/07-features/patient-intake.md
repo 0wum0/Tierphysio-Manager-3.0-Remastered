@@ -73,7 +73,7 @@ Praxis-Wunsch: keine Bogen-Auswahl, ausführlicher Fragebogen und Datenschutz im
 - **Einladung schon benutzt:** `/einladung/{token}` zeigt bei Status `angenommen` „Bereits registriert“ statt „Link ungültig“.
 - Lokal getestet (Test-Tenant): ausführlicher Bogen als Standard, Datenschutz-Seite + Aufklapper, Bearbeiten → automatisch aktiv,
   Absagefrist 48 h erscheint im Formular.
-- Offen: globales `/datenschutz` ohne Login bleibt leer; Kurzformular-Notnagel `patient-invite/templates/form.twig` verlinkt noch
+- ~~Offen: globales `/datenschutz` ohne Login bleibt leer~~ (erledigt 2026-12-21, s. u.); Kurzformular-Notnagel `patient-invite/templates/form.twig` verlinkt noch
   `/datenschutz`; Default-`gdpr_text` in `SettingsController` ist ein Software-Text, keine Praxis-DSE.
 
 ## Datenschutz beim Anlegen vor Ort (seit 2026-12-07)
@@ -118,3 +118,19 @@ Die Einwilligung gehört zum Tierhalter; die Tierakte zeigt sie jetzt beim Halte
 - Damit sind vor Ort in App und Web erfassbar: Geburtsdatum, Chip-Nr., Geschlecht, Versicherung (Art/Gesellschaft/Police)
   und die DSGVO-Einwilligung. Getestet: `flutter analyze` (keine neuen Warnungen) + Release-Build, nicht auf Gerät.
 - Offen: Halter-Auswahl im Tier-Formular ist ein einfaches Dropdown (keine Suche); bei >500 Haltern fehlen weiterhin welche.
+
+## Öffentliche Datenschutz-Seite je Praxis (seit 2026-12-21)
+Jede Praxis hat ihren eigenen DSGVO-Text (Einstellungen → `gdpr_text`). Da app.therapano.de geteilt ist, braucht der Link die Praxis-Kennung.
+- **`GET /datenschutz/{kennung}`** (öffentlich) → `IntakeController::privacy` (gleiche Seite wie `/anmeldung/{kennung}/datenschutz`,
+  ohne „Zur Anmeldung“-Link). Kennung = Hex-Teil des DB-Präfixes (= Anmeldelink-Slug). Unbekannte/ungültige Kennung → Redirect `/datenschutz`.
+- **`GET /datenschutz`**: eingeloggt → Redirect auf eigene `/datenschutz/{kennung}`; `?praxis={kennung}` → Redirect;
+  sonst **neutraler Hinweis ohne Praxis-Text** (vorher: Text aus Bootstrap-Kontext → leer/evtl. falsche Praxis).
+- Software-Mustertext wird Kunden nie gezeigt (`IntakeFormTemplates::isSoftwarePrivacyText`) → Hinweis „noch nicht hinterlegt“.
+- Helper `App\Services\PrivacyLink` (slugFromPrefix/currentSlug/currentPath/currentUrl); Twig `privacy_url()` / `privacy_url(true)`
+  wird zur Renderzeit aufgelöst → stimmt auch in öffentlichen Formularen nach Tenant-Umschaltung.
+- Links umgestellt: Datenschutz-Häkchen (`partials/owner_gdpr_consent.twig`), Einladungsformular (`patient-invite/templates/form.twig`),
+  Hundeschul-Buchung (`dogschool/booking/public_form.twig`), Einstellungen (Vorschau + kopierbarer öffentlicher Link).
+- Getestet lokal mit 2 Praxen (Playwright): jede Kennung zeigt nur ihren Text, ungültig → Hinweis, eingeloggt → eigene,
+  Fremdseite ändert eigene Sitzung nicht.
+- Offen (vorbestehend): `/buchung` (Hundeschul-Buchungsanfrage) hat keine Praxis-Kennung in der URL → ohne Login unklar, für welche
+  Hundeschule; Datenschutz-Link zeigt dort dann den neutralen Hinweis. Lösung wäre `/buchung/{kennung}` analog Anmeldelink.

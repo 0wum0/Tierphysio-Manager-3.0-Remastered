@@ -90,6 +90,11 @@ class View
             return rtrim($base, '/') . '/assets/' . ltrim($path, '/');
         }));
 
+        /* Datenschutzerklärung DIESER Praxis: privacy_url() → /datenschutz/{kennung}, privacy_url(true) → absolut */
+        $this->twig->addFunction(new TwigFunction('privacy_url', function (bool $absolute = false) {
+            return $absolute ? \App\Services\PrivacyLink::currentUrl() : \App\Services\PrivacyLink::currentPath();
+        }));
+
         $this->twig->addFunction(new TwigFunction('route', function (string $path) {
             return '/' . ltrim($path, '/');
         }));

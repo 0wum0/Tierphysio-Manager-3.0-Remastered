@@ -2283,8 +2283,16 @@ function openEditTT(tt) {
                 <label class="form-label">Datenschutzerklärung (Markdown-Format)</label>
                 <textarea name="gdpr_text" class="form-control" rows="20" style="font-family:monospace;font-size:0.85rem;line-height:1.6;">{{ settings.gdpr_text ?? '' }}</textarea>
             </div>
-            <div style="margin-top:1rem;">
-                <a href="/datenschutz" target="_blank" class="btn btn-secondary btn-sm">
+            <div style="margin-top:1rem;padding:.75rem 1rem;border:1px solid var(--glass-border, #dee2e6);border-radius:10px;">
+                <div style="font-size:.8rem;color:var(--bs-secondary-color);margin-bottom:.35rem;">Öffentlicher Link zu <strong>deiner</strong> Datenschutzerklärung (z. B. für deine Homepage, E-Mails, Aushang):</div>
+                <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+                    <input type="text" readonly class="form-control form-control-sm" style="max-width:420px;font-family:monospace;" value="{{ privacy_url(true) }}" onclick="this.select()" id="tp-privacy-link">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="var i=document.getElementById('tp-privacy-link');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(function(){if(window.showAppToast)showAppToast('Link kopiert','success');}).catch(function(){document.execCommand('copy');});">Kopieren</button>
+                </div>
+                <div style="font-size:.75rem;color:var(--bs-secondary-color);margin-top:.35rem;">Der Link zeigt immer den hier gespeicherten Text deiner Praxis. Solange noch der Mustertext der Software drinsteht, sehen Kunden stattdessen einen Hinweis.</div>
+            </div>
+            <div style="margin-top:.75rem;">
+                <a href="{{ privacy_url() }}" target="_blank" class="btn btn-secondary btn-sm">
                     <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                     Vorschau in neuem Tab öffnen
                 </a>
