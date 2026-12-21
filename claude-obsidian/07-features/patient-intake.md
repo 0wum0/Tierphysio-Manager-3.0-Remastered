@@ -83,4 +83,17 @@ Praxis-Wunsch: keine Bogen-Auswahl, ausführlicher Fragebogen und Datenschutz im
 - Gespeichert in `owners.gdpr_consent` / `gdpr_consent_at` (gleiche Felder wie Anmeldebogen/Einladung) über
   `OwnerRepository::setGdprConsent()` (legt Spalten bei Bedarf an; erster Zeitpunkt bleibt erhalten).
 - Tierhalter-Ansicht zeigt den Status; im Bearbeiten-Fenster nachtragen bzw. ausdrücklich widerrufen (`gdpr_revoke`).
-- Offen: Praxis-App (Flutter) + Mobile-API kennen die Versicherungsfelder beim Tier nicht und haben keine Datenschutz-Checkbox.
+- ~~Offen: Praxis-App (Flutter) + Mobile-API kennen die Versicherungsfelder beim Tier nicht und haben keine Datenschutz-Checkbox.~~
+  **Erledigt 2026-12-21 (App 2.0.4+25):**
+  - Mobile-API `POST /api/mobile/patients[/{id}]` nimmt `insurance_type`, `insurance_company`, `insurance_policy` an
+    (nur mitgeschickte Schlüssel, `''` leert; Spalten per `ensureColumn` bei alten Schemata) → `MobileApiController::insuranceFields()`.
+  - `POST /api/mobile/owners[/{id}]`: `gdpr_consent: true` setzt Einwilligung (erster Zeitpunkt bleibt), `gdpr_revoke: true` widerruft
+    → `applyGdprConsent()` → `OwnerRepository::setGdprConsent()`. Antwort enthält `gdpr_consent`/`gdpr_consent_at` (SELECT *).
+  - Flutter: Tier-Formular mit Versicherungsart (gleiche Auswahl wie Web, eigener Wert bleibt erhalten), Gesellschaft, Police-Nr.;
+    Patientenakte zeigt Versicherungs-Karte. Tierhalter-Formular: Checkbox „Datenschutzerklärung erhalten und zugestimmt“,
+    bei vorhandener Einwilligung Anzeige „seit TT.MM.JJJJ“ + „Einwilligung widerrufen“.
+  - **Mitgefixt:** App-Tierhalter anlegen/bearbeiten schrieb in Spalte `address`, die Tabelle hat `street` → SQL-Fehler 1054.
+    API nimmt jetzt `street` (und `address` von alten App-Versionen) und schreibt `street`; App sendet/liest `street`.
+    Leeres Update (nur `gdpr_revoke`) erzeugt kein kaputtes UPDATE mehr.
+  - Getestet lokal per curl gegen die Mobile-API (anlegen mit/ohne Haken, normales Update behält Einwilligung, Widerruf,
+    Versicherung setzen/leeren/behalten, Straße). App-Oberfläche nur per `flutter analyze` + Release-Build geprüft, nicht auf Gerät.

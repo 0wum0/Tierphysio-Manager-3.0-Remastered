@@ -25,6 +25,10 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   final _colorCtrl   = TextEditingController();
   final _weightCtrl  = TextEditingController();
   final _notesCtrl   = TextEditingController();
+  final _insCompanyCtrl = TextEditingController();
+  final _insPolicyCtrl  = TextEditingController();
+  String _insType = '';
+  static const _insTypes = ['Tierkrankenversicherung', 'Tier-OP-Versicherung', 'Tierhaftpflicht', 'Sonstige'];
 
   String _gender    = 'unbekannt';
   String _status    = 'active';
@@ -62,6 +66,9 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       _colorCtrl.text   = p['color']       as String? ?? '';
       _notesCtrl.text   = p['notes']       as String? ?? '';
       if (p['weight'] != null) _weightCtrl.text = p['weight'].toString();
+      _insType = (p['insurance_type'] as String? ?? '').trim();
+      _insCompanyCtrl.text = p['insurance_company'] as String? ?? '';
+      _insPolicyCtrl.text  = p['insurance_policy']  as String? ?? '';
       _gender    = p['gender'] as String? ?? 'unbekannt';
       _status    = p['status'] as String? ?? 'active';
       _birthDate = p['birth_date'] as String?;
@@ -120,6 +127,7 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   void dispose() {
     _nameCtrl.dispose(); _speciesCtrl.dispose(); _breedCtrl.dispose();
     _chipCtrl.dispose(); _colorCtrl.dispose(); _weightCtrl.dispose(); _notesCtrl.dispose();
+    _insCompanyCtrl.dispose(); _insPolicyCtrl.dispose();
     super.dispose();
   }
 
@@ -136,6 +144,9 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
       'color':       _colorCtrl.text.trim(),
       'notes':       _notesCtrl.text.trim(),
       'status':      _status,
+      'insurance_type':    _insType,
+      'insurance_company': _insCompanyCtrl.text.trim(),
+      'insurance_policy':  _insPolicyCtrl.text.trim(),
       if (_ownerId != null) 'owner_id': _ownerId,
       if (_weightCtrl.text.isNotEmpty) 'weight': double.tryParse(_weightCtrl.text) ?? 0,
     };
@@ -279,7 +290,31 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
                       decoration: const InputDecoration(labelText: 'Gewicht (kg)', prefixIcon: Icon(Icons.monitor_weight_outlined)),
                       keyboardType: const TextInputType.numberWithOptions(decimal: true),
                     ),
+                    const Divider(height: 28),
+                    DropdownButtonFormField<String>(
+                      initialValue: _insType,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Versicherungsart', prefixIcon: Icon(Icons.health_and_safety_outlined)),
+                      items: [
+                        const DropdownMenuItem(value: '', child: Text('— keine —')),
+                        ..._insTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))),
+                        // Eigener Wert aus der Web-App bleibt erhalten
+                        if (_insType.isNotEmpty && !_insTypes.contains(_insType))
+                          DropdownMenuItem(value: _insType, child: Text(_insType)),
+                      ],
+                      onChanged: (v) => setState(() => _insType = v ?? ''),
+                    ),
                     const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _insCompanyCtrl,
+                      decoration: const InputDecoration(labelText: 'Versicherungsgesellschaft', hintText: 'z. B. Allianz', prefixIcon: Icon(Icons.business_outlined)),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _insPolicyCtrl,
+                      decoration: const InputDecoration(labelText: 'Versicherungs-Police-Nr.', prefixIcon: Icon(Icons.badge_outlined)),
+                    ),
+                    const Divider(height: 28),
                     if (_owners.isNotEmpty)
                       DropdownButtonFormField<int>(
                         initialValue: _ownerId,

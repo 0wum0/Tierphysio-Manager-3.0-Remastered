@@ -1190,6 +1190,8 @@ class MobileApiController
         if (isset($data['weight']) && $data['weight'] !== '' && $data['weight'] !== null) {
             $insertData['weight'] = (float)$data['weight'];
         }
+        /* Versicherung (wie Web-Formular) – nur wenn die App sie mitschickt */
+        $insertData += $this->insuranceFields($data);
 
         $id = $this->patients->create($insertData);
 
@@ -1219,9 +1221,49 @@ class MobileApiController
             'weight'     => isset($data['weight'])      ? (float)$data['weight'] : null,
             'notes'      => isset($data['notes'])       ? trim($data['notes']) : null,
             'status'     => $data['status']             ?? null,
-        ], fn($v) => $v !== null));
+        ], fn($v) => $v !== null) + $this->insuranceFields($data));
 
         $this->json($this->patients->findById($id));
+    }
+
+    /**
+     * Versicherungsfelder aus dem App-Body (nur mitgeschickte Schlüssel; '' leert das Feld).
+     * Legt die Spalten bei alten Tenant-Schemata bei Bedarf an.
+     */
+    private function insuranceFields(array $data): array
+    {
+        $out = [];
+        foreach (['insurance_type', 'insurance_company', 'insurance_policy'] as $f) {
+            if (array_key_exists($f, $data) && $data[$f] !== null) {
+                $out[$f] = mb_substr(trim(strip_tags((string)$data[$f])), 0, 100);
+            }
+        }
+        if ($out) {
+            try {
+                foreach (array_keys($out) as $f) {
+                    $this->db->ensureColumn($this->t('patients'), $f, 'VARCHAR(100) NULL DEFAULT NULL');
+                }
+            } catch (\Throwable $e) {
+                error_log('[MobileApi] insurance columns: ' . $e->getMessage());
+            }
+        }
+        return $out;
+    }
+
+    /** DSGVO-Einwilligung aus dem App-Body übernehmen (gdpr_consent true/1 = gegeben, gdpr_revoke = widerrufen). */
+    private function applyGdprConsent(int $ownerId, array $data): void
+    {
+        if ($ownerId <= 0) return;
+        $truthy = static fn($v) => $v === true || $v === 1 || $v === '1' || $v === 'true';
+        try {
+            if ($truthy($data['gdpr_consent'] ?? null)) {
+                $this->owners->setGdprConsent($ownerId, true);
+            } elseif ($truthy($data['gdpr_revoke'] ?? null)) {
+                $this->owners->setGdprConsent($ownerId, false);
+            }
+        } catch (\Throwable $e) {
+            error_log('[MobileApi] gdpr consent: ' . $e->getMessage());
+        }
     }
 
     public function patientTimeline(array $params = []): void
@@ -1597,11 +1639,13 @@ class MobileApiController
             'last_name'  => trim($data['last_name']),
             'email'      => trim($data['email'] ?? ''),
             'phone'      => trim($data['phone'] ?? ''),
-            'address'    => trim($data['address'] ?? ''),
+            /* Tabelle hat `street` (nicht `address`); ältere App-Versionen schicken `address` */
+            'street'     => trim((string)($data['street'] ?? $data['address'] ?? '')),
             'city'       => trim($data['city'] ?? ''),
             'zip'        => trim($data['zip'] ?? ''),
             'notes'      => trim($data['notes'] ?? ''),
         ]);
+        $this->applyGdprConsent((int)$id, $data);
 
         $this->json($this->owners->findById((int)$id), 201);
     }
@@ -1616,16 +1660,21 @@ class MobileApiController
         if (!$owner) $this->error('Tierhalter nicht gefunden.', 404);
 
         $data = $this->body();
-        $this->owners->update($id, array_filter([
+        $ownerData = array_filter([
             'first_name' => isset($data['first_name']) ? trim($data['first_name']) : null,
             'last_name'  => isset($data['last_name'])  ? trim($data['last_name'])  : null,
             'email'      => isset($data['email'])       ? trim($data['email'])       : null,
             'phone'      => isset($data['phone'])       ? trim($data['phone'])       : null,
-            'address'    => isset($data['address'])     ? trim($data['address'])     : null,
+            'street'     => isset($data['street'])      ? trim((string)$data['street'])
+                          : (isset($data['address'])    ? trim((string)$data['address']) : null),
             'city'       => isset($data['city'])        ? trim($data['city'])        : null,
             'zip'        => isset($data['zip'])         ? trim($data['zip'])         : null,
             'notes'      => isset($data['notes'])       ? trim($data['notes'])       : null,
-        ], fn($v) => $v !== null));
+        ], fn($v) => $v !== null);
+        if ($ownerData) {
+            $this->owners->update($id, $ownerData);
+        }
+        $this->applyGdprConsent($id, $data);
 
         $this->json($this->owners->findById($id));
     }

@@ -25,6 +25,12 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
   final _zipCtrl       = TextEditingController();
   final _notesCtrl     = TextEditingController();
 
+  /// DSGVO: Datenschutzerklärung erhalten und zugestimmt (wie Web: owners.gdpr_consent)
+  bool _gdprConsent = false;
+  bool _gdprWasGiven = false;
+  String? _gdprAt;
+  bool _gdprRevoke = false;
+
   bool get _isEdit => ownerId != null;
   int? get ownerId => widget.ownerId;
 
@@ -42,10 +48,14 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
       _lastNameCtrl.text  = o['last_name']  as String? ?? '';
       _emailCtrl.text     = o['email']      as String? ?? '';
       _phoneCtrl.text     = o['phone']      as String? ?? '';
-      _addressCtrl.text   = o['address']    as String? ?? '';
+      _addressCtrl.text   = (o['street'] ?? o['address']) as String? ?? '';
       _cityCtrl.text      = o['city']       as String? ?? '';
       _zipCtrl.text       = o['zip']        as String? ?? '';
       _notesCtrl.text     = o['notes']      as String? ?? '';
+      final g = o['gdpr_consent'];
+      _gdprWasGiven = g == 1 || g == true || g == '1';
+      _gdprConsent  = _gdprWasGiven;
+      _gdprAt       = o['gdpr_consent_at'] as String?;
       setState(() => _loadingData = false);
     } catch (e) {
       setState(() => _loadingData = false);
@@ -64,12 +74,14 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
-    final data = {
+    final data = <String, dynamic>{
+      if (_gdprConsent && !_gdprWasGiven) 'gdpr_consent': true,
+      if (_isEdit && _gdprWasGiven && _gdprRevoke) 'gdpr_revoke': true,
       'first_name': _firstNameCtrl.text.trim(),
       'last_name':  _lastNameCtrl.text.trim(),
       'email':      _emailCtrl.text.trim(),
       'phone':      _phoneCtrl.text.trim(),
-      'address':    _addressCtrl.text.trim(),
+      'street':     _addressCtrl.text.trim(),
       'city':       _cityCtrl.text.trim(),
       'zip':        _zipCtrl.text.trim(),
       'notes':      _notesCtrl.text.trim(),
@@ -87,6 +99,44 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
       }
     }
+  }
+
+  String _fmtDate(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    if (d == null) return '';
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)}.${two(d.month)}.${d.year}';
+  }
+
+  Widget _buildGdpr(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    if (_isEdit && _gdprWasGiven) {
+      final at = _fmtDate(_gdprAt);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.verified_user_outlined, color: cs.primary),
+          title: const Text('Datenschutz-Einwilligung liegt vor'),
+          subtitle: at.isNotEmpty ? Text('seit $at') : null,
+        ),
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          controlAffinity: ListTileControlAffinity.leading,
+          value: _gdprRevoke,
+          onChanged: (v) => setState(() => _gdprRevoke = v ?? false),
+          title: const Text('Einwilligung widerrufen'),
+          subtitle: const Text('Nur ankreuzen, wenn der Tierhalter ausdrücklich widerrufen hat.'),
+        ),
+      ]);
+    }
+    return CheckboxListTile(
+      contentPadding: EdgeInsets.zero,
+      controlAffinity: ListTileControlAffinity.leading,
+      value: _gdprConsent,
+      onChanged: (v) => setState(() => _gdprConsent = v ?? false),
+      title: const Text('Datenschutzerklärung erhalten und zugestimmt'),
+      subtitle: const Text('Der Tierhalter hat die Datenschutzerklärung der Praxis erhalten und der Verarbeitung seiner Daten zugestimmt. Zeitpunkt wird gespeichert.'),
+    );
   }
 
   @override
@@ -143,6 +193,8 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
                         decoration: const InputDecoration(labelText: 'Stadt'),
                       )),
                     ]),
+                    const Divider(height: 28),
+                    _buildGdpr(context),
                     const Divider(height: 28),
                     TextFormField(
                       controller: _notesCtrl,

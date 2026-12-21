@@ -408,6 +408,15 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
         _MiniCard(icon: Icons.monitor_weight_outlined, color: AppTheme.primary, title: 'Gewicht', value: '${p['weight']} kg'),
       if ('${p['vet_name'] ?? ''}'.trim().isNotEmpty)
         _MiniCard(icon: Icons.local_hospital_outlined, color: AppTheme.secondary, title: 'Tierarzt', value: '${p['vet_name']}'),
+      if (_ins(p).isNotEmpty)
+        _MiniCard(
+          icon: Icons.health_and_safety_outlined,
+          color: AppTheme.primary,
+          title: '${p['insurance_type'] ?? ''}'.trim().isNotEmpty && '${p['insurance_type']}' != 'null'
+              ? '${p['insurance_type']}'
+              : 'Versicherung',
+          value: _ins(p),
+        ),
     ];
     final notes = '${p['notes'] ?? ''}'.trim();
     return Column(children: [
@@ -686,4 +695,16 @@ class _MediaChip extends StatelessWidget {
       },
     );
   }
+}
+
+
+/// Versicherung kurz: „Gesellschaft · Police-Nr.“ (leer, wenn nichts hinterlegt)
+String _ins(Map p) {
+  String v(String k) {
+    final x = '${p[k] ?? ''}'.trim();
+    return x == 'null' ? '' : x;
+  }
+  final parts = [v('insurance_company'), v('insurance_policy')].where((e) => e.isNotEmpty).toList();
+  if (parts.isEmpty && v('insurance_type').isNotEmpty) return 'hinterlegt';
+  return parts.join(' · ');
 }
