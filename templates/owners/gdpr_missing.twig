@@ -1,0 +1,76 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1 class="page-title">Datenschutz-Einwilligungen</h1>
+        <p class="page-subtitle">Tierhalter ohne erfasste Einwilligung: {{ owners|length }}</p>
+    </div>
+    <a href="/tierhalter" class="btn btn-outline-secondary">← Zurück zu den Tierhaltern</a>
+</div>
+
+<div class="alert alert-info mb-3">
+    <strong>Online angemeldete Tierhalter sind automatisch erledigt.</strong>
+    Wer sich über die Online-Anmeldung oder einen Einladungslink registriert hat, hat die Datenschutzerklärung dort angehakt.
+    Diese Zustimmung wird automatisch mit dem <strong>Datum der Anmeldung</strong> eingetragen.
+    {% if healed %}Gerade eben nachgetragen: <strong>{{ healed }}</strong>.{% endif %}
+</div>
+
+{% if owners|length == 0 %}
+    <div class="panel"><div class="panel-content p-4 text-center">
+        Alle Tierhalter haben eine erfasste Datenschutz-Einwilligung.
+    </div></div>
+{% else %}
+<form method="POST" action="/tierhalter/datenschutz" class="panel">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <div class="panel-hdr">
+        <h2>Ohne Online-Anmeldung angelegt <span class="fw-300"><i>{{ owners|length }}</i></span></h2>
+    </div>
+    <div class="panel-content p-3">
+        <p class="mb-3">
+            Diese Tierhalter hat die Praxis selbst angelegt (z.&nbsp;B. vor Ort oder mit Papierbogen).
+            Wenn die Einwilligung bei der Aufnahme vorlag, kannst du sie hier gesammelt bestätigen.
+            Als Datum wird das <strong>Anlagedatum des Tierhalters</strong> eingetragen und als
+            „von der Praxis bestätigt“ gekennzeichnet. Es wird nichts an die Tierhalter verschickt.
+        </p>
+        <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr>
+                <th style="width:40px"><input type="checkbox" class="form-check-input" id="gdpr-all" aria-label="Alle auswählen"></th>
+                <th>Name</th><th>E-Mail</th><th>Angelegt am</th><th>Hinweis</th>
+            </tr></thead>
+            <tbody>
+            {% for o in owners %}
+                <tr>
+                    <td><input type="checkbox" class="form-check-input gdpr-cb" name="ids[]" value="{{ o.id }}" {% if o.gdpr_revoked_at %}data-revoked="1"{% endif %}></td>
+                    <td><a href="/tierhalter/{{ o.id }}">{{ o.last_name }}, {{ o.first_name }}</a></td>
+                    <td>{{ o.email ?: '—' }}</td>
+                    <td>{{ o.created_at ? o.created_at|date('d.m.Y') : '—' }}</td>
+                    <td>{% if o.gdpr_revoked_at %}<span class="badge bg-danger">widerrufen am {{ o.gdpr_revoked_at|date('d.m.Y') }}</span>{% endif %}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div class="form-check mt-3">
+            <input class="form-check-input" type="checkbox" name="confirm_controller" value="1" id="gdpr-confirm" required>
+            <label class="form-check-label" for="gdpr-confirm">
+                Ich bestätige als Verantwortliche/r der Praxis: Bei den ausgewählten Tierhaltern lag die
+                Datenschutz-Einwilligung bei der Aufnahme vor.
+            </label>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Ausgewählte bestätigen</button>
+    </div>
+</form>
+<script>
+(function(){
+    var all = document.getElementById('gdpr-all');
+    if (!all) return;
+    all.addEventListener('change', function(){
+        /* Widerrufene nie automatisch mit auswählen */
+        document.querySelectorAll('.gdpr-cb:not([data-revoked])').forEach(function(cb){ cb.checked = all.checked; });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

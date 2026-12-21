@@ -432,6 +432,19 @@ class IntakeController extends Controller
 
             if ($existingOwner) {
                 $ownerId = (int)$existingOwner['id'];
+                /* Ticket #62: Zustimmung aus dem Formular auch beim bestehenden Tierhalter
+                 * festhalten (nie bei ausdrücklichem Widerruf, nie Datum überschreiben). */
+                try {
+                    (new \App\Services\GdprConsentHeal($db))->ensureColumns();
+                    $pdo->prepare(
+                        "UPDATE `{$db->prefix('owners')}` SET gdpr_consent = 1,
+                                gdpr_consent_at = COALESCE(gdpr_consent_at, ?, NOW()),
+                                gdpr_consent_source = COALESCE(gdpr_consent_source, 'online-anmeldung')
+                          WHERE id = ? AND (gdpr_consent IS NULL OR gdpr_consent = 0) AND gdpr_revoked_at IS NULL"
+                    )->execute([$submission['privacy_accepted_at'] ?? ($submission['created_at'] ?? null), $ownerId]);
+                } catch (\Throwable $e) {
+                    error_log('[gdpr] bestehender Tierhalter: ' . $e->getMessage());
+                }
             } else {
                 /* 11 Spalten ↔ 11 Werte: 7 Platzhalter für die Besitzer-Daten
                  * + 4 Literale (gdpr_consent=1, gdpr_consent_at=NOW(),

@@ -41,6 +41,42 @@ class OwnerController extends Controller
         ]);
     }
 
+    private function gdprHeal(): \App\Services\GdprConsentHeal
+    {
+        $db = \App\Core\Application::getInstance()->getContainer()->get(\App\Core\Database::class);
+        return new \App\Services\GdprConsentHeal($db);
+    }
+
+    /** GET /tierhalter/datenschutz — Tierhalter ohne erfasste Datenschutz-Einwilligung (Ticket #62). */
+    public function gdprMissing(array $params = []): void
+    {
+        $this->requireAdmin();
+        $heal = $this->gdprHeal();
+        $healed = 0;
+        try { $healed = $heal->heal(); } catch (\Throwable $e) { error_log('[gdpr] heal: ' . $e->getMessage()); }
+        $this->render('owners/gdpr_missing.twig', [
+            'page_title' => 'Datenschutz-Einwilligungen nachtragen',
+            'owners'     => $heal->missing(),
+            'healed'     => $healed,
+        ]);
+    }
+
+    /** POST /tierhalter/datenschutz — Praxis bestätigt die Einwilligung (Datum = Anlagedatum). */
+    public function gdprConfirm(array $params = []): void
+    {
+        $this->validateCsrf();
+        $this->requireAdmin();
+        $ids = $_POST['ids'] ?? [];
+        $n = 0;
+        if (is_array($ids) && $this->post('confirm_controller') === '1') {
+            $n = $this->gdprHeal()->confirmByPractice($ids);
+        }
+        $this->session->flash($n > 0 ? 'success' : 'error', $n > 0
+            ? "Datenschutz-Einwilligung für {$n} Tierhalter mit dem Anlagedatum nachgetragen."
+            : 'Nichts nachgetragen – bitte Tierhalter auswählen und die Bestätigung anhaken.');
+        $this->redirect('/tierhalter/datenschutz');
+    }
+
     public function show(array $params = []): void
     {
         $owner = $this->ownerService->findById((int)$params['id']);

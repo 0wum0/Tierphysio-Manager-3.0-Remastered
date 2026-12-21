@@ -348,7 +348,7 @@ class Application
             $latest = $svc->getLatestVersion();
             /* ":r1" = Stand der Schema-Selbstheilung; Änderung erzwingt eine
              * erneute Prüfung auch in bereits laufenden Sitzungen. */
-            $marker = $latest . ':r1';
+            $marker = $latest . ':r2';
             $cached = (string)($session->get('db_migration_checked', '') ?? '');
 
             if ($cached === $marker) {
@@ -378,6 +378,17 @@ class Application
                 }
             } catch (\Throwable $re) {
                 error_log('[auto-migration] schema repair: ' . $re->getMessage());
+            }
+
+            /* Ticket #62: Datenschutz-Einwilligungen aus Online-Anmeldung/Einladung
+             * mit dem Anmeldedatum beim Tierhalter nachtragen (einmal je Tenant). */
+            try {
+                $healed = (new \App\Services\GdprConsentHeal($db))->runOnce();
+                if ($healed > 0) {
+                    $ran[] = 'gdpr-heal(' . $healed . ')';
+                }
+            } catch (\Throwable $ge) {
+                error_log('[auto-migration] gdpr heal: ' . $ge->getMessage());
             }
 
             $session->set('db_migration_checked', $marker);

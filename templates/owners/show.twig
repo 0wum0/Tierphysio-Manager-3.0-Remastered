@@ -74,9 +74,9 @@
                 <div class="flex items-center gap-2">
                     <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="color:var(--text-muted);flex-shrink:0;"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     {% if owner.gdpr_consent ?? 0 %}
-                        <span class="text-sm" style="color:#16a34a;">Datenschutz zugestimmt{% if owner.gdpr_consent_at ?? false %} am {{ owner.gdpr_consent_at|date('d.m.Y') }}{% endif %}</span>
+                        <span class="text-sm" style="color:#16a34a;">Datenschutz zugestimmt{% if owner.gdpr_consent_at ?? false %} am {{ owner.gdpr_consent_at|date('d.m.Y') }}{% endif %}{% set _gs = {'online-anmeldung': 'über die Online-Anmeldung', 'einladungslink': 'über den Einladungslink', 'praxis-bestaetigt': 'von der Praxis bestätigt', 'praxis': 'in der Praxis erfasst'} %}{% if (owner.gdpr_consent_source ?? '') and _gs[owner.gdpr_consent_source] is defined %} ({{ _gs[owner.gdpr_consent_source] }}){% endif %}</span>
                     {% else %}
-                        <span class="text-sm" style="color:#d97706;">Datenschutz: noch keine Zustimmung erfasst</span>
+                        <span class="text-sm" style="color:#d97706;">Datenschutz: noch keine Zustimmung erfasst{% if owner.gdpr_revoked_at ?? false %} (widerrufen am {{ owner.gdpr_revoked_at|date('d.m.Y') }}){% endif %}</span>
                         <a href="#" class="text-xs" style="color:var(--accent);" data-bs-toggle="modal" data-bs-target="#modal-edit-owner">nachtragen</a>
                     {% endif %}
                 </div>

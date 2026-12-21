@@ -546,6 +546,8 @@ $router->get('/portal/befunde/{id}/pdf',                                   [Befu
 
 $router->get('/tierhalter', [OwnerController::class, 'index'], ['auth']);
 $router->post('/tierhalter', [OwnerController::class, 'store'], ['auth']);
+$router->get('/tierhalter/datenschutz', [OwnerController::class, 'gdprMissing'], ['auth']);
+$router->post('/tierhalter/datenschutz', [OwnerController::class, 'gdprConfirm'], ['auth']);
 $router->get('/tierhalter/{id}', [OwnerController::class, 'show'], ['auth']);
 $router->post('/tierhalter/{id}', [OwnerController::class, 'update'], ['auth']);
 $router->post('/tierhalter/{id}/loeschen', [OwnerController::class, 'delete'], ['auth']);

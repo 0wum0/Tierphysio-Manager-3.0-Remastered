@@ -404,6 +404,8 @@ class InviteController extends Controller
         try {
             $db  = Application::getInstance()->getContainer()->get(Database::class);
             $pdo = $db->getPdo();
+            /* Spalten VOR der Transaktion sicherstellen (ALTER TABLE würde sie implizit beenden) */
+            try { (new \App\Services\GdprConsentHeal($db))->ensureColumns(); } catch (\Throwable $e) { error_log('[gdpr] ensureColumns: ' . $e->getMessage()); }
             $pdo->beginTransaction();
 
             /* 1. Find or create owner */
@@ -413,6 +415,18 @@ class InviteController extends Controller
 
             if ($existingOwner) {
                 $ownerId = (int)$existingOwner['id'];
+                /* Ticket #62: Zustimmung aus dem Formular auch beim bestehenden Tierhalter
+                 * festhalten (nie bei ausdrücklichem Widerruf, nie Datum überschreiben). */
+                try {
+                    $pdo->prepare(
+                        "UPDATE `{$db->prefix('owners')}` SET gdpr_consent = 1,
+                                gdpr_consent_at = COALESCE(gdpr_consent_at, ?, NOW()),
+                                gdpr_consent_source = COALESCE(gdpr_consent_source, 'einladungslink')
+                          WHERE id = ? AND (gdpr_consent IS NULL OR gdpr_consent = 0) AND gdpr_revoked_at IS NULL"
+                    )->execute([null, $ownerId]);
+                } catch (\Throwable $e) {
+                    error_log('[gdpr] bestehender Tierhalter: ' . $e->getMessage());
+                }
             } else {
                 /* 11 Spalten ↔ 11 Werte: 7 Platzhalter für die Besitzer-Daten
                  * + 4 Literale (gdpr_consent=1, gdpr_consent_at=NOW(),
