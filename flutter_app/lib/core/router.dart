@@ -99,7 +99,7 @@ class AppRouter {
             path: '/patienten',
             builder: (_, __) => const PatientListScreen(),
             routes: [
-              GoRoute(path: 'neu',      builder: (_, __) => const PatientFormScreen()),
+              GoRoute(path: 'neu',      builder: (_, s)  => PatientFormScreen(ownerId: int.tryParse(s.uri.queryParameters['halter'] ?? ''))),
               GoRoute(path: ':id',      builder: (_, s)  => PatientRecordScreen(id: int.parse(s.pathParameters['id']!))),
               GoRoute(path: ':id/module/:tab', builder: (_, s) => PatientDetailScreen(id: int.parse(s.pathParameters['id']!), initialTab: int.tryParse(s.pathParameters['tab'] ?? '') ?? 0)),
               GoRoute(path: ':id/edit', builder: (_, s)  => PatientFormScreen(patientId: int.parse(s.pathParameters['id']!))),

@@ -6,7 +6,9 @@ import '../../services/api_service.dart';
 
 class PatientFormScreen extends StatefulWidget {
   final int? patientId;
-  const PatientFormScreen({super.key, this.patientId});
+  /// Vorausgewählter Tierhalter (z. B. direkt nach „Neuer Tierhalter“ oder aus der Tierhalter-Ansicht)
+  final int? ownerId;
+  const PatientFormScreen({super.key, this.patientId, this.ownerId});
 
   @override
   State<PatientFormScreen> createState() => _PatientFormScreenState();
@@ -44,14 +46,22 @@ class _PatientFormScreenState extends State<PatientFormScreen> {
   @override
   void initState() {
     super.initState();
+    _ownerId = widget.ownerId;
     _loadOwners();
     if (_isEdit) _loadPatient();
   }
 
   Future<void> _loadOwners() async {
     try {
-      final data = await _api.owners(perPage: 100);
-      setState(() => _owners = List<dynamic>.from(data['items'] as List? ?? []));
+      // Server erlaubt bis 500 je Seite (vorher 100 → neu angelegte Halter fehlten bei großen Praxen)
+      final data = await _api.owners(perPage: 500);
+      final list = List<dynamic>.from(data['items'] as List? ?? []);
+      // Vorausgewählten Halter sicher in der Liste haben
+      final want = _ownerId;
+      if (want != null && !list.any((o) => int.tryParse('${o['id']}') == want)) {
+        try { list.insert(0, await _api.ownerShow(want)); } catch (_) {}
+      }
+      if (mounted) setState(() => _owners = list);
     } catch (_) {}
   }
 

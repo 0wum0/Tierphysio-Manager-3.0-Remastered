@@ -109,3 +109,12 @@ Die Einwilligung gehört zum Tierhalter; die Tierakte zeigt sie jetzt beim Halte
   danach Neuladen. Tierhalter-Ansicht: Zeile unter den Kontakt-Knöpfen mit „nachtragen“/„ändern“.
 - Getestet: Web lokal per Playwright (beide Zustände, Detailseite + Fenster, `?datenschutz=1` öffnet Fenster, keine JS-Fehler);
   API lokal per curl. App nur `flutter analyze` + Release-Build, nicht auf Gerät.
+
+## App: Anlegen vor Ort (seit 2026-12-21, App 2.0.6+27, Support #13)
+- Nach „Neuer Tierhalter“ fragt die App „Tier jetzt anlegen?“ → `/patienten/neu?halter=ID` (Halter vorausgewählt).
+- Tierhalter-Ansicht „Tier hinzufügen“ → ebenfalls `?halter=ID`.
+- Tier-Formular lädt bis 500 Halter (vorher 100 → neu angelegte Halter fehlten bei großen Praxen in der Auswahl);
+  vorausgewählter Halter wird notfalls einzeln nachgeladen.
+- Damit sind vor Ort in App und Web erfassbar: Geburtsdatum, Chip-Nr., Geschlecht, Versicherung (Art/Gesellschaft/Police)
+  und die DSGVO-Einwilligung. Getestet: `flutter analyze` (keine neuen Warnungen) + Release-Build, nicht auf Gerät.
+- Offen: Halter-Auswahl im Tier-Formular ist ein einfaches Dropdown (keine Suche); bei >500 Haltern fehlen weiterhin welche.

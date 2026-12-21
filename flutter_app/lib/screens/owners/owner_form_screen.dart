@@ -90,7 +90,26 @@ class _OwnerFormScreenState extends State<OwnerFormScreen> {
       if (_isEdit) {
         await _api.ownerUpdate(ownerId!, data);
       } else {
-        await _api.ownerCreate(data);
+        final created = await _api.ownerCreate(data);
+        final newId = int.tryParse('${created['id'] ?? ''}');
+        if (!mounted) return;
+        // Vor Ort: direkt das Tier dazu anlegen
+        final addPet = newId != null && await showDialog<bool>(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: const Text('Tierhalter angelegt'),
+                content: const Text('Möchtest du jetzt gleich das Tier dazu anlegen?'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Später')),
+                  FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Tier anlegen')),
+                ],
+              ),
+            ) == true;
+        if (!mounted) return;
+        if (addPet) {
+          context.pushReplacement('/patienten/neu?halter=$newId');
+          return;
+        }
       }
       if (mounted) context.pop();
     } catch (e) {

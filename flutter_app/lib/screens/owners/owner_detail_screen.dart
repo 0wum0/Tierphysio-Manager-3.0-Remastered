@@ -296,7 +296,7 @@ class _OwnerDetailScreenState extends State<OwnerDetailScreen>
             FilledButton.tonalIcon(
               icon: const Icon(Icons.add_rounded, size: 16),
               label: const Text('Neues Tier'),
-              onPressed: () => context.push('/patienten/neu').then((_) => _load()),
+              onPressed: () => context.push('/patienten/neu?halter=${widget.id}').then((_) => _load()),
             ),
           ],
         )),
