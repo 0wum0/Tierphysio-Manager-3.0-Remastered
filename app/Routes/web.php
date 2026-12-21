@@ -849,6 +849,10 @@ $router->post('/anfragen/{id}/status',                               [OnlineBook
 $router->get('/buchung',                                             [OnlineBookingController::class, 'publicForm']);
 $router->post('/buchung',                                            [OnlineBookingController::class, 'publicSubmit']);
 $router->get('/buchung/danke',                                       [OnlineBookingController::class, 'publicThanks']);
+/* Fester Link je Hundeschule (Kennung wie im Anmeldelink); /buchung/danke muss davor stehen */
+$router->get('/buchung/{slug}/danke',                               [OnlineBookingController::class, 'publicThanks']);
+$router->get('/buchung/{slug}',                                     [OnlineBookingController::class, 'publicForm']);
+$router->post('/buchung/{slug}',                                    [OnlineBookingController::class, 'publicSubmit']);
 
 // Events / Workshops / Social Walks (Filter auf courses.type)
 $router->get('/events',                                              [EventController::class, 'index'], ['auth', 'feature:dogschool_events']);

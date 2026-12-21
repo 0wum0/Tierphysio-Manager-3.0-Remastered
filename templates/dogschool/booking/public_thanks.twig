@@ -16,6 +16,7 @@
             <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="#2bb8a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <h1 class="mb-3" style="font-weight:800;letter-spacing:-.03em">Anfrage erfolgreich gesendet</h1>
+        {% if company_name ?? false %}<p style="font-weight:600;">{{ company_name }}</p>{% endif %}
         <p class="text-secondary mb-4">
             Vielen Dank! Wir haben deine Buchungsanfrage erhalten und eine
             <strong class="text-light">Eingangsbestätigung an deine E-Mail-Adresse</strong>

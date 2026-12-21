@@ -10,6 +10,15 @@
     <a href="/buchung" target="_blank" class="btn btn-secondary">→ Öffentliches Formular</a>
 </div>
 
+{# Fester Buchungslink dieser Hundeschule (zum Einbinden auf der Homepage / Teilen) #}
+<div class="card mb-3">
+    <div class="card-body py-2" style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;">
+        <span class="text-sm" style="color:var(--bs-secondary-color);">Dein Buchungslink:</span>
+        <input type="text" readonly class="form-control form-control-sm" style="max-width:420px;font-family:monospace;" value="{{ booking_url }}" onclick="this.select()" id="tp-booking-link">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="var i=document.getElementById('tp-booking-link');i.select();(navigator.clipboard?navigator.clipboard.writeText(i.value):Promise.reject()).then(function(){if(window.showAppToast)showAppToast('Link kopiert','success');}).catch(function(){document.execCommand('copy');});">Kopieren</button>
+    </div>
+</div>
+
 <div class="card mb-3">
     <div class="card-body py-2">
         <div class="btn-group">

@@ -60,6 +60,7 @@ class OnlineBookingController extends Controller
             'active_nav' => 'booking_admin',
             'rows'       => $rows,
             'filter_status' => $status,
+            'booking_url'   => preg_replace('#/datenschutz(/|$)#', '/buchung$1', \App\Services\PrivacyLink::currentUrl()),
         ]);
     }
 
@@ -119,8 +120,84 @@ class OnlineBookingController extends Controller
 
     /* ═══════════════════════ Öffentliches Portal ═══════════════════════ */
 
+    /*
+     * Fester Link je Hundeschule: /buchung/{kennung} (Kennung wie im Anmeldelink).
+     * app.therapano.de wird von allen geteilt → ohne Kennung ist unklar, welche Hundeschule gemeint ist.
+     *  - /buchung ohne Kennung: eingeloggt → eigene /buchung/{kennung}; sonst neutraler Hinweis (nie fremde Daten).
+     *  - Tiertherapie-Praxen (practice_type ≠ trainer) haben keine Buchungsanfragen (dogschool_* ist Trainer-only)
+     *    → /buchung/{kennung} leitet auf ihre Online-Anmeldung /anmeldung/{kennung} weiter.
+     */
+
+    /**
+     * Ermittelt die Kennung für diesen Request und stellt die DB auf die Praxis um.
+     * Liefert die Kennung, '' = eingeloggt ohne Kennung im Link (alte Formulare), null = unbekannt.
+     */
+    private function bookingTenant(array $params): ?string
+    {
+        $slug = strtolower(trim((string)($params['slug'] ?? '')));
+        if ($slug !== '') {
+            return \App\Services\TenantSlugResolver::apply($slug) ? $slug : null;
+        }
+        if ($this->session->isLoggedIn()) {
+            $own = \App\Services\PrivacyLink::currentSlug();
+            return $own !== '' ? $own : '';
+        }
+        return null;
+    }
+
+    private function isTrainerTenant(): bool
+    {
+        try {
+            $v = $this->db->safeFetchColumn(
+                "SELECT `value` FROM `{$this->db->prefix('settings')}` WHERE `key` = 'practice_type'"
+            );
+            return strtolower(trim((string)($v ?? 'therapeut'))) === 'trainer';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function companyName(): string
+    {
+        try {
+            return (string)($this->db->safeFetchColumn(
+                "SELECT `value` FROM `{$this->db->prefix('settings')}` WHERE `key` = 'company_name'"
+            ) ?? '');
+        } catch (\Throwable) {
+            return '';
+        }
+    }
+
+    private function renderBookingUnknown(): void
+    {
+        http_response_code(200);
+        $this->view->render('dogschool/booking/public_unknown.twig', [
+            'page_title' => 'Buchungsanfrage',
+        ]);
+    }
+
     public function publicForm(array $params = []): void
     {
+        $slug = $this->bookingTenant($params);
+        if ($slug === null) {
+            $this->renderBookingUnknown();
+            return;
+        }
+        /* Ohne Kennung im Link, aber eingeloggt → auf den festen Link umleiten */
+        if (($params['slug'] ?? '') === '' && $slug !== '') {
+            $this->redirect('/buchung/' . $slug);
+            return;
+        }
+        /* Tiertherapie-Praxis → ihre Online-Anmeldung (dort landen Neuanmeldungen im Eingang) */
+        if (!$this->isTrainerTenant()) {
+            if ($slug !== '') {
+                $this->redirect('/anmeldung/' . $slug);
+            } else {
+                $this->renderBookingUnknown();
+            }
+            return;
+        }
+
         /* Schema idempotent sicherstellen — öffentlicher Weg hat kein requireFeature */
         try { $this->schema->ensure(); } catch (\Throwable) {}
 
@@ -138,20 +215,30 @@ class OnlineBookingController extends Controller
         );
 
         $this->view->render('dogschool/booking/public_form.twig', [
-            'page_title' => 'Buchungsanfrage',
-            'courses'    => $courses,
-            'layout'     => 'layouts/public.twig',
+            'page_title'   => 'Buchungsanfrage',
+            'courses'      => $courses,
+            'layout'       => 'layouts/public.twig',
+            'booking_base' => '/buchung/' . $slug,
+            'company_name' => $this->companyName(),
         ]);
     }
 
     public function publicSubmit(array $params = []): void
     {
+        $slug = $this->bookingTenant($params);
+        /* Unbekannte Hundeschule oder Praxis ohne Buchungsanfragen → nichts speichern */
+        if ($slug === null || !$this->isTrainerTenant()) {
+            $this->redirect($slug ? '/buchung/' . $slug : '/buchung');
+            return;
+        }
+        $base = $slug !== '' ? '/buchung/' . $slug : '/buchung';
+
         try { $this->schema->ensure(); } catch (\Throwable) {}
 
         /* Honeypot — wenn das versteckte Feld ausgefüllt ist, ist es ein Bot */
         if (trim((string)$this->post('website', '')) !== '') {
             /* Bot erkennen: so tun als wäre erfolgreich, aber nichts speichern */
-            $this->redirect('/buchung/danke');
+            $this->redirect($base . '/danke');
             return;
         }
 
@@ -165,7 +252,7 @@ class OnlineBookingController extends Controller
             );
             if ($recentCount >= 5) {
                 $this->flash('error', 'Zu viele Anfragen von dieser IP. Bitte später erneut versuchen.');
-                $this->redirect('/buchung');
+                $this->redirect($base);
                 return;
             }
         }
@@ -176,12 +263,12 @@ class OnlineBookingController extends Controller
         $email     = trim((string)$this->post('email', ''));
         if ($firstName === '' || $lastName === '' || $email === '') {
             $this->flash('error', 'Name und E-Mail sind Pflichtfelder.');
-            $this->redirect('/buchung');
+            $this->redirect($base);
             return;
         }
         if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $this->flash('error', 'Bitte eine gültige E-Mail-Adresse eingeben.');
-            $this->redirect('/buchung');
+            $this->redirect($base);
             return;
         }
 
@@ -190,7 +277,7 @@ class OnlineBookingController extends Controller
          * Request ohne aktive Zustimmung durchkommt. */
         if ((string)$this->post('gdpr_consent', '') !== '1') {
             $this->flash('error', 'Bitte bestätige die Datenschutzerklärung, um deine Anfrage zu senden.');
-            $this->redirect('/buchung');
+            $this->redirect($base);
             return;
         }
 
@@ -236,14 +323,20 @@ class OnlineBookingController extends Controller
             error_log('[OnlineBooking publicSubmit mail] ' . $e->getMessage());
         }
 
-        $this->redirect('/buchung/danke');
+        $this->redirect($base . '/danke');
     }
 
     public function publicThanks(array $params = []): void
     {
+        $slug = strtolower(trim((string)($params['slug'] ?? '')));
+        $company = '';
+        if ($slug !== '' && \App\Services\TenantSlugResolver::apply($slug)) {
+            $company = $this->companyName();
+        }
         $this->view->render('dogschool/booking/public_thanks.twig', [
-            'page_title' => 'Danke',
-            'layout'     => 'layouts/public.twig',
+            'page_title'   => 'Danke',
+            'layout'       => 'layouts/public.twig',
+            'company_name' => $company,
         ]);
     }
 }

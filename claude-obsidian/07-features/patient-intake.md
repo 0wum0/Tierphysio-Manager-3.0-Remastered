@@ -132,5 +132,21 @@ Jede Praxis hat ihren eigenen DSGVO-Text (Einstellungen → `gdpr_text`). Da app
   Hundeschul-Buchung (`dogschool/booking/public_form.twig`), Einstellungen (Vorschau + kopierbarer öffentlicher Link).
 - Getestet lokal mit 2 Praxen (Playwright): jede Kennung zeigt nur ihren Text, ungültig → Hinweis, eingeloggt → eigene,
   Fremdseite ändert eigene Sitzung nicht.
-- Offen (vorbestehend): `/buchung` (Hundeschul-Buchungsanfrage) hat keine Praxis-Kennung in der URL → ohne Login unklar, für welche
+- ~~Offen: `/buchung` ohne Kennung~~ erledigt 2026-12-21 (s. u.). Vorher: `/buchung` (Hundeschul-Buchungsanfrage) hatte keine Praxis-Kennung in der URL → ohne Login unklar, für welche
   Hundeschule; Datenschutz-Link zeigt dort dann den neutralen Hinweis. Lösung wäre `/buchung/{kennung}` analog Anmeldelink.
+
+## Fester Buchungslink je Hundeschule (seit 2026-12-21)
+- **`/buchung/{kennung}`** (GET/POST) und **`/buchung/{kennung}/danke`**; Kennung wie beim Anmeldelink.
+  Auflösung über neuen Core-Helper `App\Services\TenantSlugResolver::apply()` (gleiche Logik wie IntakeController:
+  SaaS-DB `tenants.db_name` → Fallback `t_*_users`), stellt DB-Präfix nur für diesen Request um.
+- **`/buchung` ohne Kennung**: eingeloggt → Redirect auf eigene `/buchung/{kennung}`; sonst neutrale Seite
+  (`dogschool/booking/public_unknown.twig`) – nie das Formular einer zufälligen Hundeschule. Ungültige Kennung → dieselbe Seite.
+- **Tiertherapie-Praxen** (practice_type ≠ trainer; `dogschool_*` ist Trainer-only, `/anfragen` für sie nicht sichtbar):
+  `/buchung/{kennung}` → Redirect auf `/anmeldung/{kennung}` (ihre Online-Anmeldung). POST wird nicht gespeichert.
+- POST `/buchung` ohne Kennung und ohne Login speichert nichts mehr (Redirect `/buchung`); eingeloggt wie bisher.
+- Formular zeigt Hundeschul-Namen, Ziel `/buchung/{kennung}`, Datenschutz-Link `/datenschutz/{kennung}`.
+  `/anfragen` zeigt den Buchungslink zum Kopieren. FeatureRouteMap `/buchung` = öffentlich (Prefix-Match deckt `/buchung/{kennung}`).
+- Getestet lokal (Playwright): Hundeschule Formular + Absenden + Danke + Anfrage im Admin; Therapie-Praxis → Anmeldung;
+  ohne/ungültige Kennung → Hinweis; alter POST ohne Kennung speichert nichts. `tests/ci/run_tests.php` 10/10.
+- **Hinweis Kunden:** Bisher verteilte `/buchung`-Links (ohne Kennung) funktionieren ohne Login nicht mehr sinnvoll
+  (taten es vorher auch nicht zuverlässig) → Hundeschulen müssen den neuen Link aus `/anfragen` übernehmen.
