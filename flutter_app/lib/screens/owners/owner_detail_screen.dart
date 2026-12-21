@@ -209,6 +209,9 @@ class _OwnerDetailScreenState extends State<OwnerDetailScreen>
           // ── Contact quick-actions ──
           SliverToBoxAdapter(child: _buildContactActions(o)),
 
+          // ── Datenschutz-Einwilligung ──
+          SliverToBoxAdapter(child: _buildGdprHint(o)),
+
           // ── Tab content ──
           SliverFillRemaining(
             child: TabBarView(
@@ -221,6 +224,39 @@ class _OwnerDetailScreenState extends State<OwnerDetailScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildGdprHint(Map<String, dynamic> o) {
+    if (!o.containsKey('gdpr_consent')) return const SizedBox.shrink();
+    final ok = '${o['gdpr_consent'] ?? 0}' == '1' || o['gdpr_consent'] == true;
+    final at = DateTime.tryParse('${o['gdpr_consent_at'] ?? ''}'.replaceFirst(' ', 'T'));
+    final color = ok ? Colors.green.shade700 : Colors.orange.shade800;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Material(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => context.push('/tierhalter/${widget.id}/edit').then((_) => _load()),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Icon(ok ? Icons.verified_user_outlined : Icons.privacy_tip_outlined, size: 18, color: color),
+              const SizedBox(width: 10),
+              Expanded(child: Text(
+                ok
+                    ? 'Datenschutz zugestimmt${at != null ? ' am ${DateFormat('dd.MM.yyyy').format(at)}' : ''}'
+                    : 'Datenschutz: keine Einwilligung erfasst',
+                style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13),
+              )),
+              Text(ok ? 'ändern' : 'nachtragen', style: TextStyle(color: color, fontSize: 12.5)),
+              Icon(Icons.chevron_right_rounded, size: 18, color: color),
+            ]),
+          ),
+        ),
       ),
     );
   }

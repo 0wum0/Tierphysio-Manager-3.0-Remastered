@@ -385,7 +385,26 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
     final next = ((p['upcoming_appointments'] as List?) ?? []).cast<Map>();
     final stats = (p['invoice_stats'] as Map?) ?? const {};
     final open = Fmt.int0(stats['open_count']);
+    final hasOwner = p['owner_id'] != null && '${p['owner_id']}' != '0';
+    final gdprOk = '${p['owner_gdpr_consent'] ?? 0}' == '1' || p['owner_gdpr_consent'] == true;
+    final gdprAt = Fmt.parse(p['owner_gdpr_consent_at']);
+    final gdprCard = !hasOwner || !p.containsKey('owner_gdpr_consent')
+        ? null
+        : _MiniCard(
+            icon: gdprOk ? Icons.verified_user_outlined : Icons.privacy_tip_outlined,
+            color: gdprOk ? AppTheme.success : AppTheme.warning,
+            title: 'Datenschutz',
+            value: gdprOk
+                ? (gdprAt != null ? 'zugestimmt ${Fmt.date(gdprAt)}' : 'zugestimmt')
+                : 'fehlt – nachtragen',
+            onTap: () async {
+              await context.push('/tierhalter/${p['owner_id']}/edit');
+              if (mounted) _load();
+            },
+          );
     final cards = <Widget>[
+      // Fehlende Einwilligung ganz vorne, damit sie auffällt
+      if (gdprCard != null && !gdprOk) gdprCard,
       if (next.isNotEmpty)
         _MiniCard(
           icon: Icons.event_available_rounded,
@@ -417,6 +436,7 @@ class _PatientRecordScreenState extends State<PatientRecordScreen> {
               : 'Versicherung',
           value: _ins(p),
         ),
+      if (gdprCard != null && gdprOk) gdprCard,
     ];
     final notes = '${p['notes'] ?? ''}'.trim();
     return Column(children: [

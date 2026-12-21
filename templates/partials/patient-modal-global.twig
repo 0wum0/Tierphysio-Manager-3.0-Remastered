@@ -2679,7 +2679,11 @@ function openPatientModal(patientId) {
                     +'<div><div class="pd-owner-name">'+esc(o.first_name+' '+o.last_name)+' <span style="font-size:0.68rem;color:var(--bs-primary);background:rgba(79,124,255,0.1);padding:1px 6px;border-radius:999px;">'+esc(knr)+'</span></div>'
                     +(o.phone?'<div class="pd-owner-meta">'+esc(o.phone)+'</div>':'')
                     +(o.email?'<div class="pd-owner-meta">'+esc(o.email)+'</div>':'')
-                    +'</div></a>';
+                    +'</div></a>'
+                    /* Datenschutz-Einwilligung des Tierhalters */
+                    +(String(o.gdpr_consent)==='1' || o.gdpr_consent===true
+                        ? '<div class="pd-owner-meta pd-gdpr" style="margin-top:0.35rem;color:#16a34a;">✓ Datenschutz zugestimmt'+(o.gdpr_consent_at?' am '+esc(fmtDate(o.gdpr_consent_at)):'')+'</div>'
+                        : '<div class="pd-owner-meta pd-gdpr" style="margin-top:0.35rem;"><span style="color:#d97706;">⚠ Datenschutz: keine Einwilligung erfasst</span> · <a href="/tierhalter/'+o.id+'?datenschutz=1" style="color:var(--bs-primary);">nachtragen</a></div>');
             } else {
                 document.getElementById('pd-owner').innerHTML = '<span style="color:var(--bs-secondary-color);font-size:0.82rem;">Kein Besitzer</span>';
             }

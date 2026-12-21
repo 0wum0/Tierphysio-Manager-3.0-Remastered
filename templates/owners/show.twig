@@ -208,4 +208,17 @@
         </form>
     </div></div>
 </div>
+<script>
+/* Aus der Tierakte „nachtragen“ → /tierhalter/{id}?datenschutz=1 öffnet direkt das Bearbeiten-Fenster */
+document.addEventListener('DOMContentLoaded', function () {
+    if (!/[?&]datenschutz=1/.test(location.search)) return;
+    var el = document.getElementById('modal-edit-owner');
+    if (!el || !window.bootstrap) return;
+    bootstrap.Modal.getOrCreateInstance(el).show();
+    setTimeout(function () {
+        var cb = el.querySelector('input[name="gdpr_consent"],input[name="gdpr_revoke"]');
+        if (cb) { cb.closest('label, div').scrollIntoView({block: 'center'}); }
+    }, 400);
+});
+</script>
 {% endblock %}

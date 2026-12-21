@@ -257,6 +257,15 @@
                     </div>
                 </div>
             </a>
+            {# Datenschutz-Einwilligung des Tierhalters #}
+            <div class="tp-gdpr-hint" style="margin-top:0.6rem;font-size:0.75rem;display:flex;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+                {% if owner.gdpr_consent ?? 0 %}
+                    <span style="color:#16a34a;">✓ Datenschutz zugestimmt{% if owner.gdpr_consent_at ?? false %} am {{ owner.gdpr_consent_at|date('d.m.Y') }}{% endif %}</span>
+                {% else %}
+                    <span style="color:#d97706;">⚠ Datenschutz: keine Einwilligung erfasst</span>
+                    <a href="/tierhalter/{{ owner.id }}?datenschutz=1" style="color:var(--accent);">nachtragen</a>
+                {% endif %}
+            </div>
         </div>
         </div>
         {% endif %}

@@ -97,3 +97,15 @@ Praxis-Wunsch: keine Bogen-Auswahl, ausführlicher Fragebogen und Datenschutz im
     Leeres Update (nur `gdpr_revoke`) erzeugt kein kaputtes UPDATE mehr.
   - Getestet lokal per curl gegen die Mobile-API (anlegen mit/ohne Haken, normales Update behält Einwilligung, Widerruf,
     Versicherung setzen/leeren/behalten, Straße). App-Oberfläche nur per `flutter analyze` + Release-Build geprüft, nicht auf Gerät.
+
+## Datenschutz-Hinweis in der Tierakte (seit 2026-12-21, App 2.0.5+26)
+Die Einwilligung gehört zum Tierhalter; die Tierakte zeigt sie jetzt beim Halter an.
+- **Web Detailseite** `templates/patients/show.twig` (Halter-Karte, `.tp-gdpr-hint`) und **Patienten-Fenster**
+  `templates/partials/patient-modal-global.twig` (`#pd-owner .pd-gdpr`): „✓ Datenschutz zugestimmt am …“ bzw.
+  „⚠ Datenschutz: keine Einwilligung erfasst · nachtragen“.
+- „nachtragen“ → `/tierhalter/{id}?datenschutz=1`; `templates/owners/show.twig` öffnet dann das Bearbeiten-Fenster mit dem Häkchen.
+- **Mobile-API** `GET /api/mobile/patients/{id}`: zusätzliche Felder `owner_gdpr_consent` (0/1) und `owner_gdpr_consent_at` (nur ergänzt).
+- **App**: Patientenakte → Karte „Datenschutz“ (fehlend: orange, ganz vorne; vorhanden: grün, hinten) → tippt auf Tierhalter bearbeiten,
+  danach Neuladen. Tierhalter-Ansicht: Zeile unter den Kontakt-Knöpfen mit „nachtragen“/„ändern“.
+- Getestet: Web lokal per Playwright (beide Zustände, Detailseite + Fenster, `?datenschutz=1` öffnet Fenster, keine JS-Fehler);
+  API lokal per curl. App nur `flutter analyze` + Release-Build, nicht auf Gerät.

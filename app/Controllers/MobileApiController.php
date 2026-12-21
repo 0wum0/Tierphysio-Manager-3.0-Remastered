@@ -1144,6 +1144,19 @@ class MobileApiController
         $patient['timeline']      = $timeline;
         $patient['invoice_stats'] = $invoiceStats;
 
+        /* Datenschutz-Einwilligung des Tierhalters (für den Hinweis in der Tierakte) */
+        $patient['owner_gdpr_consent']    = 0;
+        $patient['owner_gdpr_consent_at'] = null;
+        if (!empty($patient['owner_id'])) {
+            try {
+                $ow = $this->owners->findById((int)$patient['owner_id']);
+                if ($ow) {
+                    $patient['owner_gdpr_consent']    = (int)($ow['gdpr_consent'] ?? 0);
+                    $patient['owner_gdpr_consent_at'] = $ow['gdpr_consent_at'] ?? null;
+                }
+            } catch (\Throwable) {}
+        }
+
         try {
             $patient['upcoming_appointments'] = $this->db->fetchAll(
                 "SELECT a.id, a.title, a.start_at, a.end_at, a.status,
