@@ -404,6 +404,14 @@ class InvoiceController extends Controller
         $this->redirect('/rechnungen');
     }
 
+    /** 'paid_bar' → ['paid','bar'], 'paid_rechnung' → ['paid','rechnung'], sonst [status, null]. */
+    private function splitPaidStatus(string $status): array
+    {
+        if ($status === 'paid_bar')      return ['paid', 'bar'];
+        if ($status === 'paid_rechnung') return ['paid', 'rechnung'];
+        return [$status, null];
+    }
+
     public function updateStatus(array $params = []): void
     {
         $this->validateCsrf();
@@ -414,6 +422,8 @@ class InvoiceController extends Controller
         }
 
         $status = $this->sanitize($this->post('status', ''));
+        /* „Bezahlt – Bar“ / „Bezahlt – Überweisung“ direkt aus der Status-Auswahl (Ticket #61) */
+        [$status, $viaFromStatus] = $this->splitPaidStatus($status);
         /* GoBD: 'cancelled' und 'cancellation' dürfen nur über den Storno-Workflow gesetzt werden */
         $allowed = ['draft', 'open', 'paid', 'overdue', 'mahnung'];
 
@@ -435,7 +445,7 @@ class InvoiceController extends Controller
         $this->invoiceService->updateStatus((int)$params['id'], $status, $paidAt);
 
         /* Zahlungsart beim Zahlungseingang: „bar“ verbucht die Rechnung bei Barzahlungen (ohne Storno) */
-        $paidVia = (string)$this->post('payment_method', '');
+        $paidVia = $viaFromStatus ?? (string)$this->post('payment_method', '');
         if ($status === 'paid' && in_array($paidVia, ['rechnung', 'bar'], true)) {
             $this->invoiceService->setPaymentMethod((int)$params['id'], $paidVia);
         }
@@ -529,6 +539,7 @@ class InvoiceController extends Controller
         }
 
         $status  = $this->sanitize($this->post('status', ''));
+        [$status, $viaFromStatus] = $this->splitPaidStatus($status);
         /* GoBD: 'cancelled' und 'cancellation' nur über Storno-Workflow */
         $allowed = ['draft', 'open', 'paid', 'overdue', 'mahnung'];
 
@@ -542,7 +553,7 @@ class InvoiceController extends Controller
 
         $this->invoiceService->updateStatus((int)$params['id'], $status, $paidAt);
 
-        $paidVia = (string)$this->post('payment_method', '');
+        $paidVia = $viaFromStatus ?? (string)$this->post('payment_method', '');
         if ($status === 'paid' && in_array($paidVia, ['rechnung', 'bar'], true)) {
             $this->invoiceService->setPaymentMethod((int)$params['id'], $paidVia);
         }

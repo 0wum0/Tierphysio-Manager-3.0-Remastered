@@ -72,7 +72,9 @@
                         <select name="status" class="form-control tp-inv-status" style="flex:1;font-size:0.85rem;">
                             <option value="draft"   {{ invoice.status == 'draft'   ? 'selected' : '' }}>{{ t('invoices.status_draft') }}</option>
                             <option value="open"    {{ invoice.status == 'open'    ? 'selected' : '' }}>{{ t('invoices.status_open') }}</option>
-                            <option value="paid"    {{ invoice.status == 'paid'    ? 'selected' : '' }}>{{ t('invoices.status_paid') }}</option>
+                            {% set _paidBar = invoice.status == 'paid' and (invoice.payment_method ?? '') == 'bar' %}
+                            <option value="paid_rechnung" {{ invoice.status == 'paid' and not _paidBar ? 'selected' : '' }}>Bezahlt – Überweisung</option>
+                            <option value="paid_bar" {{ _paidBar ? 'selected' : '' }}>Bezahlt – Bar (Kassenbuch)</option>
                             <option value="overdue" {{ invoice.status == 'overdue' ? 'selected' : '' }}>{{ t('invoices.status_overdue') }}</option>
                         </select>
                         <button type="submit" class="btn btn-primary btn-sm" style="flex-shrink:0;">Status speichern</button>
@@ -80,18 +82,11 @@
                         {# Beim Zahlungseingang: Zahlungsart + Datum – auch nachträglich änderbar (z. B. Überweisung → Bar) #}
                         <div class="tp-inv-paid-wrap form-grid form-grid-2" style="gap:.6rem;margin-top:.6rem;display:{{ invoice.status == 'paid' ? 'grid' : 'none' }};">
                             <div>
-                                <label class="text-xs text-muted" style="display:block;margin-bottom:.2rem;">Bezahlt per</label>
-                                <select name="payment_method" class="form-control" style="font-size:0.85rem;">
-                                    <option value="rechnung" {{ (invoice.payment_method ?? 'rechnung') != 'bar' ? 'selected' : '' }}>Überweisung (Rechnung)</option>
-                                    <option value="bar" {{ (invoice.payment_method ?? '') == 'bar' ? 'selected' : '' }}>Bar</option>
-                                </select>
-                            </div>
-                            <div>
                                 <label class="text-xs text-muted" style="display:block;margin-bottom:.2rem;">Zahlungseingang am</label>
                                 <input type="date" name="paid_at" class="form-control" style="font-size:0.85rem;"
                                        value="{{ invoice.paid_at ? invoice.paid_at|date('Y-m-d') : 'now'|date('Y-m-d') }}" max="{{ 'now'|date('Y-m-d') }}">
                             </div>
-                            <div class="text-xs text-muted" style="grid-column:1/-1;">„Bar“ verbucht die Rechnung bei den Barzahlungen (Kassenbuch) – ohne Storno, die Rechnungsnummer bleibt.</div>
+                            <div class="text-xs text-muted" style="align-self:end;">„Bezahlt – Bar“ verbucht die Rechnung bei den Barzahlungen (Kassenbuch) – auch nachträglich, ohne Storno, die Rechnungsnummer bleibt.</div>
                         </div>
                     </form>
                     {% endif %}
@@ -454,11 +449,13 @@
                         {% else %}
                         <select class="invoice-status-select form-select form-select-sm"
                                 data-invoice-id="{{ invoice.id }}"
-                                data-current="{{ invoice.status }}"
+                                data-current="{{ invoice.status == 'paid' ? ((invoice.payment_method ?? '') == 'bar' ? 'paid_bar' : 'paid_rechnung') : invoice.status }}"
                                 style="min-width:110px;font-size:.78rem;padding:.2rem .4rem;border-radius:6px;"
                                 title="Status ändern">
                             <option value="open"    {{ invoice.status == 'open'    ? 'selected' : '' }}>Offen</option>
-                            <option value="paid"    {{ invoice.status == 'paid'    ? 'selected' : '' }}>Bezahlt</option>
+                            {% set _pb = invoice.status == 'paid' and (invoice.payment_method ?? '') == 'bar' %}
+                            <option value="paid_rechnung" {{ invoice.status == 'paid' and not _pb ? 'selected' : '' }}>Bezahlt – Überw.</option>
+                            <option value="paid_bar" {{ _pb ? 'selected' : '' }}>Bezahlt – Bar</option>
                             <option value="overdue" {{ invoice.status == 'overdue' ? 'selected' : '' }}>Überfällig</option>
                             <option value="mahnung" {{ invoice.status == 'mahnung' ? 'selected' : '' }}>Mahnung</option>
                             <option value="draft"   {{ invoice.status == 'draft'   ? 'selected' : '' }}>Entwurf</option>
@@ -655,10 +652,23 @@
             const invoiceId = row.dataset.invoiceId;
             const modalId   = 'modal-invoice-' + invoiceId;
 
-            // Open modal via Bootstrap 5
+            // Open modal via Bootstrap 5 (Inhalte lädt der show-Handler unten)
             const modalEl = document.getElementById(modalId);
             if (modalEl) bootstrap.Modal.getOrCreateInstance(modalEl).show();
+            loadInvoiceExtras(invoiceId);
+        });
+    });
 
+    /* Positionen + Vorschau laden – egal, wie das Rechnungs-Fenster geöffnet wurde
+       (Zeile, Button, Status-Auswahl in der Liste). Ticket #61 */
+    document.querySelectorAll('.modal[id^="modal-invoice-"]').forEach(function (m) {
+        m.addEventListener('show.bs.modal', function () {
+            loadInvoiceExtras(m.id.replace('modal-invoice-', ''));
+        });
+    });
+
+    function loadInvoiceExtras(invoiceId) {
+        {
             // Lazy-load positions
             const posBox = document.getElementById('positions-' + invoiceId);
             if (posBox && posBox.dataset.loaded !== '1') {
@@ -705,8 +715,8 @@
                 pdfPlaceholder.remove();
                 pdfWrap.appendChild(frame);
             }
-        });
-    });
+        }
+    }
 
     // ── Global PDF preview modal ─────────────────────────────────────
     window.openPdfPreview = function (src, filename) {
@@ -889,7 +899,10 @@
 
     /* ── Monatsumsatz Balkendiagramm ───────────────────────── */
     var monthlyEl = document.getElementById('inv-chart-monthly');
-    if (monthlyEl) {
+    /* Diagramme nur, wenn ApexCharts geladen ist – sonst bricht sonst das ganze Skript ab
+       (Status-Auswahl, Bar-Zahlung, Positionen; Ticket #61) */
+    var _hasApex = typeof ApexCharts !== 'undefined';
+    if (monthlyEl && _hasApex) {
         var chartLabels = {{ chart_data.labels|json_encode|replace({'</': '<\/'})|raw }};
         var chartPaid   = {{ chart_data.paid|json_encode|replace({'</': '<\/'})|raw }};
         var chartOpen   = {{ chart_data.open|json_encode|replace({'</': '<\/'})|raw }};
@@ -947,7 +960,7 @@
 
     /* ── Status-Verteilung Donut ────────────────────────────── */
     var donutEl = document.getElementById('inv-chart-donut');
-    if (donutEl) {
+    if (donutEl && _hasApex) {
         var paid    = {{ stats.paid_count }};
         var open    = {{ stats.open_count }};
         var overdue = {{ stats.overdue_count }};
@@ -1025,7 +1038,7 @@
     };
 
     function applySelectStyle(sel, status) {
-        var c = _statusColors[status] || _statusColors['draft'];
+        var c = _statusColors[status] || _statusColors[String(status).indexOf('paid') === 0 ? 'paid' : 'draft'] || _statusColors['draft'];
         sel.style.background    = c.bg;
         sel.style.color         = c.color;
         sel.style.borderColor   = c.border;
@@ -1035,7 +1048,7 @@
     /* Status-Formular im Rechnungs-Fenster: bei „Bezahlt“ Zahlungsart + Datum einblenden */
     document.querySelectorAll('.tp-inv-status-form').forEach(function (f) {
         var st = f.querySelector('.tp-inv-status'), wrap = f.querySelector('.tp-inv-paid-wrap');
-        if (st && wrap) st.addEventListener('change', function () { wrap.style.display = st.value === 'paid' ? 'grid' : 'none'; });
+        if (st && wrap) st.addEventListener('change', function () { wrap.style.display = st.value.indexOf('paid') === 0 ? 'grid' : 'none'; });
     });
 
     document.querySelectorAll('.invoice-status-select').forEach(function (sel) {
@@ -1047,15 +1060,15 @@
             var prevStatus = sel.dataset.current;
 
             /* „Bezahlt“ braucht Zahlungsart (Überweisung/Bar) und Datum → im Rechnungs-Fenster abfragen */
-            if (newStatus === 'paid') {
+            if (newStatus.indexOf('paid') === 0) {
                 var modalEl = document.getElementById('modal-invoice-' + invoiceId);
                 var form = modalEl && modalEl.querySelector('.tp-inv-status-form');
                 if (form && typeof bootstrap !== 'undefined') {
                     sel.value = prevStatus; applySelectStyle(sel, prevStatus);
                     var st = form.querySelector('.tp-inv-status'), wrap = form.querySelector('.tp-inv-paid-wrap');
-                    st.value = 'paid'; if (wrap) wrap.style.display = 'grid';
+                    st.value = newStatus; if (wrap) wrap.style.display = 'grid';
                     bootstrap.Modal.getOrCreateInstance(modalEl).show();
-                    setTimeout(function () { var pm = form.querySelector('[name="payment_method"]'); if (pm) pm.focus(); }, 350);
+                    setTimeout(function () { var pm = form.querySelector('[name="paid_at"]'); if (pm) pm.focus(); }, 350);
                     return;
                 }
             }

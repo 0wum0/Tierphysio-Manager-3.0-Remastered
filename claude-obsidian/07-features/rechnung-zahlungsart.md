@@ -26,3 +26,23 @@ Lokal per Playwright (Inline-Select → Fenster, Überweisung speichern, danach 
 
 ## Offen
 - [ ] Gleiche Umbuchung in der Flutter-Praxis-App / Mobile-API anbieten.
+
+## Nachbesserung 21.12.2026 (Ticket #61 wieder geöffnet)
+- **Ursache, warum „Bar“ bei der Praxis nicht ankam:**
+  - Auf `/rechnungen` lief zuerst der Diagramm-Code (ApexCharts vom CDN).
+  - Ohne geladenes ApexCharts (CDN blockiert, z. B. Tracking-Schutz im Browser) brach das ganze Skript ab.
+  - Folgen: Das Feld „Bezahlt per“ wurde bei „Bezahlt“ nicht eingeblendet, sodass immer Überweisung gespeichert wurde. Außerdem blieb „Lade Positionen…“ hängen.
+- **Fix:**
+  - Diagramme nur mit `typeof ApexCharts !== 'undefined'`.
+  - Die Status-Auswahl hat jetzt direkt **„Bezahlt – Überweisung“ (`paid_rechnung`)** und **„Bezahlt – Bar (Kassenbuch)“ (`paid_bar`)**. Das gilt im Rechnungs-Fenster, auf der Detailseite und in der Listen-Auswahl.
+  - Der Server zerlegt das in `status=paid` + `payment_method` (`InvoiceController::splitPaidStatus`, für `/status` und `/status-inline`).
+  - Ohne JavaScript ist nur noch das Datum ein Zusatzfeld.
+  - Das alte Feld „Bezahlt per“ ist entfernt. Der Parameter `payment_method` wird weiter akzeptiert (z. B. von der App).
+  - Positionen und Vorschau laden jetzt beim Öffnen des Fensters (`show.bs.modal`), nicht nur beim Klick auf die Tabellenzeile.
+- **Getestet (lokal, ApexCharts absichtlich blockiert):**
+  - Bezahlt Überweisung → Bar über das Fenster.
+  - Detailseite zurück auf Überweisung.
+  - Listen-Auswahl „Bezahlt – Bar“ öffnet das Fenster mit vorgewählter Option.
+  - Offen → Bezahlt – Bar mit eigenem Datum.
+  - Inline „Überfällig“.
+  - Die Barzahlung-Kennzahl zählt mit. CI 10/10.

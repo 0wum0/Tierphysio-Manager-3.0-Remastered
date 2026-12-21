@@ -237,10 +237,12 @@
             <form action="/rechnungen/{{ invoice.id }}/status" method="POST" style="margin:0;">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <select name="status" class="form-control mb-2" id="invoice-status-select"
-                        onchange="document.getElementById('paid-at-wrap').style.display = this.value === 'paid' ? 'block' : 'none';">
+                        onchange="document.getElementById('paid-at-wrap').style.display = this.value.indexOf('paid') === 0 ? 'block' : 'none';">
                     <option value="draft"   {{ invoice.status == 'draft'   ? 'selected' : '' }}>{{ t('invoices.status_draft') }}</option>
                     <option value="open"    {{ invoice.status == 'open'    ? 'selected' : '' }}>{{ t('invoices.status_open') }}</option>
-                    <option value="paid"    {{ invoice.status == 'paid'    ? 'selected' : '' }}>{{ t('invoices.status_paid') }}</option>
+                    {% set _paidBar = invoice.status == 'paid' and (invoice.payment_method ?? '') == 'bar' %}
+                            <option value="paid_rechnung" {{ invoice.status == 'paid' and not _paidBar ? 'selected' : '' }}>Bezahlt – Überweisung</option>
+                            <option value="paid_bar" {{ _paidBar ? 'selected' : '' }}>Bezahlt – Bar (Kassenbuch)</option>
                     <option value="overdue" {{ invoice.status == 'overdue' ? 'selected' : '' }}>{{ t('invoices.status_overdue') }}</option>
                 </select>
                 {# Zahlungsdatum — steuert die Umsatz-/Steuermonat-Zuordnung (Ist-Besteuerung).
@@ -253,13 +255,8 @@
                     <div class="text-sm" style="color:var(--bs-secondary-color);margin-top:0.25rem;font-size:0.72rem;">
                         Bestimmt, welchem Monat der Umsatz zugeordnet wird (steuerrelevant).
                     </div>
-                    <label class="text-sm" style="display:block;margin:0.6rem 0 0.25rem;color:var(--bs-secondary-color);">Bezahlt per</label>
-                    <select name="payment_method" class="form-control">
-                        <option value="rechnung" {{ (invoice.payment_method ?? 'rechnung') != 'bar' ? 'selected' : '' }}>Überweisung (Rechnung)</option>
-                        <option value="bar" {{ (invoice.payment_method ?? '') == 'bar' ? 'selected' : '' }}>Bar</option>
-                    </select>
-                    <div class="text-sm" style="color:var(--bs-secondary-color);margin-top:0.25rem;font-size:0.72rem;">
-                        „Bar“ verbucht die Rechnung bei den Barzahlungen – ohne Storno, Rechnungsnummer bleibt.
+                    <div class="text-sm" style="color:var(--bs-secondary-color);margin-top:0.4rem;font-size:0.72rem;">
+                        „Bezahlt – Bar“ verbucht die Rechnung bei den Barzahlungen (Kassenbuch) – auch nachträglich, ohne Storno, Rechnungsnummer bleibt.
                     </div>
                 </div>
                 <button type="submit" class="btn btn-primary btn-sm w-full">{{ t('common.save') }}</button>
