@@ -1,7 +1,7 @@
 {
     "name":        "Material Pro",
     "slug":        "material-pro",
-    "version":     "2.0.0",
-    "description": "Material You 3 Expressive (2024/2025) — medizinisch-professionelles Praxis-Design mit Teal-Primary, Pill-Navigation, Material Symbols Rounded Icons, harmonisierten Chart-Farben und M3-Elevation. Google Sans + Roboto Flex Typography.",
-    "author":      "Tierphysio Manager"
+    "version":     "3.0.0",
+    "description": "Obsidian & Jade — exklusives Premium-Design: Jade-Akzente mit Champagner-Details, dunkle Obsidian-Seitenleiste, Aurora-Hintergrund, Manrope- und Inter-Schrift (lokal, ohne Google). Hell und Dunkel. Völlig unabhängig vom Standard-Design.",
+    "author":      "TheraPano"
 }

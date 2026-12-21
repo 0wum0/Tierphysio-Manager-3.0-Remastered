@@ -1,37 +1,21 @@
 {# ═══════════════════════════════════════════════════════════════════
-   Material Pro — Layout (Material You 3 Expressive)
-   Extends the SmartAdmin layout (sidebar, topbar, full JS/CSS stack)
-   and overlays Material Design 3 styling via theme.css.
+   Material Pro 3 — „Obsidian & Jade“
+   Erweitert das SmartAdmin-Layout (Seitenleiste, Kopfzeile, komplette JS-Funktionen)
+   und legt nur Optik darüber. Alles in theme.css ist auf html.tp-mp begrenzt –
+   diese Klasse wird ausschließlich hier gesetzt. Dadurch hat Material Pro keinerlei
+   Auswirkung auf das Standard-Design (SmartAdmin).
 
-   Additions vs plain theme.css:
-   • Preloads Google Sans + Roboto Flex + Material Symbols Rounded
-   • Forces Roboto Flex typography before CSS arrives (no FOUC)
-   • Syncs Chart.js defaults to Material palette
-   • Adds scroll-elevation to .topbar (M3 top-app-bar behaviour)
+   • Schriften lokal (Manrope + Inter, OFL) – keine Google-Verbindung (DSGVO)
+   • Chart.js- und ApexCharts-Standardfarben passend zum Theme
    ═══════════════════════════════════════════════════════════════════ #}
 {% extends "@smart-tierphysio/layout.twig" %}
 
-{% block head %}
-{{ parent() }}
-
-{# Google Fonts — preconnect for faster font delivery #}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-{# Material Pro theme styles — loaded AFTER parent so its cascades win #}
-<link rel="stylesheet" href="/theme-assets/material-pro/theme.css?v={{ "now"|date("YmdHi") }}">
-
-{# Force Material 3 typography immediately so there's no FOUC #}
-<style id="material-pro-bootstrap">
-    html, body {
-        font-family: "Google Sans", "Roboto Flex", "Roboto", system-ui, -apple-system, sans-serif !important;
-    }
-</style>
-
-{# ═══════════════════════════════════════════════════════════════════
-   Chart.js — sync defaults to Material palette + scroll-elevation
-   (Runs after DOMContentLoaded so Chart.js globals are defined.)
-   ═══════════════════════════════════════════════════════════════════ #}
+{% block theme_head %}
+<script>document.documentElement.classList.add("tp-mp");</script>
+<meta name="theme-color" content="#0a7e72">
+<link rel="preload" href="/theme-assets/material-pro/assets/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/theme-assets/material-pro/assets/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme-assets/material-pro/theme.css?v=3.0.0">
 <script>
 (function() {
     'use strict';
@@ -42,17 +26,17 @@
 
         var css = getComputedStyle(document.documentElement);
         var palette = [
-            css.getPropertyValue('--chart-color-1').trim() || '#006A6A',
-            css.getPropertyValue('--chart-color-2').trim() || '#4B607C',
-            css.getPropertyValue('--chart-color-3').trim() || '#2E7D5B',
-            css.getPropertyValue('--chart-color-4').trim() || '#825500',
-            css.getPropertyValue('--chart-color-5').trim() || '#BA1A1A',
-            css.getPropertyValue('--chart-color-6').trim() || '#4CDADA',
-            css.getPropertyValue('--chart-color-7').trim() || '#B3C8E8',
-            css.getPropertyValue('--chart-color-8').trim() || '#9CD4AE',
+            css.getPropertyValue('--chart-color-1').trim() || '#12b5a2',
+            css.getPropertyValue('--chart-color-2').trim() || '#6f7cff',
+            css.getPropertyValue('--chart-color-3').trim() || '#c9a86a',
+            css.getPropertyValue('--chart-color-4').trim() || '#e6566b',
+            css.getPropertyValue('--chart-color-5').trim() || '#3fa9f5',
+            css.getPropertyValue('--chart-color-6').trim() || '#9b7cf0',
+            css.getPropertyValue('--chart-color-7').trim() || '#e0a53a',
+            css.getPropertyValue('--chart-color-8').trim() || '#59c98b',
         ];
 
-        Chart.defaults.font.family = '"Google Sans", "Roboto Flex", "Roboto", system-ui, sans-serif';
+        Chart.defaults.font.family = '"MP Inter", system-ui, sans-serif';
         Chart.defaults.font.size   = 12;
         Chart.defaults.color       = css.getPropertyValue('--chart-axis-color').trim() || '#44474F';
         Chart.defaults.borderColor = css.getPropertyValue('--chart-grid-color').trim() || 'rgba(0,0,0,0.08)';
@@ -88,10 +72,10 @@
             tt.titleColor      = css.getPropertyValue('--chart-tooltip-color').trim() || '#EFF1F0';
             tt.bodyColor       = css.getPropertyValue('--chart-tooltip-color').trim() || '#EFF1F0';
             tt.borderWidth     = 0;
-            tt.cornerRadius    = 4;
+            tt.cornerRadius    = 12;
             tt.padding         = 10;
-            tt.titleFont       = { family: '"Google Sans", sans-serif', weight: '500', size: 13 };
-            tt.bodyFont        = { family: '"Roboto Flex", sans-serif', size: 12 };
+            tt.titleFont       = { family: '"MP Manrope", sans-serif', weight: '700', size: 13 };
+            tt.bodyFont        = { family: '"MP Inter", sans-serif', size: 12 };
             tt.displayColors   = true;
             tt.boxPadding      = 6;
         }
@@ -104,16 +88,30 @@
             Chart.defaults.plugins.legend.labels.boxHeight     = 8;
             Chart.defaults.plugins.legend.labels.padding       = 16;
             Chart.defaults.plugins.legend.labels.font          = {
-                family: '"Google Sans", sans-serif',
-                weight: '500',
+                family: '"MP Inter", sans-serif',
+                weight: '600',
                 size: 12
             };
         }
     }
 
+    /* ── 1b) ApexCharts-Standardwerte (Dashboard-Diagramme) ───── */
+    function applyApexDefaults() {
+        var css = getComputedStyle(document.documentElement);
+        var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        var colors = [1,2,3,4,5,6,7,8].map(function (i) { return css.getPropertyValue('--chart-color-' + i).trim(); }).filter(Boolean);
+        window.Apex = Object.assign({}, window.Apex || {}, {
+            chart: Object.assign({}, (window.Apex && window.Apex.chart) || {}, { fontFamily: '"MP Inter", system-ui, sans-serif', foreColor: css.getPropertyValue('--chart-axis-color').trim() || undefined }),
+            colors: colors.length ? colors : undefined,
+            grid: { borderColor: css.getPropertyValue('--chart-grid-color').trim() || undefined, strokeDashArray: 4 },
+            tooltip: { theme: dark ? 'dark' : 'light' }
+        });
+    }
+    applyApexDefaults();
+
     /* ── 2) Topbar scroll-elevation (M3 top-app-bar behaviour) ── */
     function bindTopbarScroll() {
-        var topbar = document.querySelector('.topbar, header.topbar, .portal-topbar');
+        var topbar = document.querySelector('header.app-header, .topbar, header.topbar');
         if (!topbar) return;
         var scrollRoot = document.querySelector('.main-content, .app-main, main') || window;
         var target = scrollRoot === window ? document.documentElement : scrollRoot;

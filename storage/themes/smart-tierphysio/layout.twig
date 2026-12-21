@@ -38,6 +38,9 @@
     {# Save/Load functionality — MUST be in <head> so theme is applied before CSS renders #}
     <script src="/themes/smart-tierphysio/scripts/core/saveloadscript.js"></script>
 
+    {# Platzhalter für Themes, die dieses Layout erweitern (z. B. Material Pro).
+       Bleibt hier leer – Seiten überschreiben nur "head", nie "theme_head". #}
+    {% block theme_head %}{% endblock %}
     {% block head %}{% endblock %}
 </head>
 <body>
