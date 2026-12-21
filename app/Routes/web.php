@@ -590,6 +590,8 @@ $router->get('/ausgaben/{id}/pdf',        [ExpenseController::class, 'pdf'],    
 $router->get('/ausgaben/{id}/beleg',      [ExpenseController::class, 'serveReceipt'],   ['auth']);
 $router->post('/ausgaben/{id}/loeschen',  [ExpenseController::class, 'delete'],         ['auth']);
 $router->post('/ausgaben/{id}',           [ExpenseController::class, 'update'],         ['auth']);
+/* Ältere, noch geöffnete Bearbeiten-Seiten schicken _method=PUT → ebenfalls annehmen (Support #35) */
+$router->put('/ausgaben/{id}',            [ExpenseController::class, 'update'],         ['auth']);
 
 // ── Mahnwesen: Erinnerungen ──────────────────────────────────────────
 $router->get('/mahnwesen/erinnerungen', [ReminderDunningController::class, 'reminderIndex'], ['auth']);

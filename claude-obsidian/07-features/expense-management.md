@@ -27,3 +27,11 @@ Strukturierte Ausgabenerfassung mit automatischer Beleg-Texterkennung (OCR) — 
 
 ## Verlinkungen
 - [[07-features/tax-export-pro]]
+
+## Bugfix 2026-12-21: Ausgabe bearbeiten → 404 (Support #35)
+- Ursache: `templates/expenses/form.twig` schickte beim Bearbeiten `_method=PUT`; `Router` wertet `_method` aus
+  (`app/Core/Router.php`), es gab aber nur `POST /ausgaben/{id}` → keine Route → 404. Anlegen war nicht betroffen.
+- Fix: `_method=PUT` aus dem Formular entfernt + zusätzlich `PUT /ausgaben/{id}` → `ExpenseController::update`
+  (für noch geöffnete alte Seiten). Sonst nutzt kein Template `_method`.
+- Getestet lokal (Playwright): anlegen → bearbeiten → Betrag ändern → 302 auf /ausgaben, Wert in DB geändert;
+  ebenso mit nachträglich eingefügtem `_method=PUT`.

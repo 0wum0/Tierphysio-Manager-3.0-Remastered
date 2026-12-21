@@ -11,9 +11,7 @@
     <div class="card-body">
         <form action="{{ expense is null ? '/ausgaben' : '/ausgaben/' ~ expense.id }}" method="POST" class="row g-3" enctype="multipart/form-data">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            {% if expense is not null %}
-            <input type="hidden" name="_method" value="PUT">
-            {% endif %}
+            {# Kein _method=PUT: es gibt nur POST /ausgaben/{id} (PUT führte zu 404, Support #35) #}
 
             {# ══ Beleg-Upload mit automatischer Texterkennung ══════════════════
                Beim Auswählen einer Datei wird diese per AJAX an den Parser
