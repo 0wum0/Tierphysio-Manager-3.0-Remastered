@@ -26,6 +26,14 @@ Bug gefunden → in Datei dokumentieren → Fix referenzieren → Status aktuali
 
 ---
 
+## Bug: Geburtstagsmail schaltete sich beim Speichern anderer Einstellungs-Reiter aus (Dez 2026)
+**Status:** `fixed` (2026-12-22)
+- Ursache: `SettingsController::update()` setzte `birthday_mail_enabled` auf `'0'`, wenn das Feld im POST fehlte –
+  jeder andere Reiter (Firma, Finanzen, PDF …) ist ein eigenes Formular ohne dieses Feld.
+- Fix: verstecktes Feld `value="0"` vor beiden Checkboxen (Reiter Geburtstag + E-Mail-Vorlagen); Controller ändert den Wert
+  nur noch, wenn das Feld mitgesendet wurde. Gleiches Muster für `platform_analytics_optout`.
+
+
 ## Bug: Besitzerportal — Dokumente erneut 404 (Multi-Anhang-JSON) + Hausaufgaben-Nav 403 (Juli 2026)
 **Status:** `fixed`
 **Auslöser:** Nutzer meldete nach dem vorherigen Dokumente-404-Fix erneut 404 bei Dokumenten

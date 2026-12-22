@@ -105,3 +105,11 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Routen, Nav-Text und alle Doku-Referenzen (`ai-integration.md`, Marketing-Dateien) von
   Grok auf Groq umbenannt
 - Gemini bleibt unverändert als zweiter Provider
+
+## 2026-12-22 – Plattform-Analyse + SaaS-Admin Premium-Design
+- ✅ Nutzungszählung in der Haupt-App (`UsageTracker`, pseudonym, ohne IP, 13 Monate) für Web, Praxis-App, Besitzerportal, Halter-App
+- ✅ SaaS-Admin: „Nutzung & Verhalten" und „Kunden-Umsatz" (Saison, Top-Kunden, Praxis vs. Hundeschule, Abwanderungs-Warnung)
+- ✅ Widerspruch je Praxis (Einstellungen → Datenschutz) – Kunde fehlt dann in Umsatzauswertungen
+- ✅ Dashboard: Begrüßungskopf + Plattform-Puls; neue Designschicht `admin-luxe.css` für den ganzen Admin
+- ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
+- Details: `06-saas/plattform-analyse.md`

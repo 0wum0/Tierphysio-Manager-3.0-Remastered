@@ -27,6 +27,7 @@
     <link rel="stylesheet" href="/css/admin-premium.css?v=3">
     <link rel="stylesheet" href="/css/admin-pro.css?v=10">
     <link rel="stylesheet" href="/css/support-bubble.css?v=4">
+    <link rel="stylesheet" href="/css/admin-luxe.css?v=1">
     <script src="/js/admin-pro.js?v=2" defer></script>
 
     <style>
@@ -304,6 +305,20 @@
                     <a href="/admin">
                         <svg class="sa-icon"><use href="/sa/icons/sprite.svg#home"></use></svg>
                         <span class="nav-link-text">Dashboard</span>
+                    </a>
+                </li>
+
+                <li class="nav-title"><span>Analyse</span></li>
+                <li{% if active_nav == 'analytics' %} class="active"{% endif %}>
+                    <a href="/admin/analytics">
+                        <svg class="sa-icon"><use href="/sa/icons/sprite.svg#activity"></use></svg>
+                        <span class="nav-link-text">Nutzung &amp; Verhalten</span>
+                    </a>
+                </li>
+                <li{% if active_nav == 'analytics_revenue' %} class="active"{% endif %}>
+                    <a href="/admin/analytics/umsatz">
+                        <svg class="sa-icon"><use href="/sa/icons/sprite.svg#bar-chart-2"></use></svg>
+                        <span class="nav-link-text">Kunden-Umsatz</span>
                     </a>
                 </li>
 
@@ -658,6 +673,18 @@
 <script src="/js/support-bubble.js?v=5" defer></script>
 {% endif %}
 
+<script>
+/* Menü: aktuellen Bereich hervorheben (längster passender Pfad gewinnt) */
+(function () {
+    var path = location.pathname.replace(/\/+$/, '') || '/admin', best = null, len = -1;
+    document.querySelectorAll('#js-nav-menu a[href^="/admin"]').forEach(function (a) {
+        var h = a.getAttribute('href').replace(/\/+$/, '');
+        if (h === '/admin/logout') return;
+        if ((path === h || path.indexOf(h + '/') === 0) && h.length > len) { best = a; len = h.length; }
+    });
+    if (best && best.parentElement && !document.querySelector('#js-nav-menu li.active')) best.parentElement.classList.add('active');
+})();
+</script>
 {% block scripts %}{% endblock %}
 
 {# ── push-thera Live- & Web-Push-Client (nur für eingeloggte Admins) ─────── #}

@@ -11,6 +11,7 @@ use Saas\Core\Database;
 use Saas\Repositories\TenantRepository;
 use Saas\Repositories\SubscriptionRepository;
 use Saas\Services\SaasPlatformMigrationService;
+use Saas\Services\PlatformAnalyticsService;
 
 class DashboardController extends Controller
 {
@@ -20,7 +21,8 @@ class DashboardController extends Controller
         private TenantRepository            $tenantRepo,
         private SubscriptionRepository      $subRepo,
         private Database                    $db,
-        private SaasPlatformMigrationService $saasMigrations
+        private SaasPlatformMigrationService $saasMigrations,
+        private PlatformAnalyticsService $analytics
     ) {
         parent::__construct($view, $session);
     }
@@ -68,7 +70,27 @@ class DashboardController extends Controller
         $pendingMig      = $this->saasMigrations->status()['pending'] ?? 0;
         $revenueThisMonth = $this->getRevenueThisMonth();
 
+        /* Plattform-Puls (Nutzung + Kunden-Umsatz, 15 Min. zwischengespeichert) – darf das Dashboard nie stören */
+        $pulse = null;
+        try {
+            $u = $this->analytics->usage(30);
+            $r = $this->analytics->revenue();
+            $pulse = [
+                'usage'   => $u['kpi'],
+                'has'     => $u['has_data'],
+                'at_risk' => count($u['at_risk']),
+                'top_area'=> $u['staff_areas'][0]['label'] ?? null,
+                'rev'     => $r['kpi'],
+                'top'     => $r['top'][0] ?? null,
+                'optout'  => $r['optout'],
+                'best'    => $r['best'][0] ?? null,
+            ];
+        } catch (\Throwable $e) {
+            error_log('[Dashboard] Plattform-Puls: ' . $e->getMessage());
+        }
+
         $this->render('admin/dashboard.twig', [
+            'pulse'              => $pulse,
             'stats'              => $stats,
             'recent_tenants'     => $recentTenants,
             'recent_feedback'    => $recentFeedback,

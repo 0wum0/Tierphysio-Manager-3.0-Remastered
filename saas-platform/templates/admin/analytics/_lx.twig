@@ -1,0 +1,28 @@
+{# Bausteine für die Analyse-Seiten (lx-* aus public/css/admin-luxe.css) #}
+
+{% macro trend(v, suffix) %}
+{%- if v is null -%}<span class="lx-trend flat">neu</span>
+{%- elseif v > 0 -%}<span class="lx-trend up">▲ {{ v }} %{{ suffix|default('') }}</span>
+{%- elseif v < 0 -%}<span class="lx-trend down">▼ {{ v|abs }} %{{ suffix|default('') }}</span>
+{%- else -%}<span class="lx-trend flat">± 0 %</span>{%- endif -%}
+{% endmacro %}
+
+{% macro eur(v, dec) %}{{ v|number_format(dec ?? 0, ',', '.') }} €{% endmacro %}
+
+{% macro n(v) %}{{ v|number_format(0, ',', '.') }}{% endmacro %}
+
+{# Mini-Verlauf als SVG, ohne JavaScript #}
+{% macro spark(series) %}
+{%- set mx = max(series|merge([1])) -%}
+{%- set cnt = series|length -%}
+{%- if cnt > 1 -%}
+{%- set pts = [] -%}
+{%- for v in series -%}{%- set pts = pts|merge([(loop.index0 * 96 / (cnt - 1))|round(1) ~ ',' ~ (24 - v / mx * 22)|round(1)]) -%}{%- endfor -%}
+<svg class="lx-spark" viewBox="0 0 96 26" preserveAspectRatio="none" aria-hidden="true">
+  <path class="a" d="M0,26 L{{ pts|join(' L') }} L96,26 Z"/>
+  <path class="l" d="M{{ pts|join(' L') }}"/>
+</svg>
+{%- endif -%}
+{% endmacro %}
+
+{% macro typ(t) %}<span class="lx-type {{ t }}">{{ t == 'hundeschule' ? 'Hundeschule' : 'Praxis' }}</span>{% endmacro %}

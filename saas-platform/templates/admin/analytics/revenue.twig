@@ -1,0 +1,225 @@
+{% extends 'layouts/base.twig' %}
+{% import 'admin/analytics/_lx.twig' as lx %}
+
+{% block content %}
+{% set k = r.kpi %}
+{% set seasonMax = max(r.season|map(s => s.index ?? 0)|merge([1])) %}
+
+<section class="lx-hero">
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+    <div>
+      <div class="lx-eyebrow">Plattform-Analyse</div>
+      <h1 class="lx-title">Was deine Kunden einnehmen</h1>
+      <p class="lx-sub">Umsatz der Praxen und Hundeschulen aus ihren Rechnungen (ohne Entwürfe und Stornos), Saison, Top-Kunden und Volumen der letzten 24 Monate.</p>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <span class="lx-chip ok"><i class="bi bi-shield-check"></i>Nur Summen je Monat – keine einzelnen Rechnungen</span>
+        <span class="lx-chip {{ r.optout > 0 ? 'warn' : '' }}"><i class="bi bi-person-x"></i>{{ r.optout }} {{ r.optout == 1 ? 'Kunde hat' : 'Kunden haben' }} widersprochen</span>
+        <span class="lx-chip"><i class="bi bi-buildings"></i>{{ r.included }} Kunden enthalten</span>
+        <span class="lx-chip"><i class="bi bi-clock-history"></i>Stand {{ r.cached_at }} Uhr</span>
+      </div>
+    </div>
+    <div class="d-flex flex-column align-items-end gap-2">
+      <a class="lx-chip violet text-decoration-none" href="/admin/analytics"><i class="bi bi-activity"></i>Nutzung &amp; Verhalten</a>
+      <a class="lx-link" href="?refresh=1"><i class="bi bi-arrow-clockwise"></i> Neu berechnen</a>
+    </div>
+  </div>
+</section>
+
+<div class="lx-grid lx-kpis">
+  <div class="lx-kpi" style="--kc:#7c3aed">
+    <div class="lbl"><i class="bi bi-cash-stack"></i>Umsatz 12 Monate</div>
+    <div class="val">{{ lx.eur(k.billed12) }}</div>
+    <div class="foot">{{ lx.trend(k.billed_trend) }} zum Vorjahr</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#0ea5e9">
+    <div class="lbl"><i class="bi bi-calendar3"></i>Dieser Monat</div>
+    <div class="val">{{ lx.eur(k.this_month) }}</div>
+    <div class="foot">bisher gestellt</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#10b981">
+    <div class="lbl"><i class="bi bi-check2-circle"></i>Bezahlt</div>
+    <div class="val">{{ k.paid_rate ?? '–' }} <small>%</small></div>
+    <div class="foot">{{ lx.eur(k.paid12) }} eingegangen</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#f59e0b">
+    <div class="lbl"><i class="bi bi-receipt"></i>Rechnungen</div>
+    <div class="val">{{ lx.n(k.invoices12) }}</div>
+    <div class="foot">Ø {{ lx.eur(k.avg_invoice, 2) }} je Rechnung</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#6366f1">
+    <div class="lbl"><i class="bi bi-person-badge"></i>Ø je Kunde</div>
+    <div class="val">{{ lx.eur(k.per_tenant) }}</div>
+    <div class="foot">in 12 Monaten · {{ lx.eur(k.per_tenant / 12) }}/Monat</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#e11d48">
+    <div class="lbl"><i class="bi bi-calendar-check"></i>Termine</div>
+    <div class="val">{{ lx.n(k.appointments12) }}</div>
+    <div class="foot">{{ lx.n(k.patients12) }} neue Patienten/Hunde</div>
+  </div>
+</div>
+
+<div class="lx-grid lx-2 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Umsatz je Monat</h3><p>Letzte 12 Monate im Vergleich zum Vorjahr</p></div></div>
+    <div class="lx-card-b fill"><div class="lx-chart"><canvas id="chRev"></canvas></div></div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Starke &amp; schwache Monate</h3><p>Abgeschlossene Monate der letzten 12</p></div></div>
+    <div class="lx-card-b">
+      <ul class="lx-list">
+        {% for m in r.best %}
+        <li><span class="ic" style="background:rgba(16,185,129,.12);color:var(--lx-emerald)"><i class="bi bi-arrow-up-right"></i></span>
+          <span class="grow"><b>{{ month_names[m.month|slice(5,2) - 1] }} {{ m.month|slice(0,4) }}</b><span>{{ m.invoices }} Rechnungen · {{ m.tenants }} Kunden</span></span>
+          <strong>{{ lx.eur(m.billed) }}</strong></li>
+        {% endfor %}
+        {% for m in r.worst %}
+        <li><span class="ic" style="background:rgba(244,63,94,.12);color:var(--lx-rose)"><i class="bi bi-arrow-down-right"></i></span>
+          <span class="grow"><b>{{ month_names[m.month|slice(5,2) - 1] }} {{ m.month|slice(0,4) }}</b><span>{{ m.invoices }} Rechnungen · {{ m.tenants }} Kunden</span></span>
+          <strong>{{ lx.eur(m.billed) }}</strong></li>
+        {% endfor %}
+        {% if r.best is empty %}<li class="text-muted">Noch keine abgeschlossenen Monate mit Umsatz.</li>{% endif %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="lx-grid lx-11 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Saison-Muster</h3><p>Ø Umsatz je Kunde und Kalendermonat · 100 = Durchschnitt</p></div></div>
+    <div class="lx-card-b">
+      <div class="lx-season">
+        {% for s in r.season %}
+          {% set idx = s.index %}
+          <div class="col" title="{{ month_names[s.m - 1] }}: {{ idx ?? 'keine Daten' }}">
+            <span class="v">{{ idx ?? '' }}</span>
+            <span class="b" style="height:{{ idx ? (max(idx - 40, 4) / max(seasonMax - 40, 1) * 100)|round : 3 }}%;--sc:{{ idx is null ? 'rgba(148,163,184,.25)' : (idx >= 110 ? '#10b981' : (idx <= 90 ? '#f43f5e' : '#818cf8')) }}"></span>
+            <span class="m">{{ month_names[s.m - 1] }}</span>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="lx-legend"><i style="background:#10b981"></i> stark (≥ 110) <i style="background:#818cf8"></i> normal <i style="background:#f43f5e"></i> schwach (≤ 90)</div>
+    </div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Praxis vs. Hundeschule</h3><p>Umsatz der letzten 12 Monate</p></div></div>
+    <div class="lx-card-b">
+      <div class="lx-split">
+        {% for t, v in r.types %}
+        <div class="lx-tile">
+          <div class="t">{{ t == 'praxis' ? 'Praxen' : 'Hundeschulen' }} · {{ v.tenants }}</div>
+          <div class="n">{{ lx.eur(v.sum12) }}</div>
+          <div class="s">Ø {{ lx.eur(v.avg) }} je Kunde</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% set tot = r.types.praxis.sum12 + r.types.hundeschule.sum12 %}
+      <div class="lx-bar mt-3" style="grid-template-columns:1fr">
+        <div class="tr" style="height:14px;display:flex">
+          <span style="width:{{ tot > 0 ? (r.types.praxis.sum12 / tot * 100)|round(1) : 50 }}%;--bc:#0ea5e9;border-radius:999px 0 0 999px"></span>
+          <span style="width:{{ tot > 0 ? (r.types.hundeschule.sum12 / tot * 100)|round(1) : 50 }}%;--bc:#f59e0b;border-radius:0 999px 999px 0"></span>
+        </div>
+      </div>
+      <div class="lx-legend"><i style="background:#0ea5e9"></i> Praxen <i style="background:#f59e0b"></i> Hundeschulen</div>
+    </div>
+  </div>
+</div>
+
+<div class="lx-card lx-gap">
+  <div class="lx-card-h"><div><h3>Top 10 Kunden nach Umsatz</h3><p>Letzte 12 Monate · Verlauf je Monat</p></div></div>
+  <div class="lx-card-b">
+    {% if r.top is empty %}
+      <div class="lx-empty"><div class="ic"><i class="bi bi-trophy"></i></div><h4>Noch keine Umsätze</h4><p>Sobald Kunden Rechnungen stellen, erscheint hier die Rangliste.</p></div>
+    {% else %}
+    <div class="lx-table-wrap">
+      <table class="lx-table">
+        <thead><tr><th>Kunde</th><th>Art</th><th class="r">12 Monate</th><th class="r">Ø / Monat</th><th>Verlauf</th><th>Vorjahr</th><th class="r">Rechnungen</th><th class="r">Ø Rechnung</th></tr></thead>
+        <tbody>
+        {% for c in r.top %}
+          <tr>
+            <td><span class="lx-rank {{ loop.index <= 3 ? 'g' ~ loop.index }}">{{ loop.index }}</span><a href="/admin/tenants/{{ c.id }}">{{ c.name }}</a></td>
+            <td>{{ lx.typ(c.type) }}</td>
+            <td class="r"><strong>{{ lx.eur(c.sum12) }}</strong></td>
+            <td class="r muted">{{ lx.eur(c.per_month) }}</td>
+            <td>{{ lx.spark(c.series) }}</td>
+            <td>{% if c.prev12 > 0 %}{{ lx.trend(c.trend) }}{% else %}<span class="lx-trend flat">neu</span>{% endif %}</td>
+            <td class="r">{{ c.invoices }}</td>
+            <td class="r muted">{{ lx.eur(c.avg_inv, 2) }}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="lx-grid lx-111 lx-gap">
+  {% for block in [
+      {t: 'Top Praxen', p: 'Umsatz 12 Monate', list: r.top_praxis, ic: 'bi-heart-pulse', col: '#0ea5e9'},
+      {t: 'Top Hundeschulen', p: 'Umsatz 12 Monate', list: r.top_hund, ic: 'bi-award', col: '#f59e0b'},
+      {t: 'Stärkstes Wachstum', p: 'zum Vorjahr, ab 100 € Vorjahresumsatz', list: r.growth, ic: 'bi-rocket-takeoff', col: '#10b981'}
+  ] %}
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>{{ block.t }}</h3><p>{{ block.p }}</p></div></div>
+    <div class="lx-card-b">
+      <ul class="lx-list">
+        {% for c in block.list %}
+        <li><span class="ic" style="background:{{ block.col }}22;color:{{ block.col }}"><i class="bi {{ block.ic }}"></i></span>
+          <span class="grow"><b>{{ c.name }}</b><span>{{ c.invoices }} Rechnungen</span></span>
+          {% if block.t == 'Stärkstes Wachstum' %}{{ lx.trend(c.trend) }}{% else %}<strong>{{ lx.eur(c.sum12) }}</strong>{% endif %}
+        </li>
+        {% else %}<li class="text-muted small">Noch keine Daten.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="lx-card lx-gap">
+  <div class="lx-card-h"><div><h3>Plattform-Volumen</h3><p>Termine, Rechnungen und neue Patienten/Hunde je Monat – über alle enthaltenen Kunden</p></div></div>
+  <div class="lx-card-b"><div class="lx-chart"><canvas id="chVol"></canvas></div></div>
+</div>
+
+<div class="lx-note"><i class="bi bi-info-circle"></i><span>Grundlage sind die Rechnungssummen je Monat (Rechnungsdatum, brutto, ohne Entwürfe/Stornos). Kunden, die in ihren Einstellungen der Plattform-Auswertung widersprochen haben, sind in keiner Zahl dieser Seite enthalten. Die Werte werden 15 Minuten zwischengespeichert.</span></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/js/vendor/chart.umd.js?v=4.4.3"></script>
+<script>
+(function () {
+  if (typeof Chart === 'undefined') return;
+  const light = document.documentElement.getAttribute('data-bs-theme') === 'light';
+  Chart.defaults.color = light ? '#64748b' : '#94a3b8';
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  const grid = light ? 'rgba(15,23,42,.06)' : 'rgba(148,163,184,.08)';
+  const MN = {{ month_names|json_encode|raw }};
+  const cur = {{ r.last12|json_encode|raw }}, prev = {{ r.prev12|json_encode|raw }};
+  const lab = cur.map(m => MN[parseInt(m.month.slice(5), 10) - 1] + ' ' + m.month.slice(2, 4));
+  const eur = v => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v);
+  const ctx = document.getElementById('chRev').getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, '#7c3aed'); g.addColorStop(1, '#0ea5e9');
+  new Chart(ctx, {
+    data: { labels: lab, datasets: [
+      { type: 'bar', label: 'Umsatz', data: cur.map(m => m.billed), backgroundColor: g, borderRadius: 8, maxBarThickness: 34, order: 2 },
+      { type: 'line', label: 'Vorjahr', data: prev.map(m => m.billed), borderColor: light ? '#94a3b8' : '#64748b', borderDash: [5, 4], pointRadius: 0, tension: .35, borderWidth: 2, order: 1 },
+      { type: 'line', label: 'davon bezahlt', data: cur.map(m => m.paid), borderColor: '#10b981', backgroundColor: '#10b981', pointRadius: 2, tension: .35, borderWidth: 2, order: 0 }
+    ] },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + eur(c.parsed.y) } } },
+      scales: { x: { grid: { display: false } }, y: { grid: { color: grid }, beginAtZero: true, ticks: { callback: v => eur(v) } } } }
+  });
+  new Chart(document.getElementById('chVol'), {
+    type: 'line',
+    data: { labels: lab, datasets: [
+      { label: 'Termine', data: cur.map(m => m.appointments), borderColor: '#7c3aed', backgroundColor: 'rgba(124,58,237,.12)', fill: true, tension: .35, pointRadius: 2 },
+      { label: 'Rechnungen', data: cur.map(m => m.invoices), borderColor: '#0ea5e9', tension: .35, pointRadius: 2 },
+      { label: 'Neue Patienten/Hunde', data: cur.map(m => m.patients), borderColor: '#f59e0b', tension: .35, pointRadius: 2 }
+    ] },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+      scales: { x: { grid: { display: false } }, y: { grid: { color: grid }, beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+})();
+</script>
+{% endblock %}

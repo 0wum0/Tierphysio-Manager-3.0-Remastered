@@ -6,22 +6,24 @@
 {% block content %}
 {% import 'admin/_macros.twig' as ui %}
 
-{# ── Schnellaktionen ─────────────────────────────────────────────────────── #}
-<div class="card mb-3">
-    <div class="card-body px-4 py-3 d-flex align-items-center gap-2 flex-wrap">
-        <span class="fs-xs fw-700 text-muted text-uppercase me-1" style="letter-spacing:.08em;">Schnellaktionen:</span>
-        <a href="/admin/tenants/create" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-building-add me-1"></i>Neue Praxis
-        </a>
-        <a href="/admin/plans" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-collection me-1"></i>Tarife
-        </a>
-        <a href="/admin/revenue" class="btn btn-sm btn-outline-success">
-            <i class="bi bi-graph-up-arrow me-1"></i>Umsatz
-        </a>
-        <a href="/admin/invoices" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-receipt me-1"></i>Rechnungen
-        </a>
+{# ── Begrüßung + Schnellaktionen ─────────────────────────────────────────── #}
+{% set hr = "now"|date('G') %}
+<section class="lx-hero">
+    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+        <div>
+            <div class="lx-eyebrow">TheraPano Plattform · {{ "now"|date('d.m.Y') }}</div>
+            <h1 class="lx-title">{{ hr < 11 ? 'Guten Morgen' : (hr < 18 ? 'Guten Tag' : 'Guten Abend') }}{{ auth_user ? ', ' ~ (auth_user|split(' ')|first) : '' }}</h1>
+            <p class="lx-sub">{{ stats.total ?? 0 }} Praxen &amp; Hundeschulen auf der Plattform{% if pulse and pulse.has %} · {{ pulse.usage.tenants }} davon in den letzten 30 Tagen aktiv{% endif %}.</p>
+        </div>
+        <span class="lx-chip"><i class="bi bi-clock"></i>{{ "now"|date('H:i') }} Uhr</span>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap mt-3">
+        <a href="/admin/tenants/create" class="btn btn-sm btn-primary"><i class="bi bi-building-add me-1"></i>Neue Praxis</a>
+        <a href="/admin/analytics" class="btn btn-sm btn-outline-secondary"><i class="bi bi-activity me-1"></i>Nutzung</a>
+        <a href="/admin/analytics/umsatz" class="btn btn-sm btn-outline-secondary"><i class="bi bi-bar-chart-line me-1"></i>Kunden-Umsatz</a>
+        <a href="/admin/plans" class="btn btn-sm btn-outline-secondary"><i class="bi bi-collection me-1"></i>Tarife</a>
+        <a href="/admin/revenue" class="btn btn-sm btn-outline-secondary"><i class="bi bi-graph-up-arrow me-1"></i>Abo-Umsatz</a>
+        <a href="/admin/invoices" class="btn btn-sm btn-outline-secondary"><i class="bi bi-receipt me-1"></i>Rechnungen</a>
         <a href="/admin/feedback" class="btn btn-sm {% if stats.unread_feedback > 0 %}btn-outline-warning{% else %}btn-outline-secondary{% endif %}">
             <i class="bi bi-chat-square-text me-1"></i>Feedback
             {% if stats.unread_feedback > 0 %}<span class="badge bg-warning text-dark ms-1 fs-nano">{{ stats.unread_feedback }}</span>{% endif %}
@@ -30,12 +32,8 @@
             <i class="bi bi-database-gear me-1"></i>Migrationen
             {% if pending_migrations > 0 %}<span class="badge bg-warning text-dark ms-1 fs-nano">{{ pending_migrations }}</span>{% endif %}
         </a>
-        <span class="ms-auto text-muted fs-sm">
-            <svg class="sa-icon me-1"><use href="/sa/icons/sprite.svg#clock"></use></svg>
-            {{ "now"|date('d.m.Y H:i') }} Uhr
-        </span>
     </div>
-</div>
+</section>
 
 {# ── Alert-Banner ────────────────────────────────────────────────────────── #}
 {% if trial_expiring|length > 0 or pending_migrations > 0 or stats.pending > 0 %}
@@ -133,6 +131,40 @@
         </div>
     </div>
 </div>
+
+{# ── Plattform-Puls: Nutzung + Kunden-Umsatz ─────────────────────────────── #}
+{% if pulse %}
+<div class="d-flex align-items-center justify-content-between mb-2 mt-1">
+    <span class="lx-eyebrow">Plattform-Puls · letzte 30 Tage / 12 Monate</span>
+    <a class="lx-link" href="/admin/analytics">Alle Auswertungen →</a>
+</div>
+<div class="lx-teaser">
+    <a class="lx-kpi" href="/admin/analytics" style="--kc:#7c3aed">
+        <i class="bi bi-arrow-up-right go"></i>
+        <div class="lbl"><i class="bi bi-people"></i>Aktive Nutzer</div>
+        <div class="val">{{ pulse.usage.users|number_format(0, ',', '.') }}</div>
+        <div class="foot">MAU {{ pulse.usage.mau }} · Bindung {{ pulse.usage.stickiness }} %{% if pulse.top_area %} · Top: {{ pulse.top_area }}{% endif %}</div>
+    </a>
+    <a class="lx-kpi" href="/admin/analytics" style="--kc:#e11d48">
+        <i class="bi bi-arrow-up-right go"></i>
+        <div class="lbl"><i class="bi bi-exclamation-triangle"></i>Abwanderungs-Risiko</div>
+        <div class="val">{{ pulse.at_risk }}</div>
+        <div class="foot">{{ pulse.at_risk == 0 ? 'Alle Kunden aktiv' : 'Kunden inaktiv oder stark rückläufig' }}</div>
+    </a>
+    <a class="lx-kpi" href="/admin/analytics/umsatz" style="--kc:#10b981">
+        <i class="bi bi-arrow-up-right go"></i>
+        <div class="lbl"><i class="bi bi-cash-stack"></i>Kunden-Umsatz 12 Mon.</div>
+        <div class="val">{{ pulse.rev.billed12|number_format(0, ',', '.') }} €</div>
+        <div class="foot">{% if pulse.rev.billed_trend is not null %}<span class="lx-trend {{ pulse.rev.billed_trend >= 0 ? 'up' : 'down' }}">{{ pulse.rev.billed_trend >= 0 ? '▲' : '▼' }} {{ pulse.rev.billed_trend|abs }} %</span> zum Vorjahr{% else %}über alle Kunden{% endif %}</div>
+    </a>
+    <a class="lx-kpi" href="/admin/analytics/umsatz" style="--kc:#f59e0b">
+        <i class="bi bi-arrow-up-right go"></i>
+        <div class="lbl"><i class="bi bi-trophy"></i>Top-Kunde</div>
+        <div class="val" style="font-size:1.15rem;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ pulse.top ? pulse.top.name : '–' }}</div>
+        <div class="foot">{% if pulse.top %}{{ pulse.top.sum12|number_format(0, ',', '.') }} € in 12 Monaten{% endif %}{% if pulse.best %} · stärkster Monat {{ pulse.best.month|date('m/Y') }}{% endif %}</div>
+    </a>
+</div>
+{% endif %}
 
 {# ── Charts ─────────────────────────────────────────────────────────────── #}
 <div class="row g-3 mb-3">

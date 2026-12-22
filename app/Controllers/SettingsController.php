@@ -189,6 +189,7 @@ class SettingsController extends Controller
             'google_client_id', 'google_client_secret', 'google_redirect_uri',
             'practice_type',
             'gdpr_text',
+            'platform_analytics_optout', // Widerspruch gegen Plattform-Umsatzauswertung (SaaS-Admin)
         ];
 
         $data = [];
@@ -216,10 +217,13 @@ class SettingsController extends Controller
             $data['online_pay_paypal_me'] = \App\Services\OnlinePaymentService::cleanPaypalMe((string)$_POST['online_pay_paypal_me']);
         }
 
-        /* Checkboxes: explicitly write '0' when unchecked (not present in POST) */
-        foreach (['birthday_mail_enabled'] as $cbKey) {
-            if (!isset($data[$cbKey])) {
-                $data[$cbKey] = '0';
+        /* Checkboxen senden per verstecktem Feld '0', wenn abgehakt. Fehlt ein Feld ganz,
+         * stammt der POST aus einem anderen Reiter – dann bleibt der gespeicherte Wert
+         * unverändert (vorher wurde die Geburtstagsmail beim Speichern anderer Reiter
+         * versehentlich ausgeschaltet). */
+        foreach (['birthday_mail_enabled', 'platform_analytics_optout'] as $cbKey) {
+            if (isset($data[$cbKey])) {
+                $data[$cbKey] = $data[$cbKey] === '1' ? '1' : '0';
             }
         }
 

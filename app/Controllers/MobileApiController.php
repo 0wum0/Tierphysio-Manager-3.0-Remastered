@@ -739,6 +739,7 @@ class MobileApiController
         } catch (\Throwable) {}
 
         $this->authUser = $tokenRow;
+        \App\Services\UsageTracker::actor('staff', (int)($tokenRow['user_id'] ?? 0));
         return $tokenRow;
     }
 

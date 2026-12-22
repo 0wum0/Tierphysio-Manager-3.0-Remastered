@@ -311,6 +311,17 @@ class Application
 
     public function run(): void
     {
+        /* Datensparsame Nutzungszählung (Plattform-Auswertung im SaaS-Admin) – nie störend */
+        try {
+            \App\Services\UsageTracker::begin(function (): array {
+                $c = $this->container;
+                return [
+                    $c->has(Database::class) ? $c->get(Database::class) : null,
+                    $c->has(Session::class) ? $c->get(Session::class) : null,
+                ];
+            });
+        } catch (\Throwable) {}
+
         try {
             $this->router->dispatch();
         } catch (\Throwable $e) {

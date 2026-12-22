@@ -56,6 +56,7 @@ class OwnerPortalMobileController extends Controller
         /* Präfix ausdrücklich auf die Instanz dieses Controllers setzen – Repository-
          * Zugriffe ($this->repo) nutzen $this->db->prefix(). */
         $this->db->setPrefix((string)$result[1]);
+        \App\Services\UsageTracker::actor('owner', (int)($result[0]['id'] ?? 0));
         return $result;
     }
 

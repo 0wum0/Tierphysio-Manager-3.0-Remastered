@@ -1,0 +1,265 @@
+{% extends 'layouts/base.twig' %}
+{% import 'admin/analytics/_lx.twig' as lx %}
+
+{% block content %}
+{% set k = u.kpi %}
+
+<section class="lx-hero">
+  <div class="d-flex flex-wrap align-items-start justify-content-between gap-3">
+    <div>
+      <div class="lx-eyebrow">Plattform-Analyse</div>
+      <h1 class="lx-title">Was Praxen &amp; Hundeschulen wirklich nutzen</h1>
+      <p class="lx-sub">Bereiche, Kanäle, Nutzungszeiten und Aktivität je Kunde – {{ u.from|date('d.m.Y') }} bis {{ u.to|date('d.m.Y') }}.</p>
+      <div class="d-flex flex-wrap gap-2 mt-3">
+        <span class="lx-chip ok"><i class="bi bi-shield-check"></i>Pseudonym · ohne IP · ohne Patientendaten</span>
+        <span class="lx-chip"><i class="bi bi-clock-history"></i>Stand {{ u.cached_at }} Uhr</span>
+        <a class="lx-chip violet text-decoration-none" href="/admin/analytics/umsatz"><i class="bi bi-graph-up-arrow"></i>Kunden-Umsatz</a>
+      </div>
+    </div>
+    <div class="d-flex flex-column align-items-end gap-2">
+      <nav class="lx-tabs" aria-label="Zeitraum">
+        {% for d, l in {7: '7 Tage', 30: '30 Tage', 90: '90 Tage', 365: '12 Monate'} %}
+          <a href="?tage={{ d }}" class="{{ u.days == d ? 'on' }}">{{ l }}</a>
+        {% endfor %}
+      </nav>
+      <a class="lx-link" href="?tage={{ u.days }}&refresh=1"><i class="bi bi-arrow-clockwise"></i> Neu berechnen</a>
+    </div>
+  </div>
+</section>
+
+{% if not u.has_data %}
+<div class="lx-card"><div class="lx-empty">
+  <div class="ic"><i class="bi bi-activity"></i></div>
+  <h4>Noch keine Nutzungsdaten im Zeitraum</h4>
+  <p>Die Zählung läuft ab dem Update automatisch mit. Sobald Praxen, Hundeschulen und Tierhalter die Plattform nutzen, erscheinen hier Bereiche, Kanäle und Zeiten.</p>
+</div></div>
+{% else %}
+
+<div class="lx-grid lx-kpis">
+  <div class="lx-kpi" style="--kc:#7c3aed">
+    <div class="lbl"><i class="bi bi-window-stack"></i>Seitenaufrufe</div>
+    <div class="val">{{ lx.n(k.views) }}</div>
+    <div class="foot">{{ lx.trend(k.views_trend) }} zum Zeitraum davor</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#0ea5e9">
+    <div class="lbl"><i class="bi bi-lightning-charge"></i>Aktionen</div>
+    <div class="val">{{ lx.n(k.actions) }}</div>
+    <div class="foot">{{ lx.trend(k.actions_trend) }} Speichern, Buchen, Laden …</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#10b981">
+    <div class="lbl"><i class="bi bi-people"></i>Aktive Nutzer</div>
+    <div class="val">{{ lx.n(k.users) }}</div>
+    <div class="foot">{{ lx.trend(k.users_trend) }} Team + Tierhalter</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#f59e0b">
+    <div class="lbl"><i class="bi bi-buildings"></i>Aktive Kunden</div>
+    <div class="val">{{ k.tenants }} <small>/ {{ k.tenants_total }}</small></div>
+    <div class="foot">mindestens ein Aufruf im Zeitraum</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#6366f1">
+    <div class="lbl"><i class="bi bi-calendar-week"></i>DAU · WAU · MAU</div>
+    <div class="val">{{ k.dau|number_format(1, ',', '.') }} <small>· {{ k.wau }} · {{ k.mau }}</small></div>
+    <div class="foot">Ø täglich · 7 Tage · 30 Tage</div>
+  </div>
+  <div class="lx-kpi" style="--kc:#e11d48">
+    <div class="lbl"><i class="bi bi-magnet"></i>Bindung</div>
+    <div class="val">{{ k.stickiness }} <small>%</small></div>
+    <div class="foot">DAU / MAU – über 20 % ist stark</div>
+  </div>
+</div>
+
+<div class="lx-grid lx-2 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Aufrufe pro Tag</h3><p>Nach Kanal gestapelt</p></div></div>
+    <div class="lx-card-b fill"><div class="lx-chart"><canvas id="chDaily"></canvas></div></div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Kanäle</h3><p>Wo die Plattform genutzt wird</p></div></div>
+    <div class="lx-card-b">
+      <div class="lx-chart sm"><canvas id="chChannels"></canvas></div>
+      <ul class="lx-list mt-2">
+        {% for key, meta in channels %}
+          {% set c = u.channels[key]|default({hits: 0, users: 0, tenants: 0}) %}
+          <li>
+            <span class="ic" style="background:{{ meta[1] }}22;color:{{ meta[1] }}"><i class="bi {{ {web:'bi-display', praxis_app:'bi-phone', portal_web:'bi-globe2', halter_app:'bi-heart'}[key] }}"></i></span>
+            <span class="grow"><b>{{ meta[0] }}</b><span>{{ c.users }} Nutzer · {{ c.tenants }} Kunden</span></span>
+            <strong>{{ lx.n(c.hits) }}</strong>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="lx-grid lx-2 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h">
+      <div><h3>Meistgenutzte Bereiche</h3><p>Praxis- und Hundeschul-Team (Web + App) · Reichweite = Anteil der aktiven Kunden, die den Bereich nutzen</p></div>
+    </div>
+    <div class="lx-card-b">
+      <div class="lx-bars">
+        {% for a in u.staff_areas|filter(a => a.hits > 0)|slice(0, 14) %}
+        <div class="lx-bar">
+          <div class="nm">{{ a.label }}<small>{{ a.group }}{% if a.audience != 'all' %} · nur {{ a.audience == 'praxis' ? 'Praxen' : 'Hundeschulen' }}{% endif %}</small></div>
+          <div class="tr"><span style="width:{{ (a.hits / u.max_staff * 100)|round(1) }}%"></span></div>
+          <div class="num">{{ lx.n(a.hits) }}<small>{{ a.reach is not null ? a.reach ~ ' %' : '–' }}</small> {{ lx.trend(a.trend) }}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Kaum genutzt</h3><p>Weniger als 25 % der passenden aktiven Kunden nutzen es</p></div><span class="lx-chip warn">{{ u.underused|length }}</span></div>
+    <div class="lx-card-b">
+      {% if u.underused is empty %}
+        <div class="lx-empty py-4"><div class="ic"><i class="bi bi-stars"></i></div><h4>Alles wird genutzt</h4><p>Kein Bereich liegt unter 25 % Reichweite.</p></div>
+      {% else %}
+      <ul class="lx-list">
+        {% for a in u.underused %}
+        <li>
+          <span class="ic" style="background:rgba(245,158,11,.14);color:var(--lx-amber)"><i class="bi bi-eye-slash"></i></span>
+          <span class="grow"><b>{{ a.label }}</b><span>{{ a.tenants }} Kunden · {{ lx.n(a.hits) }} Aufrufe{% if a.audience != 'all' %} · {{ a.audience == 'praxis' ? 'Praxen' : 'Hundeschulen' }}{% endif %}</span></span>
+          <span class="lx-chip {{ a.reach == 0 ? 'bad' : 'warn' }}">{{ a.reach }} %</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="lx-note"><i class="bi bi-lightbulb"></i><span>Kandidaten für bessere Sichtbarkeit, Onboarding-Tipps, Erklärvideos – oder zum Aufräumen.</span></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="lx-grid lx-2 lx-gap lx-top">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Nutzungszeiten</h3><p>Wochentag × Uhrzeit, alle Kanäle</p></div></div>
+    <div class="lx-card-b">
+      <div class="lx-heat">
+        <div></div>{% for h in 0..23 %}<div class="h">{{ h % 3 == 0 ? h : '' }}</div>{% endfor %}
+        {% for wd in 0..6 %}
+          <div class="d">{{ weekdays[wd] }}</div>
+          {% for h in 0..23 %}{% set v = u.heat[wd][h] %}
+            <div class="c" {% if v == 0 %}data-z{% endif %} style="--a:{{ (0.12 + 0.88 * v / u.heat_max)|round(2) }}" title="{{ weekdays[wd] }} {{ h }}–{{ h + 1 }} Uhr: {{ v }} Aufrufe"></div>
+          {% endfor %}
+        {% endfor %}
+      </div>
+      <div class="lx-legend">wenig <i style="background:rgba(124,58,237,.15)"></i><i style="background:rgba(124,58,237,.4)"></i><i style="background:rgba(124,58,237,.7)"></i><i style="background:rgba(124,58,237,1)"></i> viel</div>
+    </div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Praxis vs. Hundeschule</h3><p>Aktive Kunden und ihre Top-Bereiche</p></div></div>
+    <div class="lx-card-b">
+      <div class="lx-split mb-3">
+        {% for t, b in u.by_type %}
+        <div class="lx-tile">
+          <div class="t">{{ t == 'praxis' ? 'Praxen' : 'Hundeschulen' }}</div>
+          <div class="n">{{ b.tenants }}</div>
+          <div class="s">Ø {{ lx.n(b.avg) }} Aufrufe je Kunde</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% for t, b in u.by_type %}
+        <div class="fw-bold small mb-2 mt-2">{{ lx.typ(t) }}</div>
+        <div class="lx-bars">
+          {% for a in b.top %}
+          <div class="lx-bar"><div class="nm">{{ a.label }}</div><div class="tr"><span style="width:{{ a.pct }}%;--bc:{{ t == 'praxis' ? '#0ea5e9' : '#f59e0b' }}"></span></div><div class="num">{{ a.pct }} %</div></div>
+          {% else %}<div class="small text-muted">Noch keine Daten.</div>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="lx-grid lx-11 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Besitzerportal &amp; Halter-App</h3><p>Was Tierhalter aufrufen</p></div></div>
+    <div class="lx-card-b">
+      {% set pmax = max(u.portal_areas|map(a => a.hits)|merge([1])) %}
+      <div class="lx-bars">
+        {% for a in u.portal_areas|filter(a => a.hits > 0)|slice(0, 10) %}
+        <div class="lx-bar"><div class="nm">{{ a.label|replace({'Portal: ': ''}) }}</div><div class="tr"><span style="width:{{ (a.hits / pmax * 100)|round(1) }}%;--bc:linear-gradient(90deg,#f59e0b,#10b981)"></span></div><div class="num">{{ lx.n(a.hits) }}<small>{{ a.tenants }} Kd.</small></div></div>
+        {% else %}<div class="lx-empty py-3"><p>Noch keine Tierhalter-Aufrufe im Zeitraum.</p></div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Abwanderungs-Warnung</h3><p>14 Tage inaktiv, nie aktiv oder Nutzung halbiert</p></div><span class="lx-chip {{ u.at_risk is empty ? 'ok' : 'bad' }}">{{ u.at_risk|length }}</span></div>
+    <div class="lx-card-b">
+      {% if u.at_risk is empty %}
+        <div class="lx-empty py-4"><div class="ic"><i class="bi bi-hand-thumbs-up"></i></div><h4>Keine Auffälligkeiten</h4><p>Alle aktiven Kunden nutzen die Plattform regelmäßig.</p></div>
+      {% else %}
+      <ul class="lx-list">
+        {% for c in u.at_risk|slice(0, 8) %}
+        <li>
+          <span class="ic" style="background:rgba(244,63,94,.12);color:var(--lx-rose)"><i class="bi bi-exclamation-triangle"></i></span>
+          <span class="grow"><b><a class="text-reset text-decoration-none" href="/admin/tenants/{{ c.id }}">{{ c.name }}</a></b><span>{{ lx.typ(c.type) }} · {{ c.status == 'trial' ? 'Testphase' : 'aktiv' }}</span></span>
+          <span class="lx-chip bad">{{ c.risk }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="lx-card lx-gap">
+  <div class="lx-card-h"><div><h3>Aktivität je Kunde</h3><p>Aktive Kunden und Testphasen · Nutzer = Team, Halter = Besitzerportal/Halter-App</p></div></div>
+  <div class="lx-card-b">
+    <div class="lx-table-wrap">
+      <table class="lx-table">
+        <thead><tr><th>Kunde</th><th>Art</th><th class="r">Aufrufe</th><th class="r">Team</th><th class="r">Halter</th><th>Trend</th><th>Meistgenutzt</th><th>Zuletzt aktiv</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for c in u.customers %}
+          <tr>
+            <td><a href="/admin/tenants/{{ c.id }}">{{ c.name }}</a></td>
+            <td>{{ lx.typ(c.type) }}</td>
+            <td class="r">{{ lx.n(c.hits) }}</td>
+            <td class="r">{{ c.users }}</td>
+            <td class="r">{{ c.portal }}</td>
+            <td>{% if c.hits > 0 or c.trend is not null %}{{ lx.trend(c.trend) }}{% else %}<span class="muted">–</span>{% endif %}</td>
+            <td class="muted">{{ c.top_area ?? '–' }}</td>
+            <td class="muted">{% if c.last_day %}{{ c.idle == 0 ? 'heute' : (c.idle == 1 ? 'gestern' : 'vor ' ~ c.idle ~ ' Tagen') }}{% else %}nie{% endif %}</td>
+            <td>{% if c.risk %}<span class="lx-chip bad">{{ c.risk }}</span>{% else %}<span class="lx-chip ok">gesund</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="lx-note"><i class="bi bi-info-circle"></i><span>Gezählt werden nur Seitenaufrufe und Aktionen angemeldeter Nutzer, je Tag zusammengefasst. Gespeichert sind Kunde, Bereich, Kanal, Tag/Stunde und eine pseudonyme Kennung – keine IP-Adressen, keine Inhalte, keine Patienten- oder Halterdaten. Rohdaten werden nach 13 Monaten gelöscht.</span></div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if u.has_data %}
+<script src="/js/vendor/chart.umd.js?v=4.4.3"></script>
+<script>
+(function () {
+  if (typeof Chart === 'undefined') return;
+  const light = document.documentElement.getAttribute('data-bs-theme') === 'light';
+  Chart.defaults.color = light ? '#64748b' : '#94a3b8';
+  Chart.defaults.font.family = "Inter, system-ui, sans-serif";
+  const grid = light ? 'rgba(15,23,42,.06)' : 'rgba(148,163,184,.08)';
+  const daily = {{ u.daily|json_encode|raw }};
+  const ch = {{ channels|json_encode|raw }};
+  const labels = daily.map(d => { const p = d.day.split('-'); return p[2] + '.' + p[1] + '.'; });
+  new Chart(document.getElementById('chDaily'), {
+    type: 'bar',
+    data: { labels, datasets: Object.keys(ch).map(k => ({ label: ch[k][0], data: daily.map(d => d[k]), backgroundColor: ch[k][1], borderRadius: 4, maxBarThickness: 22 })) },
+    options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+      scales: { x: { stacked: true, grid: { display: false }, ticks: { maxTicksLimit: 10 } }, y: { stacked: true, grid: { color: grid }, beginAtZero: true, ticks: { precision: 0 } } } }
+  });
+  const chData = {{ u.channels|json_encode|raw }};
+  new Chart(document.getElementById('chChannels'), {
+    type: 'doughnut',
+    data: { labels: Object.keys(ch).map(k => ch[k][0]), datasets: [{ data: Object.keys(ch).map(k => (chData[k] || {}).hits || 0), backgroundColor: Object.keys(ch).map(k => ch[k][1]), borderWidth: 0, hoverOffset: 6 }] },
+    options: { maintainAspectRatio: false, cutout: '72%', plugins: { legend: { display: false } } }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

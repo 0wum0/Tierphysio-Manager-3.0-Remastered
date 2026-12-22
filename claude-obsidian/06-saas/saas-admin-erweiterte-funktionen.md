@@ -8,6 +8,9 @@ interne Doku, nicht primär für den TheraTap-Wettbewerbsvergleich.
 ## Status
 **implemented** (verifiziert 2026-07-01, Tiefenaudit)
 
+## Plattform-Analyse (Nutzung + Kunden-Umsatz, seit 2026-12-22)
+Siehe [[plattform-analyse]] – `/admin/analytics`, `/admin/analytics/umsatz`, Plattform-Puls auf dem Dashboard, Premium-Design `admin-luxe.css`.
+
 ## Revenue-Analytics
 `saas-platform/app/Controllers/RevenueController.php` + `RevenueRepository` — MRR, ARR, ARPU,
 Trial-Konversionsrate, Churn pro Monat (12-Monats-Trend), Revenue nach Plan, neue Tenants pro Monat.

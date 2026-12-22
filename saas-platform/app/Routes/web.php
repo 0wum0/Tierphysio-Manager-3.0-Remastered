@@ -20,6 +20,7 @@ use Saas\Controllers\GoogleSettingsController;
 use Saas\Controllers\AiSettingsController;
 use Saas\Controllers\PraxisCronController;
 use Saas\Controllers\RevenueController;
+use Saas\Controllers\AnalyticsController;
 use Saas\Controllers\RegistrationController;
 use Saas\Controllers\FeaturesController;
 use Saas\Controllers\TenantAuthController;
@@ -150,6 +151,10 @@ $router->get('/admin/audit-log', [NotificationController::class, 'auditLog']);
 // ── Revenue Dashboard ──────────────────────────────────────────────────────
 $router->get('/admin/revenue',     [RevenueController::class, 'index']);
 $router->get('/admin/revenue/api', [RevenueController::class, 'api']);
+
+// ── Plattform-Analyse (Nutzung + Kunden-Umsatz) ──────────────────────────────
+$router->get('/admin/analytics',        [AnalyticsController::class, 'usage']);
+$router->get('/admin/analytics/umsatz', [AnalyticsController::class, 'revenue']);
 
 $router->get('/admin/updates',                         [UpdateController::class, 'index']);
 $router->get('/admin/updates/check',                   [UpdateController::class, 'checkUpdate']);
