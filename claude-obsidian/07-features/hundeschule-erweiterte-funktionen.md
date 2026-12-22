@@ -229,7 +229,7 @@ Nur bei `practice_type = trainer`, das Therapeuten-Portal bleibt unverändert (g
 - **CSS**: `public/assets/css/portal-dogschool.css?v=20261222b` (Präfix `pds-`, Bootstrap-Variablen, mobil umbrechend).
 - **Hinweis Flash**: `View` liest Flash-Meldungen beim Start global aus (`flash`) → in Portal-Vorlagen `flash.success` nutzen, `getFlash()` im Controller ist dann schon leer.
 - Rückmeldungen der Halter sieht der Trainer in `dogschool/training/assignment_show.twig`.
-- **Offen/Ideen**: Handschrift-Unterschrift (signature_data) im Portal, Hausaufgaben in der Portal-App (Flutter-API) nachziehen.
+- **Offen/Ideen**: ~~Handschrift-Unterschrift im Portal~~ (erledigt in Paket 9), ~~Hausaufgaben in der Portal-App~~ (erledigt in Paket 8).
 
 ## Paket 8 – Halter-App: Hundeschul-Bereich (Stand 22.12.2026)
 
@@ -251,4 +251,54 @@ Nur bei Hundeschulen (`practice_type` trainer/dogschool/hundeschule), Therapie-P
 - Startseite: Abschnitt „Hundeschule“ + Kachel „Training & Kurse“; Mehr-Menü: „Training & Kurse“, „Einwilligungen“; Profil → Einwilligungen öffnet bei Hundeschulen die neue Seite. Alte Portal-Hausaufgabenpläne heißen bei Trainern „Hausaufgaben“.
 - Tests: `test/widget_test.dart` Gruppe „Hundeschule“ (7 Tests, inkl. 320 px + Schrift 1,8), gesamt 25/25.
 - Build: `/opt/flutter` (3.50) verlangt Gradle ≥ 9.3 → APK mit `/opt/flutter-3.47.6/flutter/bin` bauen.
-- Offen: Handschrift-Unterschrift, Kursbuchung direkt in der App.
+- ~~Offen: Handschrift-Unterschrift, Kursbuchung direkt in der App.~~ → erledigt in Paket 9.
+
+## Paket 9 – Kursbuchung in der App + handschriftliche Unterschrift (Stand 22.12.2026)
+
+Nur für Hundeschulen (practice_type trainer/dogschool/hundeschule). Therapeuten-Seiten unverändert.
+
+### Kursbuchung (Web + App, gemeinsame Logik)
+- **Neu:** `plugins/owner-portal/DogschoolBookingService.php`
+  - `catalog(ownerId)`: Kurse mit Status active/full und Ende ≥ heute. Liefert nur öffentliche Spalten (keine notes, trainer_user_id, tax_rate). Dazu `free_spots`, `is_full`, `next_date`, `enrolled_dog_ids` und `waitlist_dog_ids` (nur eigene Hunde).
+  - `detail(courseId, ownerId)`: Kursdaten + `sessions` + `dogs[{id,name,status: enrolled|waitlist|free}]`.
+  - `enroll(courseId, ownerId, patientId)` liefert eines dieser Ergebnisse: `invalid`, `not_owner`, `not_bookable`, `already`, `already_waiting`, `waitlist`, `waitlist_error`, `enrolled`, `error`.
+    - Neu ist der Schutz vor doppelter Wartelisten-Eintragung.
+    - Danach folgen `recalculateStatus`, automatische Rechnung (`DogschoolInvoiceService`, nicht fatal) und Push an die Trainer.
+- Web: `OwnerPortalBookingController::courseDetail/courseEnroll` nutzen den Dienst.
+  - Die Detailseite ist im pds-Design neu gestaltet, mit Status je Hund und Meldungen (flash success/info/error).
+  - CSS `portal-dogschool.css?v=20261222c`.
+- Mobile-API (Bearer-Token, 404 für Nicht-Hundeschulen):
+  - `GET /api/portal/mobile/hundeschule/kurse` → `{items}`
+  - `GET /api/portal/mobile/hundeschule/kurse/{id}` → Kurs, oder 404
+  - `POST /api/portal/mobile/hundeschule/kurse/{id}/buchen` mit `{patient_id}`
+    - 200 `{ok,result,message}`
+    - 409 bei already, already_waiting oder not_bookable
+    - 422 bei invalid
+    - 404 bei not_owner
+- App (ab 2.0.5):
+  - `screens/course_booking_screen.dart` mit CourseCatalogScreen, CourseTile und CourseDetailScreen (Hundeauswahl, Bestätigungsdialog mit Preis, Warteliste).
+  - Erreichbar über die Kachel „Kurs buchen“ auf der Startseite, „Weiteren Kurs buchen“ in Training & Kurse und den Punkt „Kurs buchen“ unter Mehr.
+
+### Handschriftliche Unterschrift bei Einwilligungen
+- `DogschoolPortalService::signConsent(..., ?signatureData)`: Eine Unterschrift muss ein echtes PNG als data-URL sein.
+  - Prüfungen: höchstens 400 000 Zeichen, gültiges base64, PNG-Kennung, höchstens 2000×1000 px.
+  - Ist sie ungültig, gibt der Dienst `bad_signature` zurück (Web: Meldung, App-API: 422).
+  - Die Notiz lautet dann „Digital bestätigt (Kanal, mit Unterschrift).“
+- Web (`owner_consents.twig`):
+  - Canvas-Feld für Finger, Maus oder Stift (pointer events), mit „Neu zeichnen“.
+  - „Zustimmen“ ist erst nach dem Zeichnen aktiv. Der Server verlangt die Unterschrift im Web zwingend.
+  - Bereits erteilte Einwilligungen zeigen die eigene Unterschrift.
+- App: `ui/signature_pad.dart` (SignatureController + SignaturePad, Export als PNG mit weißem Hintergrund, max. 1000 px breit). Ohne Unterschrift wird nicht gesendet.
+- Mobile-API:
+  - `POST .../einwilligungen/{id}` nimmt optional `signature` an. Ältere Apps (2.0.4) bestätigen weiter ohne Bild.
+  - `GET .../einwilligungen` liefert nur `has_signature`, nicht das Bild.
+- Praxis-Seite: Die Einwilligungs-Detailseite zeigt die Unterschrift als Vorschaubild (`dsx-sig-thumb`, war schon vorhanden).
+
+### Tests (lokal)
+- API:
+  - Buchen 200; doppelt 409; fremder Hund 404; ohne Hund 422; unbekannter Kurs 404.
+  - Voller Kurs → Warteliste 200, doppelt 409. Rechnung wird erzeugt.
+  - Unterschrift kaputt 422, gültig 200 (PNG gespeichert), ohne Unterschrift 200.
+- Web: t9 7/7 (Buchen, Unterschrift zeichnen, ohne Unterschrift abgelehnt, keine JS-Fehler). Trainer-Regression 8/8, Therapeut 5/5, Handy ohne Überlauf, CI 10/10.
+- Flutter: 29/29 Tests (Unterschrift, Buchung, Warteliste, Überlauf bei 320 px und Schrift 1.8), analyze ohne neue Hinweise.
+- Offen: Test mit echtem Hundeschul-Konto live und APK auf echtem Gerät.

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../services/portal_auth_service.dart';
 import '../services/portal_data.dart';
+import 'course_booking_screen.dart';
 import '../ui/kit.dart';
 import 'befunde_screen.dart';
 import 'dog_consents_screen.dart';
@@ -82,7 +83,9 @@ class MoreScreen extends StatelessWidget {
                       const Icon(Icons.favorite_rounded, color: Colors.white, size: 15),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(practice, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        child: Text(practice,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13)),
                       ),
                     ]),
@@ -111,6 +114,13 @@ class MoreScreen extends StatelessWidget {
               onTap: () => _push(context, const TrainingScreen()),
             ),
             _Item(
+              icon: Icons.school_rounded,
+              color: AppTheme.mint,
+              title: 'Kurs buchen',
+              sub: 'Freie Kurse ansehen und Hund anmelden',
+              onTap: () => _push(context, const CourseCatalogScreen()),
+            ),
+            _Item(
               icon: Icons.draw_rounded,
               color: d.dsConsentsMissing > 0 ? AppTheme.warning : AppTheme.success,
               title: 'Einwilligungen',
@@ -136,7 +146,12 @@ class MoreScreen extends StatelessWidget {
         ]),
         const SectionTitle('Konto'),
         _Group(children: [
-          _Item(icon: Icons.person_rounded, color: AppTheme.violet, title: 'Mein Profil', sub: 'Kontaktdaten und Passwort', onTap: () => _push(context, const ProfileScreen())),
+          _Item(
+              icon: Icons.person_rounded,
+              color: AppTheme.violet,
+              title: 'Mein Profil',
+              sub: 'Kontaktdaten und Passwort',
+              onTap: () => _push(context, const ProfileScreen())),
           _Item(
             icon: Icons.info_outline_rounded,
             color: cs.onSurfaceVariant,
@@ -212,7 +227,8 @@ class _Item extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(title, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: danger ? AppTheme.danger : cs.onSurface)),
-              if (sub != null) Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
+              if (sub != null)
+                Text(sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),
             ]),
           ),
           if (!danger) Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),

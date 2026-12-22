@@ -1,7 +1,7 @@
 {% extends '@owner-portal/portal_layout.twig' %}
 {% set active_nav = 'einwilligungen' %}
 {% block content %}
-<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222c">
 
 <h1 class="portal-page-title portal-page-title-gradient">✍️ Einwilligungen</h1>
 <p class="text-secondary" style="margin-top:-.4rem;margin-bottom:1rem;">Teilnahmebedingungen, Haftung, Foto/Video & Co. – hier kannst du alles bequem digital bestätigen.</p>
@@ -31,14 +31,20 @@
         <div style="padding:.2rem 1.05rem 1rem;">
             {% if c.sig_status == 'signed' %}
                 <details><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:var(--pds-accent-2);margin-top:.6rem;">Text anzeigen{% if c.version %} (Version {{ c.version }}){% endif %}</summary><div class="pds-consent-text">{{ c.content }}</div></details>
+                {% if c.signature_data %}<img class="pds-sigimg" src="{{ c.signature_data }}" alt="Deine Unterschrift">{% endif %}
             {% else %}
                 <div class="pds-consent-text">{{ c.content }}</div>
                 <form class="pds-sign" method="POST" action="/portal/einwilligungen/{{ c.id }}/unterschreiben">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                     <label><input type="checkbox" name="confirm" value="1" required style="margin-top:.2rem;"> <span>Ich habe den Text gelesen und stimme zu{% if c.version %} (Version {{ c.version }}){% endif %}.</span></label>
                     <input type="text" name="signature_name" value="{{ owner_name }}" required maxlength="200" placeholder="Vor- und Nachname" aria-label="Vor- und Nachname">
-                    <div><button type="submit" class="portal-btn portal-btn-primary portal-btn-sm">Verbindlich zustimmen</button></div>
-                    <div style="font-size:.74rem;color:var(--pds-muted);">Gespeichert werden dein Name, Datum, Uhrzeit und Browser als Nachweis.</div>
+                    <input type="hidden" name="signature_data" value="">
+                    <div class="pds-sigpad"><canvas aria-label="Unterschriftenfeld"></canvas><span class="pds-sigline"></span><span class="pds-sighint">Hier mit Finger oder Maus unterschreiben</span></div>
+                    <div class="pds-sigtools">
+                        <button type="submit" class="portal-btn portal-btn-primary portal-btn-sm" disabled>Verbindlich zustimmen</button>
+                        <button type="button" class="portal-btn portal-btn-secondary portal-btn-sm" data-sig-clear>Neu zeichnen</button>
+                    </div>
+                    <div style="font-size:.74rem;color:var(--pds-muted);">Gespeichert werden dein Name, deine Unterschrift, Datum, Uhrzeit und Browser als Nachweis.</div>
                 </form>
             {% endif %}
         </div>
@@ -47,4 +53,42 @@
     <section class="pds-card"><div class="pds-empty">Aktuell gibt es keine Dokumente zum Bestätigen.</div></section>
     {% endfor %}
 </div>
+<script>
+(function () {
+    /* Unterschriftenfeld je Formular: zeichnen mit Maus/Finger/Stift, als PNG übergeben */
+    document.querySelectorAll('form.pds-sign').forEach(function (form) {
+        var pad = form.querySelector('.pds-sigpad'); if (!pad) return;
+        var canvas = pad.querySelector('canvas'), ctx = canvas.getContext('2d');
+        var out = form.querySelector('input[name=signature_data]');
+        var btn = form.querySelector('button[type=submit]');
+        var drawing = false, drawn = false, last = null;
+        function size() {
+            var r = canvas.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2);
+            canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d);
+            ctx.setTransform(d, 0, 0, d, 0, 0);
+            ctx.lineWidth = 2.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111827';
+            drawn = false; btn.disabled = true;
+        }
+        function pos(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+        canvas.addEventListener('pointerdown', function (e) { drawing = true; last = pos(e); canvas.setPointerCapture(e.pointerId); e.preventDefault(); });
+        canvas.addEventListener('pointermove', function (e) {
+            if (!drawing) return; var p = pos(e);
+            ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p;
+            if (!drawn) { drawn = true; btn.disabled = false; }
+        });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { canvas.addEventListener(t, function () { drawing = false; }); });
+        form.querySelector('[data-sig-clear]').addEventListener('click', function () { ctx.clearRect(0, 0, canvas.width, canvas.height); drawn = false; btn.disabled = true; });
+        form.addEventListener('submit', function (e) {
+            if (!drawn) { e.preventDefault(); alert('Bitte unterschreibe im Feld.'); return; }
+            /* auf max. 1000 px Breite verkleinern, weißer Hintergrund */
+            var w = Math.min(canvas.width, 1000), h = Math.round(canvas.height * w / canvas.width);
+            var c2 = document.createElement('canvas'); c2.width = w; c2.height = h;
+            var x2 = c2.getContext('2d'); x2.fillStyle = '#fff'; x2.fillRect(0, 0, w, h); x2.drawImage(canvas, 0, 0, w, h);
+            out.value = c2.toDataURL('image/png');
+        });
+        size();
+        var t; window.addEventListener('resize', function () { if (!drawn) { clearTimeout(t); t = setTimeout(size, 150); } });
+    });
+})();
+</script>
 {% endblock %}

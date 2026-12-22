@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../services/portal_data.dart';
 import '../ui/kit.dart';
+import '../ui/signature_pad.dart';
 
 /// Einwilligungen der Hundeschule: lesen und digital zustimmen.
 class DogConsentsScreen extends StatefulWidget {
@@ -181,6 +182,7 @@ class _SignSheet extends StatefulWidget {
 
 class _SignSheetState extends State<_SignSheet> {
   late final _name = TextEditingController(text: widget.ownerName);
+  final _sig = SignatureController();
   bool _confirm = false;
   bool _busy = false;
   String? _error;
@@ -188,6 +190,7 @@ class _SignSheetState extends State<_SignSheet> {
   @override
   void dispose() {
     _name.dispose();
+    _sig.dispose();
     super.dispose();
   }
 
@@ -196,12 +199,18 @@ class _SignSheetState extends State<_SignSheet> {
       setState(() => _error = 'Bitte Namen eingeben und bestätigen, dass Sie den Text gelesen haben.');
       return;
     }
+    if (_sig.isEmpty) {
+      setState(() => _error = 'Bitte unterschreiben Sie im weißen Feld.');
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await apiOf(context).signDogConsent(int.parse('${widget.consent['id']}'), _name.text.trim());
+      final api = apiOf(context);
+      final signature = await _sig.toDataUrl();
+      await api.signDogConsent(int.parse('${widget.consent['id']}'), _name.text.trim(), signature: signature);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -220,44 +229,59 @@ class _SignSheetState extends State<_SignSheet> {
     final version = _DogConsentsScreenState._s(widget.consent['version']);
     return Padding(
       padding: EdgeInsets.fromLTRB(24, 0, 24, 20 + MediaQuery.viewInsetsOf(context).bottom),
-      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(_DogConsentsScreenState._s(widget.consent['name']), style: AppTheme.serif(23)),
-        const SizedBox(height: 12),
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.38),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(14)),
-            child: SingleChildScrollView(child: Text(text, style: const TextStyle(height: 1.5, fontSize: 14))),
+      child: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_DogConsentsScreenState._s(widget.consent['name']), style: AppTheme.serif(23)),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.26),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(14)),
+              child: SingleChildScrollView(child: Text(text, style: const TextStyle(height: 1.5, fontSize: 14))),
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        CheckboxListTile(
-          value: _confirm,
-          onChanged: _busy ? null : (v) => setState(() => _confirm = v == true),
-          contentPadding: EdgeInsets.zero,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text('Ich habe den Text gelesen und stimme zu${version.isNotEmpty ? ' (Version $version)' : ''}.',
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-        ),
-        TextField(
-          controller: _name,
-          enabled: !_busy,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(labelText: 'Vor- und Nachname'),
-        ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(_error!, style: const TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 6),
+          CheckboxListTile(
+            value: _confirm,
+            onChanged: _busy ? null : (v) => setState(() => _confirm = v == true),
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text('Ich habe den Text gelesen und stimme zu${version.isNotEmpty ? ' (Version $version)' : ''}.',
+                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
           ),
-        const SizedBox(height: 14),
-        SunsetButton(label: 'Verbindlich zustimmen', icon: Icons.check_rounded, loading: _busy, onPressed: _busy ? null : _submit),
-        const SizedBox(height: 8),
-        Text('Gespeichert werden Ihr Name, Datum, Uhrzeit und Gerät als Nachweis.',
-            style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-      ]),
+          TextField(
+            controller: _name,
+            enabled: !_busy,
+            textCapitalization: TextCapitalization.words,
+            decoration: const InputDecoration(labelText: 'Vor- und Nachname'),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            const Expanded(child: Text('Unterschrift', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14))),
+            ListenableBuilder(
+              listenable: _sig,
+              builder: (_, __) => TextButton.icon(
+                onPressed: _busy || _sig.isEmpty ? null : _sig.clear,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: const Text('Neu zeichnen'),
+              ),
+            ),
+          ]),
+          SignaturePad(controller: _sig, enabled: !_busy, height: 160),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_error!, style: const TextStyle(color: AppTheme.danger, fontWeight: FontWeight.w600)),
+            ),
+          const SizedBox(height: 14),
+          SunsetButton(label: 'Verbindlich zustimmen', icon: Icons.check_rounded, loading: _busy, onPressed: _busy ? null : _submit),
+          const SizedBox(height: 8),
+          Text('Gespeichert werden Ihr Name, Ihre Unterschrift, Datum, Uhrzeit und Gerät als Nachweis.',
+              style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+        ]),
+      ),
     );
   }
 }

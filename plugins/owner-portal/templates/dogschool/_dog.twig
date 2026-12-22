@@ -1,6 +1,6 @@
 {# Hundeschul-Block auf der Hundeseite im Portal (nur Trainer-Tenants). Erwartet ds_dog = DogProfileService::forDog() #}
 {% import '@owner-portal/dogschool/_macros.twig' as m %}
-<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222c">
 {% set d = ds_dog %}
 <div class="pds" id="hundeschule">
     {{ m.hero(d.next, d.courses ? 'Gerade ist kein Termin geplant.' : 'Noch in keinem Kurs – schau dir unsere Kurse an.') }}

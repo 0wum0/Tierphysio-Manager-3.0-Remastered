@@ -223,7 +223,30 @@ class PortalApiService {
     return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
   }
 
-  /// Einwilligung digital bestätigen (Name + Bestätigung).
-  Future<void> signDogConsent(int id, String name) async =>
-      await post('/api/portal/mobile/hundeschule/einwilligungen/$id', {'name': name, 'confirm': true});
+  /// Einwilligung digital bestätigen (Name + Bestätigung, optional Unterschrift als PNG-data-URL).
+  Future<void> signDogConsent(int id, String name, {String? signature}) async =>
+      await post('/api/portal/mobile/hundeschule/einwilligungen/$id', {
+        'name': name,
+        'confirm': true,
+        if (signature != null) 'signature': signature,
+      });
+
+  /// Buchbare Kurse der Hundeschule.
+  Future<List<Map<String, dynamic>>> getDogCourses() async {
+    final data = await get('/api/portal/mobile/hundeschule/kurse');
+    final items = data is Map ? data['items'] : data;
+    return items is List ? items.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : [];
+  }
+
+  /// Ein Kurs mit Terminen und Status je Hund (enrolled | waitlist | free).
+  Future<Map<String, dynamic>> getDogCourse(int id) async {
+    final data = await get('/api/portal/mobile/hundeschule/kurse/$id');
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Hund für einen Kurs anmelden (bei vollem Kurs: Warteliste). Liefert die Meldung des Servers.
+  Future<String> bookDogCourse(int id, int patientId) async {
+    final data = await post('/api/portal/mobile/hundeschule/kurse/$id/buchen', {'patient_id': patientId});
+    return data is Map ? '${data['message'] ?? 'Angemeldet!'}' : 'Angemeldet!';
+  }
 }

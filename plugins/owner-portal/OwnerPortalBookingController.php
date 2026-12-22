@@ -179,37 +179,19 @@ class OwnerPortalBookingController extends Controller
         $this->requireTrainerTenant();
         $user = $this->requireOwnerAuth();
 
-        $courseId = (int)($params['id'] ?? 0);
-        $course   = $this->courses->findWithStats($courseId);
+        $course = (new DogschoolBookingService($this->db, $this->courses))
+            ->detail((int)($params['id'] ?? 0), (int)$user['owner_id']);
         if (!$course) {
             $this->abort(404);
             return;
         }
 
-        /* Verfügbare Hunde des Halters (für das Auswahl-Dropdown beim Einschreiben). */
-        $pets = $this->repo->getPetsByOwnerId((int)$user['owner_id']);
-
-        /* Schon für diesen Kurs eingeschrieben (pro Patient)? */
-        $existing = $this->db->safeFetchAll(
-            "SELECT patient_id FROM `{$this->db->prefix('dogschool_enrollments')}`
-              WHERE course_id = ? AND owner_id = ? AND status = 'active'",
-            [$courseId, (int)$user['owner_id']]
-        );
-        $enrolledPetIds = array_map(fn($r) => (int)$r['patient_id'], $existing);
-
-        /* Sessions des Kurses für die Detail-Anzeige. */
-        $sessions = $this->courses->sessionsForCourse($courseId);
-
         $this->render('@owner-portal/owner_course_detail.twig', array_merge(
             $this->portalBase($user),
             [
-                'page_title'        => $course['name'] ?? 'Kurs',
-                'active_nav'        => 'kurse',
-                'course'            => $course,
-                'sessions'          => $sessions,
-                'pets'              => $pets,
-                'enrolled_pet_ids'  => $enrolledPetIds,
-                'free_spots'        => max(0, (int)$course['max_participants'] - (int)$course['enrolled_count']),
+                'page_title' => $course['name'] ?? 'Kurs',
+                'active_nav' => 'kurse',
+                'course'     => $course,
             ]
         ));
     }
@@ -224,99 +206,22 @@ class OwnerPortalBookingController extends Controller
         $courseId  = (int)($params['id'] ?? 0);
         $patientId = (int)$this->post('patient_id', 0);
 
-        if ($courseId <= 0 || $patientId <= 0) {
-            $this->session->flash('error', 'Bitte wähle einen Hund für die Einschreibung aus.');
-            $this->redirect('/portal/kurse/' . $courseId);
-            return;
-        }
+        $res = (new DogschoolBookingService($this->db, $this->courses, $this->dogschoolInvoices, $this->push))
+            ->enroll($courseId, (int)$user['owner_id'], $patientId);
 
-        /* Patient muss dem eingeloggten Halter gehören — Tenant-Scope-Schutz. */
-        $patient = $this->db->safeFetch(
-            "SELECT id, owner_id, name FROM `{$this->db->prefix('patients')}`
-              WHERE id = ? AND owner_id = ? LIMIT 1",
-            [$patientId, (int)$user['owner_id']]
-        );
-        if (!$patient) {
-            $this->session->flash('error', 'Dieser Hund gehört nicht zu deinem Konto.');
-            $this->redirect('/portal/kurse/' . $courseId);
-            return;
-        }
-
-        $course = $this->courses->findWithStats($courseId);
-        if (!$course || !in_array($course['status'], ['active', 'full'], true)) {
-            $this->session->flash('error', 'Dieser Kurs ist aktuell nicht buchbar.');
-            $this->redirect('/portal/kurse');
-            return;
-        }
-
-        /* Duplicate-Enrollment-Schutz. */
-        $already = $this->db->safeFetchColumn(
-            "SELECT id FROM `{$this->db->prefix('dogschool_enrollments')}`
-              WHERE course_id = ? AND patient_id = ? AND status = 'active'
-              LIMIT 1",
-            [$courseId, $patientId]
-        );
-        if ($already) {
-            $this->session->flash('info', 'Dieser Hund ist bereits in diesem Kurs eingeschrieben.');
-            $this->redirect('/portal/kurse/' . $courseId);
-            return;
-        }
-
-        /* Kapazitäts-Check: bei vollem Kurs auf Warteliste, sonst direkt einschreiben. */
-        $enrolled = (int)$course['enrolled_count'];
-        $maxPart  = (int)$course['max_participants'];
-
-        if ($maxPart > 0 && $enrolled >= $maxPart) {
-            /* Warteliste */
-            try {
-                $this->courses->addToWaitlist($courseId, [
-                    'patient_id' => $patientId,
-                    'owner_id'   => (int)$user['owner_id'],
-                    'status'     => 'waiting',
-                    'joined_at'  => date('Y-m-d H:i:s'),
-                ]);
-                $this->session->flash('success', 'Du stehst jetzt auf der Warteliste — wir melden uns, sobald ein Platz frei wird.');
-            } catch (\Throwable $e) {
-                error_log('[PortalBooking] waitlist failed: ' . $e->getMessage());
-                $this->session->flash('error', 'Warteliste konnte nicht aktualisiert werden.');
-            }
-            $this->redirect('/portal/kurse/' . $courseId);
-            return;
-        }
-
-        /* Enrollment anlegen */
-        $enrollmentId = (int)$this->courses->enroll($courseId, $patientId, (int)$user['owner_id']);
-        if ($enrollmentId <= 0) {
-            $this->session->flash('error', 'Einschreibung fehlgeschlagen — bitte kontaktiere die Hundeschule.');
-            $this->redirect('/portal/kurse/' . $courseId);
-            return;
-        }
-
-        /* Rechnung automatisch erzeugen (nicht fatal bei Fehler —
-         * Hundeschule kann sie nachträglich erstellen). */
-        try {
-            $this->dogschoolInvoices->createForEnrollment($enrollmentId);
-        } catch (\Throwable $e) {
-            error_log('[PortalBooking] auto-invoice failed: ' . $e->getMessage());
-        }
-
-        /* Push an alle Trainer: neue Kurs-Einschreibung */
-        try {
-            $this->push->notifyAllTherapists(
-                0,
-                'new_training',
-                sprintf('%s wurde in "%s" eingeschrieben.', $patient['name'] ?? 'Ein Hund', $course['name'] ?? 'Kurs'),
-                ['screen' => 'patient', 'patient_id' => $patientId],
-                'course',
-                $courseId
-            );
-        } catch (\Throwable) {}
-
-        $this->session->flash(
-            'success',
-            'Einschreibung erfolgreich! Die Rechnung findest du unter "Rechnungen" — bitte begleiche sie innerhalb von 14 Tagen.'
-        );
-        $this->redirect('/portal/kurse/' . $courseId);
+        [$type, $msg, $target] = match ($res['result']) {
+            'invalid'         => ['error', 'Bitte wähle einen Hund für die Einschreibung aus.', '/portal/kurse/' . $courseId],
+            'not_owner'       => ['error', 'Dieser Hund gehört nicht zu deinem Konto.', '/portal/kurse/' . $courseId],
+            'not_bookable'    => ['error', 'Dieser Kurs ist aktuell nicht buchbar.', '/portal/kurse'],
+            'already'         => ['info', 'Dieser Hund ist bereits in diesem Kurs eingeschrieben.', '/portal/kurse/' . $courseId],
+            'already_waiting' => ['info', 'Dieser Hund steht bereits auf der Warteliste.', '/portal/kurse/' . $courseId],
+            'waitlist'        => ['success', 'Du stehst jetzt auf der Warteliste — wir melden uns, sobald ein Platz frei wird.', '/portal/kurse/' . $courseId],
+            'waitlist_error'  => ['error', 'Warteliste konnte nicht aktualisiert werden.', '/portal/kurse/' . $courseId],
+            'enrolled'        => ['success', 'Einschreibung erfolgreich! Die Rechnung findest du unter "Rechnungen" — bitte begleiche sie innerhalb von 14 Tagen.', '/portal/kurse/' . $courseId],
+            default           => ['error', 'Einschreibung fehlgeschlagen — bitte kontaktiere die Hundeschule.', '/portal/kurse/' . $courseId],
+        };
+        $this->session->flash($type, $msg);
+        $this->redirect($target);
     }
 
     /* ═══════════════════ Pakete ═══════════════════ */

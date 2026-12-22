@@ -1,139 +1,90 @@
 {% extends '@owner-portal/portal_layout.twig' %}
 {% set active_nav = 'kurse' %}
 {% block content %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222c">
+{% set _wd = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}
+{% set _fs = flash.success ?? null %}{% set _fe = flash.error ?? null %}{% set _fi = flash.info ?? null %}
 
-<div style="margin-bottom:1rem;">
-    <a href="/portal/kurse" class="text-secondary" style="text-decoration:none;font-size:.85rem;">
-        ← Zurück zur Kursliste
-    </a>
-</div>
+<a href="/portal/kurse" class="pds-back">← Alle Kurse</a>
+<h1 class="portal-page-title portal-page-title-gradient">{{ course.name }}</h1>
 
-<h1 class="portal-page-title">{{ course.name }}</h1>
+{% if _fs %}<div class="pds-flash">{{ _fs }}</div>{% endif %}
+{% if _fi %}<div class="pds-flash is-info">{{ _fi }}</div>{% endif %}
+{% if _fe %}<div class="pds-flash is-error">{{ _fe }}</div>{% endif %}
 
-<div class="row g-3" style="display:grid;grid-template-columns:2fr 1fr;gap:1rem;margin-top:1rem;">
-
-    {# ── Linke Spalte: Kurs-Info + Termine ── #}
-    <div>
-        <div class="card mb-3">
-            <div class="card-body">
-                {% if course.description %}
-                    <p style="white-space:pre-line;">{{ course.description }}</p>
-                {% endif %}
-
-                <dl style="display:grid;grid-template-columns:auto 1fr;gap:.4rem 1rem;margin:0;font-size:.88rem;">
-                    {% if course.start_date %}
-                        <dt class="text-secondary">Start:</dt>
-                        <dd style="margin:0;">{{ course.start_date|date('d.m.Y') }}</dd>
-                    {% endif %}
-                    {% if course.end_date %}
-                        <dt class="text-secondary">Ende:</dt>
-                        <dd style="margin:0;">{{ course.end_date|date('d.m.Y') }}</dd>
-                    {% endif %}
-                    {% if course.location %}
-                        <dt class="text-secondary">Ort:</dt>
-                        <dd style="margin:0;">{{ course.location }}</dd>
-                    {% endif %}
-                    {% if course.num_sessions %}
-                        <dt class="text-secondary">Termine:</dt>
-                        <dd style="margin:0;">{{ course.num_sessions }}</dd>
-                    {% endif %}
-                    {% if course.max_participants %}
-                        <dt class="text-secondary">Plätze:</dt>
-                        <dd style="margin:0;">
-                            {{ course.enrolled_count|default(0) }} / {{ course.max_participants }}
-                            {% if free_spots > 0 %}
-                                <span class="badge-status badge-paid" style="margin-left:.5rem;">{{ free_spots }} frei</span>
-                            {% else %}
-                                <span class="badge-status badge-open" style="margin-left:.5rem;">ausgebucht — Warteliste</span>
-                            {% endif %}
-                        </dd>
-                    {% endif %}
-                    {% if course.price_cents is defined and course.price_cents > 0 %}
-                        <dt class="text-secondary">Preis:</dt>
-                        <dd style="margin:0;font-weight:700;color:var(--bs-primary);">
-                            {{ (course.price_cents / 100)|number_format(2, ',', '.') }} €
-                        </dd>
-                    {% endif %}
-                </dl>
+<div class="pds-booking">
+    <div class="pds">
+        <section class="pds-card">
+            <div class="pds-facts">
+                {% if course.start_date %}<div><span>Start</span><b>{{ _wd[course.start_date|date('w')] }}, {{ course.start_date|date('d.m.Y') }}</b></div>{% endif %}
+                {% if course.start_time %}<div><span>Uhrzeit</span><b>{{ course.start_time|slice(0,5) }} Uhr{% if course.duration_minutes %} · {{ course.duration_minutes }} Min.{% endif %}</b></div>{% endif %}
+                {% if course.location %}<div><span>Ort</span><b>{{ course.location }}</b></div>{% endif %}
+                {% if course.num_sessions %}<div><span>Umfang</span><b>{{ course.num_sessions }} {{ course.num_sessions == 1 ? 'Termin' : 'Termine' }}</b></div>{% endif %}
+                {% if course.price_cents > 0 %}<div><span>Preis</span><b>{{ (course.price_cents / 100)|number_format(2, ',', '.') }} €</b></div>{% endif %}
+                <div><span>Plätze</span><b>{% if course.max_participants > 0 %}{{ course.free_spots > 0 ? course.free_spots ~ ' von ' ~ course.max_participants ~ ' frei' : 'ausgebucht' }}{% else %}frei{% endif %}</b></div>
             </div>
-        </div>
+            {% if course.description %}<div class="pds-desc">{{ course.description }}</div>{% endif %}
+        </section>
 
-        {% if sessions %}
-            <div class="card">
-                <div class="card-body">
-                    <h3 style="font-size:1rem;font-weight:600;margin-bottom:.8rem;">📅 Termine</h3>
-                    <table class="portal-table" style="width:100%;">
-                        <thead>
-                            <tr>
-                                <th>Datum</th>
-                                <th>Uhrzeit</th>
-                                <th>Dauer</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        {% for s in sessions %}
-                            <tr>
-                                <td>{{ s.session_date|date('D, d.m.Y') }}</td>
-                                <td>{{ s.start_time|default('—') }}</td>
-                                <td>{{ s.duration_min ? s.duration_min ~ ' Min' : '—' }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        {% if course.sessions %}
+        <section class="pds-card">
+            <div class="pds-card-h"><span class="pds-ico">🗓</span><h2>Termine</h2><span class="pds-count">{{ course.sessions|length }}</span></div>
+            <ul class="pds-list">
+            {% for s in course.sessions %}
+                {% set past = s.session_date|date('Y-m-d') < 'now'|date('Y-m-d') %}
+                <li{% if past %} style="opacity:.55"{% endif %}>
+                    <div class="pds-row">
+                        <div>
+                            <div class="pds-row-t">{{ _wd[s.session_date|date('w')] }}, {{ s.session_date|date('d.m.Y') }}{% if s.start_time %} · {{ s.start_time|slice(0,5) }} Uhr{% endif %}</div>
+                            <div class="pds-row-s">{{ s.topic ?: ('Termin ' ~ (s.session_number ?: loop.index)) }}{% if s.duration_minutes %} · {{ s.duration_minutes }} Min.{% endif %}</div>
+                        </div>
+                        {% if s.status == 'cancelled' %}<span class="pds-pill r">fällt aus</span>{% elseif past %}<span class="pds-pill n">vorbei</span>{% endif %}
+                    </div>
+                </li>
+            {% endfor %}
+            </ul>
+        </section>
         {% endif %}
     </div>
 
-    {# ── Rechte Spalte: Einschreibe-Formular ── #}
-    <div>
-        <div class="card" style="position:sticky;top:1rem;">
-            <div class="card-body">
-                <h3 style="font-size:1rem;font-weight:600;margin-bottom:.8rem;">🐾 Einschreiben</h3>
-
-                {% if pets|length == 0 %}
-                    <p class="text-secondary" style="font-size:.85rem;">
-                        Du hast noch keine Hunde hinterlegt. Bitte wende dich an die Hundeschule.
-                    </p>
-                {% else %}
-                    <form method="POST" action="/portal/kurse/{{ course.id }}/einschreiben">
-                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-
-                        <label class="form-label" style="font-size:.82rem;font-weight:600;">Welcher Hund?</label>
-                        <select name="patient_id" class="form-control mb-3" required>
+    <aside>
+        <section class="pds-card pds-book">
+            <div class="pds-card-h"><span class="pds-ico" style="--i:#22c55e">🐾</span><h2>{{ course.is_full ? 'Warteliste' : 'Einschreiben' }}</h2></div>
+            <div style="padding:1rem 1.05rem;">
+            {% set free_dogs = course.dogs|filter(d => d.status == 'free') %}
+            {% if course.dogs is empty %}
+                <p class="pds-row-s">Für dein Konto ist noch kein Hund hinterlegt. Bitte melde dich bei uns.</p>
+            {% else %}
+                <ul class="pds-doglist">
+                {% for d in course.dogs %}
+                    <li><span>🐕 {{ d.name }}</span>{% if d.status == 'enrolled' %}<span class="pds-pill g">eingeschrieben</span>{% elseif d.status == 'waitlist' %}<span class="pds-pill a">Warteliste</span>{% endif %}</li>
+                {% endfor %}
+                </ul>
+                {% if free_dogs %}
+                <form method="POST" action="/portal/kurse/{{ course.id }}/einschreiben" class="pds-sign">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    {% if free_dogs|length == 1 %}
+                        <input type="hidden" name="patient_id" value="{{ (free_dogs|first).id }}">
+                    {% else %}
+                        <label class="pds-row-s" for="pds-dog">Welcher Hund?</label>
+                        <select id="pds-dog" name="patient_id" required class="pds-select">
                             <option value="">— Hund auswählen —</option>
-                            {% for pet in pets %}
-                                {% set already = pet.id in enrolled_pet_ids %}
-                                <option value="{{ pet.id }}" {{ already ? 'disabled' : '' }}>
-                                    {{ pet.name }}{% if already %} (bereits eingeschrieben){% endif %}
-                                </option>
-                            {% endfor %}
+                            {% for d in free_dogs %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
                         </select>
-
-                        {% if free_spots > 0 %}
-                            <button type="submit" class="portal-btn portal-btn-primary" style="width:100%;">
-                                Jetzt einschreiben
-                            </button>
-                            {% if course.price_cents is defined and course.price_cents > 0 %}
-                                <p class="text-secondary" style="font-size:.75rem;margin-top:.6rem;text-align:center;">
-                                    Nach der Einschreibung erhältst du eine Rechnung über
-                                    <strong>{{ (course.price_cents / 100)|number_format(2, ',', '.') }} €</strong>.
-                                </p>
-                            {% endif %}
-                        {% else %}
-                            <button type="submit" class="portal-btn" style="width:100%;background:var(--bs-warning);color:#000;">
-                                Auf Warteliste setzen
-                            </button>
-                            <p class="text-secondary" style="font-size:.75rem;margin-top:.6rem;text-align:center;">
-                                Der Kurs ist voll. Wir melden uns, sobald ein Platz frei wird.
-                            </p>
-                        {% endif %}
-                    </form>
+                    {% endif %}
+                    <button type="submit" class="portal-btn portal-btn-primary" style="width:100%;justify-content:center;">
+                        {% if course.is_full %}Auf die Warteliste{% else %}{{ free_dogs|length == 1 ? (free_dogs|first).name ~ ' einschreiben' : 'Jetzt einschreiben' }}{% endif %}
+                    </button>
+                    <p class="pds-row-s" style="margin:0;text-align:center;">
+                        {% if course.is_full %}Der Kurs ist voll. Wir melden uns, sobald ein Platz frei wird.{% elseif course.price_cents > 0 %}Du erhältst danach eine Rechnung über <b>{{ (course.price_cents / 100)|number_format(2, ',', '.') }} €</b>.{% endif %}
+                    </p>
+                </form>
+                {% else %}
+                    <p class="pds-row-s" style="margin:.4rem 0 0;">Alle deine Hunde sind schon dabei. 🎉</p>
                 {% endif %}
+            {% endif %}
             </div>
-        </div>
-    </div>
-
+        </section>
+    </aside>
 </div>
-
 {% endblock %}

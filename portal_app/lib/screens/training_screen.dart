@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/theme.dart';
 import '../services/portal_data.dart';
+import 'course_booking_screen.dart';
 import '../ui/kit.dart';
 import 'dog_consents_screen.dart';
 
@@ -54,11 +55,19 @@ class TrainingScreen extends StatelessWidget {
                 ],
                 SectionTitle('Kurse${d.dsCourses.isEmpty ? '' : ' · ${d.dsCourses.length}'}'),
                 if (d.dsCourses.isEmpty && d.dsWaitlist.isEmpty)
-                  const _Note('Sie sind noch in keinem Kurs. Fragen Sie gern nach einem passenden Kurs.')
+                  const _Note('Sie sind noch in keinem Kurs. Unten finden Sie alle freien Kurse.')
                 else ...[
                   for (final c in d.dsCourses) _CourseCard(c: c),
                   for (final w in d.dsWaitlist) _WaitCard(w: w),
                 ],
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CourseCatalogScreen())),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Weiteren Kurs buchen'),
+                  ),
+                ),
                 if (d.dsPackages.isNotEmpty) ...[
                   const SectionTitle('Karten & Pakete'),
                   for (final b in d.dsPackages) _PackageCard(b: b),
@@ -113,14 +122,16 @@ class NextSessionCard extends StatelessWidget {
           decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(18)),
           child: Column(children: [
             Text('${at.day}', style: AppTheme.serif(26, color: Colors.white, weight: FontWeight.w700)),
-            Text(Fmt.monthShort(at), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+            Text(Fmt.monthShort(at),
+                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
           ]),
         ),
         const SizedBox(width: 16),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('NÄCHSTER KURSTERMIN',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+                style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85), fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
             const SizedBox(height: 4),
             Text(TrainingScreen.s(next!['course']), style: AppTheme.serif(19, color: Colors.white, weight: FontWeight.w700)),
             const SizedBox(height: 4),
@@ -155,7 +166,8 @@ class ConsentsHint extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(count == 1 ? '1 Dokument wartet auf Ihre Zustimmung' : '$count Dokumente warten auf Ihre Zustimmung',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
-              Text('Jetzt bequem in der App erledigen', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
+              Text('Jetzt bequem in der App erledigen',
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
             ]),
           ),
           const Icon(Icons.chevron_right_rounded),
@@ -172,8 +184,12 @@ class DsStatsRow extends StatelessWidget {
     final rate = stats['attendance_rate'];
     final items = [
       ('Kurse', '${TrainingScreen.n(stats['courses_active'])}', 'laufen', AppTheme.violet),
-      ('Anwesend', rate == null ? '–' : '${TrainingScreen.n(rate)} %',
-          '${TrainingScreen.n(stats['attended'])} von ${TrainingScreen.n(stats['marked'])}', AppTheme.success),
+      (
+        'Anwesend',
+        rate == null ? '–' : '${TrainingScreen.n(rate)} %',
+        '${TrainingScreen.n(stats['attended'])} von ${TrainingScreen.n(stats['marked'])}',
+        AppTheme.success
+      ),
       ('Aufgaben', '${TrainingScreen.n(stats['homework_open'])}', 'offen', AppTheme.mint),
       ('Guthaben', '${TrainingScreen.n(stats['units_left'])}', 'Einheiten', AppTheme.warning),
     ];
@@ -189,7 +205,10 @@ class DsStatsRow extends StatelessWidget {
               child: Column(children: [
                 Text(v, maxLines: 1, style: AppTheme.serif(21, color: c, weight: FontWeight.w700)),
                 const SizedBox(height: 2),
-                Text(t, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
+                Text(t,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: cs.onSurface)),
                 Text(h, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10.5, color: cs.onSurfaceVariant)),
               ]),
             ),
@@ -232,14 +251,16 @@ class _HomeworkCard extends StatelessWidget {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Geschafft? 🐾', style: AppTheme.serif(24)),
           const SizedBox(height: 4),
-          Text(TrainingScreen.s(h['title']), style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
+          Text(TrainingScreen.s(h['title']),
+              style: TextStyle(color: Theme.of(ctx).colorScheme.onSurfaceVariant, fontWeight: FontWeight.w600)),
           const SizedBox(height: 16),
           TextField(
             controller: ctrl,
             maxLength: 1000,
             minLines: 2,
             maxLines: 4,
-            decoration: const InputDecoration(labelText: 'Wie lief es? (optional)', hintText: 'z. B. klappt schon gut, bei Ablenkung noch schwer'),
+            decoration:
+                const InputDecoration(labelText: 'Wie lief es? (optional)', hintText: 'z. B. klappt schon gut, bei Ablenkung noch schwer'),
           ),
           const SizedBox(height: 8),
           SunsetButton(label: 'Als erledigt markieren', icon: Icons.check_rounded, onPressed: () => Navigator.pop(ctx, true)),
@@ -307,7 +328,10 @@ class _HomeworkCard extends StatelessWidget {
                 [
                   TrainingScreen.s(h['patient_name']),
                   if (isOpen && due != null) 'bis ${Fmt.date(due)}',
-                  if (!isOpen) TrainingScreen.s(h['status']) == 'skipped' ? 'übersprungen' : 'erledigt${doneAt != null ? ' am ${Fmt.date(doneAt)}' : ''}',
+                  if (!isOpen)
+                    TrainingScreen.s(h['status']) == 'skipped'
+                        ? 'übersprungen'
+                        : 'erledigt${doneAt != null ? ' am ${Fmt.date(doneAt)}' : ''}',
                 ].where((e) => e.isNotEmpty).join(' · '),
                 style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5),
               ),
@@ -559,7 +583,9 @@ class _CourseCard extends StatelessWidget {
             const SizedBox(width: 10),
             Flexible(
               child: Text('${TrainingScreen.n(c['attended'])} von $marked da',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant, fontWeight: FontWeight.w700)),
             ),
           ]),
         ],

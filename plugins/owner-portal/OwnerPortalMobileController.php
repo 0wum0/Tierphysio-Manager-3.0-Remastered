@@ -982,6 +982,61 @@ class OwnerPortalMobileController extends Controller
         $this->json(['ok' => true, 'status' => $action === 'reopen' ? 'open' : 'done']);
     }
 
+    private function booking(bool $withSideEffects = false): DogschoolBookingService
+    {
+        $c = \App\Core\Application::getInstance()->getContainer();
+        $invoices = null;
+        if ($withSideEffects) {
+            try { $invoices = $c->get(\App\Services\DogschoolInvoiceService::class); } catch (\Throwable) {}
+        }
+        return new DogschoolBookingService(
+            $this->db,
+            new \App\Repositories\CourseRepository($this->db),
+            $invoices,
+            $withSideEffects ? $this->push : null
+        );
+    }
+
+    /** GET /api/portal/mobile/hundeschule/kurse — buchbare Kurse */
+    public function dogschoolCourses(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $this->json(['items' => $this->booking()->catalog((int)$user['owner_id'])]);
+    }
+
+    /** GET /api/portal/mobile/hundeschule/kurse/{id} — Kurs mit Terminen + Status je Hund */
+    public function dogschoolCourse(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $c = $this->booking()->detail((int)($params['id'] ?? 0), (int)$user['owner_id']);
+        if (!$c) {
+            $this->json(['error' => 'Kurs nicht gefunden'], 404);
+        }
+        $this->json($c);
+    }
+
+    /** POST /api/portal/mobile/hundeschule/kurse/{id}/buchen — {patient_id} */
+    public function dogschoolCourseBook(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $b   = $this->body();
+        $res = $this->booking(true)->enroll((int)($params['id'] ?? 0), (int)$user['owner_id'], (int)($b['patient_id'] ?? 0));
+        [$status, $msg] = match ($res['result']) {
+            'enrolled'        => [200, 'Angemeldet! Die Rechnung finden Sie unter „Rechnungen“.'],
+            'waitlist'        => [200, 'Sie stehen jetzt auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'],
+            'already'         => [409, 'Dieser Hund ist bereits in diesem Kurs angemeldet.'],
+            'already_waiting' => [409, 'Dieser Hund steht bereits auf der Warteliste.'],
+            'invalid'         => [422, 'Bitte einen Hund auswählen.'],
+            'not_owner'       => [404, 'Hund nicht gefunden.'],
+            'not_bookable'    => [409, 'Dieser Kurs ist gerade nicht buchbar.'],
+            default           => [500, 'Die Anmeldung hat nicht geklappt. Bitte melden Sie sich bei der Hundeschule.'],
+        };
+        $this->json(
+            $status === 200 ? ['ok' => true, 'result' => $res['result'], 'message' => $msg] : ['error' => $msg, 'result' => $res['result']],
+            $status
+        );
+    }
+
     public function dogschoolConsents(array $params = []): void
     {
         [$user] = $this->dogschoolGuard();
@@ -990,7 +1045,12 @@ class OwnerPortalMobileController extends Controller
             [(int)$user['owner_id']]
         ) ?: [];
         $this->json([
-            'items'      => (new DogschoolPortalService($this->db))->consents((int)$user['owner_id']),
+            'items'      => array_map(function (array $c): array {
+                /* Bild nicht mitschicken – nur ob vorhanden */
+                $c['has_signature'] = $c['signature_data'] !== null;
+                unset($c['signature_data']);
+                return $c;
+            }, (new DogschoolPortalService($this->db))->consents((int)$user['owner_id'])),
             'owner_name' => trim(($owner['first_name'] ?? '') . ' ' . ($owner['last_name'] ?? '')),
         ]);
     }
@@ -1006,12 +1066,14 @@ class OwnerPortalMobileController extends Controller
             filter_var($b['confirm'] ?? false, FILTER_VALIDATE_BOOLEAN),
             'Halter-App',
             (string)($_SERVER['REMOTE_ADDR'] ?? ''),
-            (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
+            (string)($_SERVER['HTTP_USER_AGENT'] ?? ''),
+            isset($b['signature']) && is_string($b['signature']) ? $b['signature'] : null
         );
         match ($res) {
             'ok'        => $this->json(['ok' => true]),
             'not_found' => $this->json(['error' => 'Einwilligung nicht gefunden'], 404),
             'invalid'   => $this->json(['error' => 'Bitte Namen eingeben und bestätigen.'], 422),
+            'bad_signature' => $this->json(['error' => 'Unterschrift ungültig.'], 422),
             default     => $this->json(['error' => 'Konnte nicht gespeichert werden'], 500),
         };
     }

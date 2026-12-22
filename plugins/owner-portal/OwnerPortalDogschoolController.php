@@ -176,13 +176,20 @@ class OwnerPortalDogschoolController extends Controller
             $this->redirect('/portal/einwilligungen');
             return;
         }
+        /* Im Web-Portal ist die Unterschrift Pflicht (Feld im Formular) */
+        if (trim((string)$this->post('signature_data', '')) === '') {
+            $this->session->flash('error', 'Bitte unterschreibe im Feld mit Finger oder Maus.');
+            $this->redirect('/portal/einwilligungen#c' . $id);
+            return;
+        }
         $res = (new DogschoolPortalService($this->db))->signConsent(
             $id, $ownerId,
             (string)$this->post('signature_name', ''),
             (string)$this->post('confirm', '') === '1',
             'Besitzerportal',
             (string)($_SERVER['REMOTE_ADDR'] ?? ''),
-            (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
+            (string)($_SERVER['HTTP_USER_AGENT'] ?? ''),
+            (string)$this->post('signature_data', '') ?: null
         );
         if ($res === 'not_found') {
             $this->abort(404);
@@ -190,6 +197,7 @@ class OwnerPortalDogschoolController extends Controller
         }
         match ($res) {
             'ok'      => $this->session->flash('success', 'Danke! Deine Einwilligung ist gespeichert.'),
+            'bad_signature' => $this->session->flash('error', 'Die Unterschrift konnte nicht gelesen werden. Bitte noch einmal unterschreiben.'),
             'invalid' => $this->session->flash('error', 'Bitte gib deinen vollständigen Namen ein und bestätige, dass du den Text gelesen hast.'),
             default   => $this->session->flash('error', 'Die Einwilligung konnte nicht gespeichert werden. Bitte versuche es erneut.'),
         };

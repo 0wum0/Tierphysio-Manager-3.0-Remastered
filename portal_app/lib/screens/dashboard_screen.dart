@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../services/portal_auth_service.dart';
 import '../services/portal_data.dart';
+import 'course_booking_screen.dart';
 import '../ui/kit.dart';
 import '../ui/ticket.dart';
 import '../widgets/auth_image.dart';
@@ -50,8 +51,7 @@ class DashboardScreen extends StatelessWidget {
                       Text(Fmt.long(DateTime.now()).toUpperCase(),
                           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: cs.primary)),
                       const SizedBox(height: 6),
-                      Text(first.isEmpty ? Fmt.greeting() : '${Fmt.greeting()},\n$first',
-                          style: Theme.of(context).textTheme.displaySmall),
+                      Text(first.isEmpty ? Fmt.greeting() : '${Fmt.greeting()},\n$first', style: Theme.of(context).textTheme.displaySmall),
                       if (practice.isNotEmpty) ...[
                         const SizedBox(height: 6),
                         Text(practice, style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
@@ -199,10 +199,7 @@ class PetHeroCard extends StatelessWidget {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(AppTheme.radiusL + 4),
             child: Stack(fit: StackFit.expand, children: [
-              if (url != null && url.isNotEmpty)
-                AuthImage(url: url, errorWidget: _fallback(cs, name))
-              else
-                _fallback(cs, name),
+              if (url != null && url.isNotEmpty) AuthImage(url: url, errorWidget: _fallback(cs, name)) else _fallback(cs, name),
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -317,7 +314,8 @@ class _DogschoolToday extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(open == 1 ? '1 Hausaufgabe offen' : '$open Hausaufgaben offen', style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text('Abhaken und Rückmeldung geben', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
+                Text('Abhaken und Rückmeldung geben',
+                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded),
@@ -423,9 +421,20 @@ class _Tiles extends StatelessWidget {
           icon: Icons.flag_rounded,
           color: AppTheme.violet,
           title: 'Training & Kurse',
-          value: data.dsHomeworkOpen > 0 ? '${data.dsHomeworkOpen} offen' : '${data.dsCourses.length} ${data.dsCourses.length == 1 ? 'Kurs' : 'Kurse'}',
+          value: data.dsHomeworkOpen > 0
+              ? '${data.dsHomeworkOpen} offen'
+              : '${data.dsCourses.length} ${data.dsCourses.length == 1 ? 'Kurs' : 'Kurse'}',
           hint: data.dsHomeworkOpen > 0 ? 'Hausaufgaben' : 'Pläne & Karten',
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrainingScreen())),
+        ),
+      if (isTrainer && data.hasDogschool)
+        _Tile(
+          icon: Icons.school_rounded,
+          color: AppTheme.mint,
+          title: 'Kurs buchen',
+          value: 'Kurse',
+          hint: 'freie Plätze',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const CourseCatalogScreen())),
         ),
       if (!isTrainer)
         _Tile(
@@ -480,7 +489,8 @@ class _Tile extends StatelessWidget {
         Text(title, style: TextStyle(color: cs.onSurfaceVariant, fontWeight: FontWeight.w700, fontSize: 12.5)),
         const SizedBox(height: 2),
         Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: AppTheme.serif(20, color: cs.onSurface)),
-        if (hint != null) Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+        if (hint != null)
+          Text(hint!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
       ]),
     );
   }

@@ -134,14 +134,21 @@ class DogschoolPortalService
                       ORDER BY s.status = 'signed' DESC, s.id DESC LIMIT 1) AS sig_status,
                     (SELECT s.signed_at FROM `{$this->t('dogschool_consent_signatures')}` s
                       WHERE s.consent_id = c.id AND s.owner_id = ? AND s.status = 'signed'
-                      ORDER BY s.signed_at DESC LIMIT 1) AS signed_at
+                      ORDER BY s.signed_at DESC LIMIT 1) AS signed_at,
+                    (SELECT s.signature_data FROM `{$this->t('dogschool_consent_signatures')}` s
+                      WHERE s.consent_id = c.id AND s.owner_id = ? AND s.status = 'signed'
+                      ORDER BY s.signed_at DESC LIMIT 1) AS signature_data
                FROM `{$this->t('dogschool_consents')}` c
               WHERE c.is_active = 1
               ORDER BY c.is_required DESC, c.name",
-            [$ownerId, $ownerId]
+            [$ownerId, $ownerId, $ownerId]
         );
         foreach ($rows as &$r) {
             $r['is_required'] = (int)$r['is_required'] === 1;
+            /* nur echte Bild-Unterschriften ausgeben */
+            if (!is_string($r['signature_data']) || !str_starts_with($r['signature_data'], 'data:image/png;base64,')) {
+                $r['signature_data'] = null;
+            }
         }
         unset($r);
         return $rows;
@@ -151,8 +158,12 @@ class DogschoolPortalService
      * Einwilligung digital bestätigen.
      * @return string ok | not_found | invalid | error
      */
-    public function signConsent(int $consentId, int $ownerId, string $name, bool $confirmed, string $channel, string $ip, string $ua): string
+    public function signConsent(int $consentId, int $ownerId, string $name, bool $confirmed, string $channel, string $ip, string $ua, ?string $signatureData = null): string
     {
+        $signatureData = $signatureData !== null && trim($signatureData) !== '' ? trim($signatureData) : null;
+        if ($signatureData !== null && !self::validSignature($signatureData)) {
+            return 'bad_signature';
+        }
         $name = trim(mb_substr(strip_tags($name), 0, 200));
         if ($name === '' || !$confirmed) {
             return 'invalid';
@@ -175,17 +186,33 @@ class DogschoolPortalService
         if ($sigId === 0) {
             $sigId = (int)$repo->createSignature($consentId, $ownerId, null);
         }
-        $ok = $sigId > 0 ? $repo->sign($sigId, $name, null, $ip, substr($ua, 0, 500)) : 0;
+        $ok = $sigId > 0 ? $repo->sign($sigId, $name, $signatureData, $ip, substr($ua, 0, 500)) : 0;
         if ($ok <= 0) {
             return 'error';
         }
         try {
             $this->db->safeExecute(
                 "UPDATE `{$this->t('dogschool_consent_signatures')}` SET notes = CONCAT(COALESCE(notes,''), ?) WHERE id = ?",
-                ['Digital bestätigt (' . $channel . ').', $sigId]
+                ['Digital bestätigt (' . $channel . ($signatureData !== null ? ', mit Unterschrift' : '') . ').', $sigId]
             );
         } catch (\Throwable) {}
         return 'ok';
+    }
+
+    /**
+     * Unterschrift muss ein echtes PNG als data-URL sein (max. ~300 KB, max. 2000×1000 px).
+     */
+    public static function validSignature(string $data): bool
+    {
+        if (strlen($data) > 400000 || !str_starts_with($data, 'data:image/png;base64,')) {
+            return false;
+        }
+        $bin = base64_decode(substr($data, 22), true);
+        if ($bin === false || strlen($bin) < 100 || !str_starts_with($bin, "\x89PNG\r\n\x1a\n")) {
+            return false;
+        }
+        $size = @getimagesizefromstring($bin);
+        return is_array($size) && $size[0] > 0 && $size[1] > 0 && $size[0] <= 2000 && $size[1] <= 1000;
     }
 
     /** Nur http(s)-Links durchlassen (Videos aus dem Übungskatalog). */

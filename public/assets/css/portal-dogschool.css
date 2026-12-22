@@ -105,3 +105,25 @@ a.pds-kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, 
   .pds-list .pds-row > div:last-child:not(:first-child) { justify-content: flex-start; }
   .pds-card-h { flex-wrap: wrap; }
 }
+
+/* Kurs-Detail / Buchung */
+.pds-back { display: inline-block; font-size: .85rem; color: var(--pds-muted); text-decoration: none; margin-bottom: .4rem; }
+.pds-booking { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 1rem; align-items: start; }
+.pds-booking > aside { position: sticky; top: 1rem; }
+@media (max-width: 860px) { .pds-booking { grid-template-columns: 1fr; } .pds-booking > aside { position: static; order: -1; } }
+.pds-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: .75rem; padding: 1rem 1.05rem; }
+.pds-facts span { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .09em; font-weight: 800; color: var(--pds-muted); }
+.pds-facts b { font-size: .95rem; color: var(--bs-body-color); }
+.pds-desc { padding: 0 1.05rem 1.05rem; font-size: .9rem; white-space: pre-line; color: var(--bs-body-color); }
+.pds-doglist { list-style: none; margin: 0 0 .8rem; padding: 0; display: grid; gap: .4rem; }
+.pds-doglist li { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 700; font-size: .9rem; }
+.pds-select { border-radius: 10px; border: 1px solid var(--pds-line); background: var(--bs-body-bg); color: var(--bs-body-color); padding: .55rem .75rem; font-size: .9rem; }
+.pds-flash.is-info { background: color-mix(in srgb, var(--pds-sky) 14%, transparent); border-color: color-mix(in srgb, var(--pds-sky) 35%, transparent); }
+
+/* Unterschriftenfeld */
+.pds-sigpad { position: relative; border-radius: 12px; border: 1.5px dashed color-mix(in srgb, var(--bs-body-color) 30%, transparent); background: #fff; height: 170px; max-width: 520px; touch-action: none; }
+.pds-sigpad canvas { width: 100%; height: 100%; display: block; border-radius: 12px; cursor: crosshair; }
+.pds-sigpad .pds-sigline { position: absolute; left: 14px; right: 14px; bottom: 34px; border-bottom: 1px solid #cbd5e1; pointer-events: none; }
+.pds-sigpad .pds-sighint { position: absolute; left: 14px; bottom: 10px; font-size: .72rem; color: #64748b; pointer-events: none; }
+.pds-sigtools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.pds-sigimg { max-height: 56px; background: #fff; border-radius: 8px; padding: 2px 6px; margin-top: .5rem; }
