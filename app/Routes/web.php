@@ -488,6 +488,7 @@ $router->get('/api/global-search', [PatientController::class, 'globalSearch'], [
 $router->post('/patienten', [PatientController::class, 'store'], ['auth']);
 $router->get('/patienten/{id}', [PatientController::class, 'show'], ['auth']);
 $router->get('/patienten/{id}/json', [PatientController::class, 'showJson'], ['auth']);
+$router->get('/patienten/{id}/hundeschule-panel', [PatientController::class, 'dogschoolPanel'], ['auth']);
 $router->get('/api/patienten/{id}/portal-checks', [PatientController::class, 'portalChecksJson'], ['auth']);
 $router->post('/patienten/{id}', [PatientController::class, 'update'], ['auth']);
 $router->post('/patienten/{id}/loeschen', [PatientController::class, 'delete'], ['auth']);
@@ -729,6 +730,7 @@ $router->get('/hundeschule',                          [DogschoolDashboardControl
 
 // Kurse
 $router->get('/kurse',                                [CourseController::class, 'index'],      ['auth', 'feature:dogschool_courses']);
+$router->get('/hundeschule/kalender-feed',            [CourseController::class, 'calendarFeed'], ['auth', 'feature:dogschool_courses']);
 $router->get('/kurse/neu',                            [CourseController::class, 'create'],     ['auth', 'feature:dogschool_courses']);
 $router->post('/kurse',                               [CourseController::class, 'store'],      ['auth', 'feature:dogschool_courses']);
 $router->get('/kurse/{id}',                           [CourseController::class, 'show'],       ['auth', 'feature:dogschool_courses']);

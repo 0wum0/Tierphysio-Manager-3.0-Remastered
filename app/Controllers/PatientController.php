@@ -207,6 +207,29 @@ class PatientController extends Controller
         ]);
     }
 
+    /**
+     * Hundeschul-Reiter im Akten-Modal (nur Trainer): HTML-Baustein mit Kursen,
+     * Plänen, Paketen, Einwilligungen. Dient auch als Rücksprungziel der
+     * Schnellaktionen im Modal (zeigt dann die Flash-Meldung oben an).
+     */
+    public function dogschoolPanel(array $params = []): void
+    {
+        $id = (int)($params['id'] ?? 0);
+        $patient = $this->patientService->findById($id);
+        if (!$patient || ($this->settingsRepository->get('practice_type', 'therapeut')) !== 'trainer') {
+            http_response_code(404);
+            echo '';
+            exit;
+        }
+        $profile = (new \App\Services\DogProfileService($this->db))->forDog($id);
+        header('Cache-Control: no-store');
+        $this->render('dogschool/dogs/_panel.twig', [
+            'patient'     => $patient,
+            'dog_profile' => $profile,
+            'ds_in_modal' => true,
+        ]);
+    }
+
     public function showJson(array $params = []): void
     {
         $patient  = $this->patientService->findById((int)$params['id']);

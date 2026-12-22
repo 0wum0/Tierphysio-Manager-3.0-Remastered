@@ -1,0 +1,8 @@
+{# Hundeschul-Reiter im Akten-Modal: wird per fetch geladen (PatientController::dogschoolPanel) #}
+{% set _ok  = (flash ?? {}).success ?? null %}
+{% set _wa  = (flash ?? {}).warning ?? null %}
+{% set _err = (flash ?? {}).error ?? null %}
+{% if _ok or _wa or _err %}
+    <div class="dsx-panel-flash is-{{ _err ? 'error' : (_wa ? 'warning' : 'success') }}" role="status">{{ _err ?: (_wa ?: _ok) }}</div>
+{% endif %}
+{% include 'dogschool/dogs/_profile.twig' %}

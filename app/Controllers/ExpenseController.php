@@ -30,6 +30,35 @@ class ExpenseController extends Controller
         'Sonstiges',
     ];
 
+    /** Standard-Kategorien für Hundeschulen (practice_type = trainer) */
+    private static array $trainerCategories = [
+        'Trainingsmaterial & Ausrüstung',
+        'Platz- & Hallenmiete',
+        'Leckerlis & Futter',
+        'Fortbildung & Fachliteratur',
+        'Marketing & Werbung',
+        'Bürobedarf',
+        'Software & IT',
+        'Fahrtkosten',
+        'Versicherungen',
+        'Steuern & Abgaben',
+        'Sonstiges',
+    ];
+
+    /** Kategorien-Auswahl: Standardliste je Praxistyp + bereits verwendete Kategorien */
+    private function categoryList(): array
+    {
+        $defaults = self::$defaultCategories;
+        try {
+            if ($this->settingsRepository->get('practice_type', 'therapeut') === 'trainer') {
+                $defaults = self::$trainerCategories;
+            }
+        } catch (\Throwable) {}
+        $categories = array_values(array_unique(array_merge($defaults, $this->expenseRepository->getCategories())));
+        sort($categories);
+        return $categories;
+    }
+
     public function __construct(
         View $view,
         Session $session,
@@ -64,11 +93,7 @@ class ExpenseController extends Controller
 
         $result     = $this->expenseRepository->getPaginated($page, 20, $category, $search);
         $stats      = $this->expenseRepository->getStats();
-        $categories = array_unique(array_merge(
-            self::$defaultCategories,
-            $this->expenseRepository->getCategories()
-        ));
-        sort($categories);
+        $categories = $this->categoryList();
 
         // Invoice revenue stats for net profit calculation
         $invoiceStats = $this->invoiceRepository->getStats();
@@ -87,11 +112,7 @@ class ExpenseController extends Controller
 
     public function create(array $params = []): void
     {
-        $categories = array_unique(array_merge(
-            self::$defaultCategories,
-            $this->expenseRepository->getCategories()
-        ));
-        sort($categories);
+        $categories = $this->categoryList();
 
         $this->render('expenses/form.twig', [
             'page_title' => 'Ausgabe erfassen',
@@ -133,11 +154,7 @@ class ExpenseController extends Controller
             return;
         }
 
-        $categories = array_unique(array_merge(
-            self::$defaultCategories,
-            $this->expenseRepository->getCategories()
-        ));
-        sort($categories);
+        $categories = $this->categoryList();
 
         $this->render('expenses/form.twig', [
             'page_title' => 'Ausgabe bearbeiten',

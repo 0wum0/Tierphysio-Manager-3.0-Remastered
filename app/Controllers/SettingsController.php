@@ -112,8 +112,17 @@ class SettingsController extends Controller
         $httpHost = $_SERVER['HTTP_HOST'] ?? ($this->config->get('app.url', '') ? parse_url($this->config->get('app.url', ''), PHP_URL_HOST) : 'localhost');
         $appUrl   = $scheme . '://' . $httpHost;
 
+        /* Hundeschule: öffentlicher Buchungslink für den Einstellungsbereich „Hundeschule" */
+        $dsBookingUrl = '';
+        if (($settings['practice_type'] ?? 'therapeut') === 'trainer') {
+            try {
+                $dsBookingUrl = (string)preg_replace('#/datenschutz(/|$)#', '/buchung$1', \App\Services\PrivacyLink::currentUrl());
+            } catch (\Throwable) {}
+        }
+
         $this->render('settings/index.twig', [
             'page_title'       => $this->translator->trans('nav.settings'),
+            'ds_booking_url'   => $dsBookingUrl,
             'settings'         => $settings,
             'users'            => $users,
             'plugins'          => $plugins,

@@ -308,6 +308,13 @@
                         <svg width="12" height="12" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5.586a1 1 0 0 1 .707.293l5.414 5.414a1 1 0 0 1 .293.707V19a2 2 0 0 1-2 2z"/></svg>
                         {% if is_trainer ?? false %}Trainingsakte{% else %}Akte{% endif %}
                     </button>
+                    {% set _ds_tab = (is_trainer ?? false) and ((features.dogschool_courses ?? false) or (features.dogschool_training_plans ?? false) or (features.dogschool_packages ?? false)) %}
+                    {% if _ds_tab %}
+                    <button class="pd-tab" data-pd-tab="hundeschule" id="pd-tab-btn-ds">
+                        <svg width="12" height="12" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        Hundeschule
+                    </button>
+                    {% endif %}
                     {% if features.homework ?? false %}
                     <button class="pd-tab" data-pd-tab="hausaufgaben" >
                         <svg width="12" height="12" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M9 11l3 3L22 4"/><path stroke="currentColor" stroke-width="2" d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
@@ -373,6 +380,12 @@
                         {# ══════════════════════════════════════════════
                            TAB: AKTE
                         ══════════════════════════════════════════════ #}
+                        {% if _ds_tab %}
+                        <div class="pd-tab-panel" id="pd-panel-hundeschule">
+                            <div id="pd-ds-body" class="pd-ds-body"><div class="pd-spinner" style="margin:2rem auto"></div></div>
+                        </div>
+                        {% endif %}
+
                         <div class="pd-tab-panel active" id="pd-panel-akte">
 
                             {# Neuer Eintrag — im Hundeschul-Modus heißt die Akte
@@ -1492,12 +1505,65 @@ function switchTab(tabName) {
         if (tabName === 'portal')           loadPortalChecks(pid);
         if (tabName === 'hausaufgaben')     loadHwPlans(pid);
         if (tabName === 'schmerzanalyse')   init3DViewer(pid);
+        if (tabName === 'hundeschule')      loadDogschoolPanel(pid);
     }
 }
 
 document.querySelectorAll('.pd-tab').forEach(function(btn) {
     btn.addEventListener('click', function() { switchTab(btn.getAttribute('data-pd-tab')); });
 });
+
+/* ═══════════════════════════════════════════════════════
+   HUNDESCHULE (nur Trainer): Kurse, Pläne, Pakete, Einwilligungen
+   Baustein kommt fertig gerendert vom Server; Schnellaktionen laufen per
+   fetch und liefern über return_to direkt den aktualisierten Reiter zurück.
+═══════════════════════════════════════════════════════ */
+var _dsLoadedFor = null;
+function _dsRender(html) {
+    var box = document.getElementById('pd-ds-body');
+    if (!box) return;
+    box.innerHTML = html && html.trim() ? html : '<div class="dsp-empty"><div class="dsp-empty-t">Keine Hundeschul-Daten verfügbar.</div></div>';
+}
+function loadDogschoolPanel(pid, force) {
+    var box = document.getElementById('pd-ds-body');
+    if (!box || (!force && _dsLoadedFor === pid)) return;
+    _dsLoadedFor = pid;
+    box.innerHTML = '<div class="pd-spinner" style="margin:2rem auto"></div>';
+    fetch('/patienten/' + pid + '/hundeschule-panel', {headers: {'X-Requested-With': 'XMLHttpRequest'}, cache: 'no-store'})
+        .then(function (r) { return r.ok ? r.text() : ''; })
+        .then(_dsRender)
+        .catch(function () { _dsRender(''); });
+}
+(function () {
+    var panel = document.getElementById('pd-panel-hundeschule');
+    if (!panel) return;
+    panel.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-ds-toggle]');
+        if (t) {
+            var f = document.getElementById(t.getAttribute('data-ds-toggle'));
+            if (f) { f.hidden = !f.hidden; if (!f.hidden) { var s = f.querySelector('select'); if (s) s.focus(); } }
+            return;
+        }
+        var a = e.target.closest('a[href^="#ds-"]');
+        if (a) {
+            e.preventDefault();
+            var el = panel.querySelector(a.getAttribute('href'));
+            if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+        }
+    });
+    panel.addEventListener('submit', function (e) {
+        var f = e.target;
+        if (!f.classList.contains('dsx-quick') || e.defaultPrevented) return;
+        e.preventDefault();
+        var btn = f.querySelector('button');
+        if (btn) btn.disabled = true;
+        /* bewusst ohne X-Requested-With: die Aktionen antworten dann mit Weiterleitung auf return_to (= dieser Reiter) */
+        fetch(f.action, {method: 'POST', body: new FormData(f), cache: 'no-store'})
+            .then(function (r) { return r.text(); })
+            .then(function (html) { _dsRender(html); })
+            .catch(function () { if (btn) btn.disabled = false; _dsRender(''); });
+    });
+})();
 
 /* ═══════════════════════════════════════════════════════
    TOAST
@@ -1528,6 +1594,7 @@ function resetModal() {
     document.getElementById('pd-details').innerHTML = '';
     document.getElementById('pd-owner').innerHTML   = '';
     document.getElementById('pd-timeline').innerHTML = '';
+    if (document.getElementById('pd-ds-body')) { _dsLoadedFor = null; document.getElementById('pd-ds-body').innerHTML = '<div class="pd-spinner" style="margin:2rem auto"></div>'; }
     if (document.getElementById('pd-timeline-search')) document.getElementById('pd-timeline-search').value = '';
     /* reset tab content */
     document.getElementById('pd-hw-plans-list').innerHTML  = '<div style="text-align:center;padding:2rem;color:var(--bs-secondary-color);"><div class="pd-spinner" style="margin:0 auto 1rem;"></div>Lade…</div>';

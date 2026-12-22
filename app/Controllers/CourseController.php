@@ -718,4 +718,75 @@ class CourseController extends Controller
             'dogschool_attendance' => $gate->isEnabled('dogschool_attendance'),
         ]);
     }
+
+    /**
+     * Kurs- und Event-Termine als zusätzliche, schreibgeschützte Quelle für den
+     * Kalender (nur Hundeschule). Die bestehende Kalender-API bleibt unverändert.
+     * GET ?start=…&end=… (FullCalendar-Format)
+     */
+    public function calendarFeed(array $params = []): void
+    {
+        $start = substr((string)($_GET['start'] ?? date('Y-m-01')), 0, 10);
+        $end   = substr((string)($_GET['end'] ?? date('Y-m-t')), 0, 10);
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) $start = date('Y-m-01');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $end))   $end   = date('Y-m-t');
+
+        $rows = [];
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT s.id, s.course_id, s.session_number, s.session_date, s.start_time, s.duration_minutes AS s_dur,
+                        s.topic, s.status, c.name, c.type, c.location, c.start_time AS c_time, c.duration_minutes AS c_dur,
+                        c.max_participants, cat.color AS cat_color,
+                        (SELECT COUNT(*) FROM `{$this->db->prefix('dogschool_enrollments')}` e
+                          WHERE e.course_id = c.id AND e.status = 'active') AS enrolled
+                   FROM `{$this->db->prefix('dogschool_course_sessions')}` s
+                   JOIN `{$this->db->prefix('dogschool_courses')}` c ON c.id = s.course_id
+              LEFT JOIN `{$this->db->prefix('dogschool_course_categories')}` cat ON cat.slug = c.type
+                  WHERE s.session_date >= ? AND s.session_date < ? AND s.status <> 'cancelled'
+                    AND c.status NOT IN ('cancelled','draft')
+               ORDER BY s.session_date, s.start_time",
+                [$start, $end]
+            );
+        } catch (\Throwable) {
+            $rows = [];
+        }
+
+        $events = [];
+        foreach ($rows as $r) {
+            $time  = $r['start_time'] ?: ($r['c_time'] ?: null);
+            $dur   = (int)($r['s_dur'] ?: ($r['c_dur'] ?: 60));
+            $isEvt = ($r['type'] ?? '') === 'event';
+            $color = (is_string($r['cat_color'] ?? null) && preg_match('/^#[0-9a-fA-F]{3,8}$/', $r['cat_color']))
+                ? $r['cat_color'] : ($isEvt ? '#d97706' : '#7c3aed');
+            $startAt = $r['session_date'] . ($time ? 'T' . substr($time, 0, 8) : '');
+            $endAt   = $time ? date('Y-m-d\TH:i:s', strtotime($r['session_date'] . ' ' . $time) + $dur * 60) : null;
+            $max     = (int)($r['max_participants'] ?? 0);
+            $events[] = [
+                'id'              => 'ds_' . (int)$r['id'],
+                'title'           => '🐾 ' . $r['name'] . ($isEvt ? '' : ' · ' . (int)$r['session_number'] . '.')
+                                     . ' (' . (int)$r['enrolled'] . ($max > 0 ? '/' . $max : '') . ')',
+                'start'           => $startAt,
+                'end'             => $endAt,
+                'allDay'          => $time === null,
+                'color'           => $color,
+                'borderColor'     => $color,
+                'textColor'       => '#ffffff',
+                'editable'        => false,
+                'classNames'      => ['ds-cal-course', $r['status'] === 'held' ? 'is-held' : 'is-planned'],
+                'extendedProps'   => [
+                    'source'     => 'dogschool',
+                    'course_id'  => (int)$r['course_id'],
+                    'session_id' => (int)$r['id'],
+                    'topic'      => $r['topic'],
+                    'location'   => $r['location'],
+                    'held'       => $r['status'] === 'held',
+                ],
+            ];
+        }
+
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+        echo json_encode($events, JSON_UNESCAPED_UNICODE);
+        exit;
+    }
 }

@@ -5,13 +5,14 @@
 {% import 'dogschool/_ui.twig' as ui %}
 {% set d = dog_profile %}
 {% set st = d.stats %}
-{% set _back = '/patienten/' ~ patient.id %}
+{% set _modal = ds_in_modal ?? false %}
+{% set _back = _modal ? '/patienten/' ~ patient.id ~ '/hundeschule-panel' : '/patienten/' ~ patient.id %}
 {% set _wd = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}
 {% set _cst = {'active':['Aktiv','green'],'completed':['Abgeschlossen','blue'],'cancelled':['Storniert','gray'],'transferred':['Umgebucht','gray'],'no_show':['Nicht erschienen','red']} %}
 {% set _pst = {'active':['Aktiv','green'],'paused':['Pausiert','amber'],'completed':['Abgeschlossen','blue'],'cancelled':['Abgebrochen','gray']} %}
 {% set _bst = {'active':['Aktiv','green'],'expired':['Abgelaufen','gray'],'used_up':['Aufgebraucht','gray'],'refunded':['Erstattet','gray']} %}
 
-<div class="dsx dsx-dog" id="hundeschule">
+<div class="dsx dsx-dog{{ _modal ? ' is-modal' : '' }}" id="hundeschule">
     {# ── Kennzahlen ── #}
     <div class="dsx-stats dsx-stats-dog">
         {% if features.dogschool_courses ?? false %}
@@ -52,7 +53,7 @@
             <form class="dsx-quick" id="ds-f-course" method="POST" hidden onsubmit="this.action='/kurse/'+this.course.value+'/einschreiben'">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="patient_id" value="{{ patient.id }}">
-                <input type="hidden" name="return_to" value="{{ _back }}#ds-kurse">
+                <input type="hidden" name="return_to" value="{{ _back }}{{ _modal ? '' : '#ds-kurse' }}">
                 {% set _mine = d.courses|filter(c => c.status == 'active')|map(c => c.course_id) %}
                 <select name="course" class="form-select form-select-sm" required>
                     <option value="">Kurs oder Event wählen …</option>
@@ -114,7 +115,7 @@
             <form class="dsx-quick" id="ds-f-plan" method="POST" hidden onsubmit="this.action='/trainingsplaene/'+this.plan.value+'/zuweisen'">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="patient_id" value="{{ patient.id }}">
-                <input type="hidden" name="return_to" value="{{ _back }}#ds-plaene">
+                <input type="hidden" name="return_to" value="{{ _back }}{{ _modal ? '' : '#ds-plaene' }}">
                 <select name="plan" class="form-select form-select-sm" required>
                     <option value="">Trainingsplan wählen …</option>
                     {% for p in d.options.plans %}<option value="{{ p.id }}">{{ p.name }}{% if p.duration_weeks %} · {{ p.duration_weeks }} Wochen{% endif %}</option>{% endfor %}
@@ -162,7 +163,7 @@
             <form class="dsx-quick" id="ds-f-pkg" method="POST" action="/pakete/verkaufen" hidden onsubmit="return confirm('Paket jetzt verkaufen?');">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <input type="hidden" name="patient_id" value="{{ patient.id }}">
-                <input type="hidden" name="return_to" value="{{ _back }}#ds-pakete">
+                <input type="hidden" name="return_to" value="{{ _back }}{{ _modal ? '' : '#ds-pakete' }}">
                 <select name="package_id" class="form-select form-select-sm" required>
                     <option value="">Paket wählen …</option>
                     {% for k in d.options.packages %}<option value="{{ k.id }}">{{ k.name }} · {{ k.total_units }} Einheiten · {{ (k.price_cents / 100)|number_format(2, ',', '.') }} €</option>{% endfor %}
@@ -211,6 +212,7 @@
         {% endif %}
     </div>
 </div>
+{% if not _modal %}
 <script>
 document.querySelectorAll('[data-ds-toggle]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -220,3 +222,4 @@ document.querySelectorAll('[data-ds-toggle]').forEach(function (b) {
     });
 });
 </script>
+{% endif %}

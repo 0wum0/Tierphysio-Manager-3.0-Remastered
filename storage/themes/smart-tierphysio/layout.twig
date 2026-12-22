@@ -46,7 +46,7 @@
     {# Hundeschule Premium: nur für Trainer-Tenants (vor theme_head, damit Themes es verfeinern können) #}
     {% if is_trainer ?? false %}
     <script>document.documentElement.classList.add("tp-trainer");</script>
-    <link rel="stylesheet" media="screen, print" href="/assets/css/dogschool-premium.css?v=20261222g">
+    <link rel="stylesheet" media="screen, print" href="/assets/css/dogschool-premium.css?v=20261222h">
     {% endif %}
     {% block theme_head %}{% endblock %}
     {% block head %}{% endblock %}
@@ -614,6 +614,19 @@
                 </li>
 
                 {# Plugin nav items #}
+                {% if is_trainer ?? false %}
+                {% import _self as _navm %}
+                {# Hundeschule: Module in Abschnitte sortiert und passend benannt – nur Anzeige, Links unverändert #}
+                {% set _pl_lbl = {'/portal-admin': 'Kundenportal', '/eingangsmeldungen': 'Neuanmeldungen', '/tcp/admin/einstellungen': 'Fortschritt & Berichte'} %}
+                {% set _pl_sec = {'/kalender': 'Planung', '/google-kalender': 'Planung', '/mailbox': 'Kommunikation', '/portal-admin': 'Kommunikation', '/einladungen': 'Kommunikation', '/eingangsmeldungen': 'Kommunikation'} %}
+                {% for _sec in ['Planung', 'Kommunikation', 'Weitere Module'] %}
+                    {% set _its = (plugin_nav_items ?? [])|filter(it => (_pl_sec[it.href] ?? 'Weitere Module') == _sec and (not (it.admin_only is defined and it.admin_only) or (current_user and current_user.role == 'admin'))) %}
+                    {% if _its|length > 0 %}
+                    <li class="nav-title"><span>{{ _sec }}</span></li>
+                    {% for item in _its %}{{ _navm._navitem(item, _pl_lbl[item.href] ?? '') }}{% endfor %}
+                    {% endif %}
+                {% endfor %}
+                {% else %}
                 {% for item in plugin_nav_items ?? [] %}
                 {% if not (item.admin_only is defined and item.admin_only) or (current_user and current_user.role == 'admin') %}
                 {% if item.children is defined and item.children|length > 0 %}
@@ -642,6 +655,8 @@
                 {% endif %}
                 {% endif %}
                 {% endfor %}
+
+                {% endif %}
 
                 {% if current_user and current_user.role == 'admin' %}
                 <li class="nav-title"><span>Administration</span></li>
@@ -2380,3 +2395,30 @@ window.SearchableSelect = (function(){
 
 </body>
 </html>
+
+{% macro _navitem(item, lbl) %}
+                {% if item.children is defined and item.children|length > 0 %}
+                <li class="{{ is_active(item.href) == 'active' ? 'active open' : '' }}">
+                    <a href="{{ item.href }}" data-filter-tags="{{ (lbl ?: item.label)|lower }}">
+                        {% if item.icon is defined %}{{ item.icon|raw }}{% endif %}
+                        <span class="nav-link-text">{{ lbl ?: item.label }}</span>
+                    </a>
+                    <ul>
+                        {% for child in item.children %}
+                        <li class="{{ is_active(child.href) == 'active' ? 'active' : '' }}">
+                            <a href="{{ child.href }}" data-filter-tags="{{ child.label|lower }}">
+                                <span class="nav-link-text">{{ child.label }}</span>
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </li>
+                {% else %}
+                <li class="{{ is_active(item.href) == 'active' ? 'active' : '' }}">
+                    <a href="{{ item.href }}" data-filter-tags="{{ (lbl ?: item.label)|lower }}">
+                        {% if item.icon is defined %}{{ item.icon|raw }}{% endif %}
+                        <span class="nav-link-text">{{ lbl ?: item.label }}</span>
+                    </a>
+                </li>
+                {% endif %}
+{% endmacro %}

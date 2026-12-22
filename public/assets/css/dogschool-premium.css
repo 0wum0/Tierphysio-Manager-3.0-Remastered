@@ -805,3 +805,38 @@ html.tp-trainer[data-bs-theme="light"] .badge.bg-success-subtle.text-success { c
 html.tp-trainer[data-bs-theme="light"] .dsx-dogchips span { filter: brightness(.7) saturate(1.2); }
 /* Hundeprofil am Handy: Hundeschul-Überblick + Akte vor Foto/Details */
 @media (max-width: 992px) { html.tp-trainer .patient-layout > div:last-child:has(.dsx-dog) { order: -1; } }
+/* Hundeschul-Reiter im Akten-Modal */
+.pd-ds-body .dsx-dog.is-modal .dsx-dog-grid { grid-template-columns: 1fr; }
+@media (min-width: 1100px) { .pd-ds-body .dsx-dog.is-modal .dsx-dog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.dsx-panel-flash { margin-bottom: .85rem; padding: .6rem .9rem; border-radius: 12px; font-size: .85rem; font-weight: 650;
+  background: color-mix(in srgb, var(--ds-green) 14%, transparent); color: var(--ds-green); }
+.dsx-panel-flash.is-warning { background: color-mix(in srgb, var(--ds-warm) 15%, transparent); color: var(--ds-warm); }
+.dsx-panel-flash.is-error { background: color-mix(in srgb, var(--ds-rose) 14%, transparent); color: var(--ds-rose); }
+html.tp-trainer[data-bs-theme="light"] .dsx-panel-flash { filter: brightness(.7); }
+/* Kalender: Kurstermine der Hundeschule */
+.ds-cal-toggle { display: inline-flex; align-items: center; gap: .4rem; margin-left: .5rem; padding: .3rem .7rem; border-radius: 999px;
+  border: 1px solid var(--bs-border-color); font-size: .75rem; font-weight: 700; cursor: pointer; user-select: none; color: var(--bs-body-color); }
+.ds-cal-toggle input { accent-color: #7c3aed; margin: 0; }
+.ds-cal-dot { width: .6rem; height: .6rem; border-radius: 50%; background: #7c3aed; }
+.fc .ds-cal-course { cursor: pointer; font-weight: 600; }
+.fc .ds-cal-course.is-held { opacity: .6; }
+.fc .ds-cal-course.is-held .fc-event-title { text-decoration: line-through; text-decoration-thickness: 1px; }
+.fc .fc-daygrid-event.ds-cal-course, .fc .fc-list-event.ds-cal-course { background: color-mix(in srgb, #7c3aed 20%, transparent) !important; box-shadow: inset 3px 0 0 #8b5cf6; }
+.fc .ds-cal-course .fc-daygrid-event-dot, .fc .ds-cal-course .fc-list-event-dot { border-color: #a78bfa !important; }
+html[data-bs-theme="light"] .fc .fc-daygrid-event.ds-cal-course { background: #f1ebff !important; }
+html[data-bs-theme="light"] .fc .ds-cal-course .fc-daygrid-event-dot { border-color: #6d28d9 !important; }
+/* Einstellungen › Hundeschule */
+.ds-set { display: grid; gap: 1rem; }
+.ds-set-booking { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 1.1rem 1.2rem; border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ds-accent) 16%, transparent), color-mix(in srgb, var(--ds-warm) 10%, transparent)); border: 1px solid color-mix(in srgb, var(--ds-accent) 30%, transparent); }
+.ds-set-k { font-weight: 800; font-size: .95rem; }
+.ds-set-t { font-size: .8rem; color: var(--bs-secondary-color); margin: .15rem 0 .5rem; }
+.ds-set-url { display: inline-block; font-size: .8rem; padding: .3rem .55rem; border-radius: 8px; background: color-mix(in srgb, var(--bs-body-color) 8%, transparent); color: var(--bs-body-color); word-break: break-all; }
+.ds-set-actions { display: flex; gap: .5rem; }
+.ds-set-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .75rem; }
+.ds-set-card { display: flex; flex-direction: column; gap: .3rem; padding: .95rem 1rem; border-radius: 14px; border: 1px solid var(--bs-border-color);
+  background: color-mix(in srgb, var(--bs-body-color) 3%, transparent); text-decoration: none; color: var(--bs-body-color); transition: border-color .15s, transform .15s; }
+.ds-set-card:hover { border-color: color-mix(in srgb, var(--ds-accent) 60%, transparent); transform: translateY(-1px); color: var(--bs-body-color); }
+.ds-set-ct { font-weight: 750; font-size: .9rem; }
+.ds-set-cd { font-size: .78rem; color: var(--bs-secondary-color); line-height: 1.35; }
+.ds-set-hint { font-size: .78rem; color: var(--bs-secondary-color); margin: 0; }

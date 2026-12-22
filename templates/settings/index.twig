@@ -58,6 +58,13 @@
             <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 11l3 3L22 4"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></span>
             <span class="stg-txt"><span class="stg-label">{% if is_trainer ?? false %}Übungsvorlagen{% else %}Hausaufgaben{% endif %}</span><span class="stg-desc">Vorlagen für Übungen zu Hause</span></span>
         </button>
+        {% if is_trainer ?? false %}
+        <div class="stg-group">Hundeschule</div>
+        <button type="button" class="settings-tab" data-tab="hundeschule" data-desc="Buchungslink, Kursarten, Team, Vorlagen">
+            <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><circle cx="4.5" cy="9.5" r="2" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="5" r="2" stroke="currentColor" stroke-width="2"/><circle cx="15" cy="5" r="2" stroke="currentColor" stroke-width="2"/><circle cx="19.5" cy="9.5" r="2" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 11c-3 0-6 4-6 7 0 2 2 3 3.5 3 1 0 1.6-.6 2.5-.6s1.5.6 2.5.6c1.5 0 3.5-1 3.5-3 0-3-3-7-6-7z"/></svg></span>
+            <span class="stg-txt"><span class="stg-label">Hundeschule</span><span class="stg-desc">Buchungslink, Kursarten, Team, Vorlagen</span></span>
+        </button>
+        {% endif %}
         <div class="stg-group">System</div>
         <button type="button" class="settings-tab" data-tab="darstellung" data-desc="Sprache, Hell/Dunkel, Praxistyp">
             <span class="stg-ico"><svg width="18" height="18" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>
@@ -79,6 +86,58 @@
 {# ════════════════════════════════════════════════════
    TAB: FIRMA
 ════════════════════════════════════════════════════ #}
+{% if is_trainer ?? false %}
+{# ════════════════════════════════════════════════════
+   TAB: HUNDESCHULE (nur Trainer) – Schnellzugriff auf die Hundeschul-Einrichtung
+════════════════════════════════════════════════════ #}
+<div class="settings-tab-content" id="tab-hundeschule">
+    <div class="dsx ds-set">
+        {% if (features.dogschool_online_booking ?? false) and (ds_booking_url ?? '') %}
+        <section class="ds-set-booking">
+            <div>
+                <div class="ds-set-k">Öffentlicher Buchungslink</div>
+                <div class="ds-set-t">Für Homepage, Instagram, WhatsApp oder Google-Profil – Anfragen landen unter „Buchungsanfragen“.</div>
+                <code class="ds-set-url">{{ ds_booking_url }}</code>
+            </div>
+            <div class="ds-set-actions">
+                <button type="button" class="btn btn-primary btn-sm" data-ds-copy="{{ ds_booking_url }}"><span>Link kopieren</span></button>
+                <a class="btn btn-outline-secondary btn-sm" href="{{ ds_booking_url }}" target="_blank" rel="noopener">Ansehen</a>
+            </div>
+        </section>
+        {% endif %}
+        {% set _ds_set = [
+            {f: 'dogschool_categories',     href: '/kursarten',       t: 'Kursarten',        d: 'Welpen, Junghunde, Alltag … mit Standardpreis, Dauer und Gruppengröße'},
+            {f: 'dogschool_trainers',       href: '/trainer',         t: 'Trainer-Team',     d: 'Wer leitet welche Kurse – inkl. Farbe im Kalender'},
+            {f: 'dogschool_consents',       href: '/einwilligungen',  t: 'Einwilligungen',   d: 'Teilnahmebedingungen, Haftung, Foto/Video – Vorlagen und Status'},
+            {f: 'dogschool_packages',       href: '/pakete',          t: 'Pakete & Karten',  d: '10er-Karten und Pakete mit Laufzeit anlegen'},
+            {f: 'dogschool_exercises',      href: '/uebungen',        t: 'Übungskatalog',    d: 'Übungen für Trainingspläne und Hausaufgaben'},
+            {f: 'dogschool_training_plans', href: '/trainingsplaene', t: 'Trainingspläne',   d: 'Plan-Vorlagen über mehrere Wochen'},
+            {f: 'dogschool_invoicing',      href: '/hundeschule/rechnungen', t: 'Kurs-Rechnungen', d: 'Offene Kursgebühren und Sammelrechnungen'},
+            {f: 'dogschool_datev_export',   href: '/hundeschule/steuerexport', t: 'DATEV-Export', d: 'Exportvorlagen für die Steuerberatung'},
+        ] %}
+        <div class="ds-set-grid">
+            {% for i in _ds_set|filter(i => features[i.f] ?? false) %}
+            <a class="ds-set-card" href="{{ i.href }}">
+                <span class="ds-set-ct">{{ i.t }} <span aria-hidden="true">→</span></span>
+                <span class="ds-set-cd">{{ i.d }}</span>
+            </a>
+            {% endfor %}
+        </div>
+        <p class="ds-set-hint">Trainingsarten für Einzeltermine und Übungsvorlagen findest du links unter „Training“. Den Praxistyp stellst du unter „Darstellung“ um.</p>
+    </div>
+</div>
+<script>
+document.querySelectorAll('[data-ds-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var t = b.getAttribute('data-ds-copy'), l = b.querySelector('span'), o = l.textContent;
+        var done = function () { l.textContent = 'Kopiert ✓'; setTimeout(function () { l.textContent = o; }, 1800); };
+        if (navigator.clipboard) { navigator.clipboard.writeText(t).then(done, function () { prompt('Link kopieren:', t); }); }
+        else { prompt('Link kopieren:', t); }
+    });
+});
+</script>
+{% endif %}
+
 <div class="settings-tab-content" id="tab-firma">
 
     {# Logo Upload — own form, completely separate #}
@@ -2433,6 +2492,8 @@ function selectPracticeType(type) {
 .stg-desc { font-size: .72rem; color: var(--text-muted, var(--bs-secondary-color)); font-weight: 400;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stg-nav .settings-tab.active .stg-desc { color: inherit; opacity: .75; }
+/* Material Pro hell: Türkis auf Türkis war schwer lesbar */
+html.tp-mp[data-bs-theme="light"] .stg-nav .settings-tab.active { color: color-mix(in srgb, var(--bs-primary) 60%, #000) !important; }
 
 .stg-head { display: flex; align-items: center; gap: .9rem; margin-bottom: 1.1rem; }
 .stg-head-ico { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; flex: 0 0 46px;
