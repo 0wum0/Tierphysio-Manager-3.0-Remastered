@@ -106,6 +106,11 @@ Tier), nicht xAI Grok. Umgestellt:
   Grok auf Groq umbenannt
 - Gemini bleibt unverändert als zweiter Provider
 
+## 2026-12-22 – Support: einzelne Praxen/Hundeschulen anschreiben
+- SaaS-Admin: „Neue Nachricht" (Postfach, Support-Bubble, Praxis-Detailseite) → neuer Chat `type='direct'` im Support-Knopf (Web + App), E-Mail + Push, Praxis kann antworten.
+- Details: [[06-saas/saas-admin-erweiterte-funktionen]] Abschnitt „Einzel-Nachricht".
+- Tests: CI 10/10, Direkt-Nachricht 7/7, Hundeschule 8/8, Therapeut 5/5, t9 7/7, App-API geprüft.
+
 ## 2026-12-22 – Plattform-Analyse + SaaS-Admin Premium-Design
 - ✅ Nutzungszählung in der Haupt-App (`UsageTracker`, pseudonym, ohne IP, 13 Monate) für Web, Praxis-App, Besitzerportal, Halter-App
 - ✅ SaaS-Admin: „Nutzung & Verhalten" und „Kunden-Umsatz" (Saison, Top-Kunden, Praxis vs. Hundeschule, Abwanderungs-Warnung)

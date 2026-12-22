@@ -159,7 +159,7 @@ html[data-bs-theme="light"] .fbx-modal { --fx-bg:#ffffff;--fx-surface:#f6f8fc;--
 .fbx-item:hover,.fbx-item:focus-visible { background:var(--fx-surface);outline:none; }
 .fbx-av { width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:1.15rem;flex:none;background:var(--fx-surface2); }
 .fbx-av.t-bug { background:rgba(239,68,68,.15); } .fbx-av.t-support { background:rgba(37,99,235,.15); } .fbx-av.t-feature { background:rgba(245,158,11,.16); }
-.fbx-av.t-question { background:rgba(14,165,233,.15); } .fbx-av.t-praise { background:rgba(234,179,8,.18); } .fbx-av.t-broadcast { background:rgba(168,85,247,.18); }
+.fbx-av.t-question { background:rgba(14,165,233,.15); } .fbx-av.t-praise { background:rgba(234,179,8,.18); } .fbx-av.t-broadcast { background:rgba(168,85,247,.18); } .fbx-av.t-direct { background:rgba(124,58,237,.16); }
 .fbx-item-main { flex:1;min-width:0; }
 .fbx-item-top,.fbx-item-bot { display:flex;align-items:center;gap:.5rem; }
 .fbx-item-top b { flex:1;min-width:0;font-size:.85rem;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
@@ -542,8 +542,8 @@ body.fbx-open #feedback-fab-wrap { opacity:0;pointer-events:none; }
     var allItems = [], filter = 'all', newFbId = null;
 
     var statusLabel = { open: 'Offen', in_progress: 'In Bearbeitung', resolved: 'Erledigt', closed: 'Geschlossen' };
-    var typeIco     = { bug: '🐛', support: '🆘', feature: '💡', question: '❓', praise: '⭐', other: '💬', broadcast: '📢' };
-    var typeLabel   = { bug: 'Fehler', support: 'Hilfe', feature: 'Idee', question: 'Frage', praise: 'Lob', other: 'Sonstiges', broadcast: 'Neuigkeit' };
+    var typeIco     = { bug: '🐛', support: '🆘', feature: '💡', question: '❓', praise: '⭐', other: '💬', broadcast: '📢', direct: '✉️' };
+    var typeLabel   = { bug: 'Fehler', support: 'Hilfe', feature: 'Idee', question: 'Frage', praise: 'Lob', other: 'Sonstiges', broadcast: 'Neuigkeit', direct: 'Nachricht vom Support' };
     var prioLabel   = { high: 'Hoch', critical: 'Kritisch' };
     var placeholders = {
         support:  'Wobei können wir helfen? Beschreibe kurz, was du machen möchtest und wo es hakt.',

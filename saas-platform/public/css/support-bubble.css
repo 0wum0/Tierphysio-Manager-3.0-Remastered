@@ -210,3 +210,4 @@ html[data-bs-theme="light"] .sb-err.is-info.is-warn { color:#b45309; }
 
 .sb-state { display:inline-block; margin-left:.4rem; padding:.05rem .45rem; border-radius:999px; font-size:.6rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; vertical-align:middle; }
 .sb-st-red { background:#dc2626; color:#fff; } .sb-st-grey { background:#64748b; color:#fff; } .sb-st-blue { background:#0284c7; color:#fff; } .sb-st-amber { background:#f59e0b; color:#111; }
+.sb-root.in-thread .sb-new { display:none; }

@@ -27,6 +27,7 @@ class SupportLabels {
     'praise': 'Lob',
     'other': 'Sonstiges',
     'broadcast': 'Neuigkeit',
+    'direct': 'Nachricht vom Support',
   };
   static const emoji = {
     'bug': '🐛',
@@ -36,6 +37,7 @@ class SupportLabels {
     'praise': '⭐',
     'other': '💬',
     'broadcast': '📢',
+    'direct': '✉️',
   };
 
   static Color typeColor(String t) => switch (t) {
@@ -45,6 +47,7 @@ class SupportLabels {
         'question' => AppTheme.primary,
         'praise' => AppTheme.success,
         'broadcast' => AppTheme.accent,
+        'direct' => AppTheme.accent,
         _ => AppTheme.tertiary,
       };
 

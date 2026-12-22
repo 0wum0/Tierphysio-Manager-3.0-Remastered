@@ -8,7 +8,7 @@
 {% set statusDe = {'active':'Aktiv','trial':'Testphase','trialing':'Testphase','pending':'Ausstehend','paused':'Pausiert','cancelled':'Gekündigt','suspended':'Gesperrt','past_due':'Zahlung überfällig','grace':'Karenzzeit','expired':'Abgelaufen'} %}
 {% set statusColor = {'active':'#22c55e','trial':'#60a5fa','trialing':'#60a5fa','pending':'#f59e0b','paused':'#fb923c','suspended':'#ef4444','cancelled':'#94a3b8','past_due':'#f59e0b','grace':'#f59e0b','expired':'#94a3b8'} %}
 {% set statusIcon = {'active':'bi-check-circle-fill','trial':'bi-hourglass-split','pending':'bi-clock','paused':'bi-pause-circle-fill','suspended':'bi-slash-circle-fill','cancelled':'bi-x-circle-fill'} %}
-{% set typeIcon = {'bug':'bi-bug','feature':'bi-lightbulb','support':'bi-life-preserver','question':'bi-question-circle','praise':'bi-heart','other':'bi-chat-dots'} %}
+{% set typeIcon = {'bug':'bi-bug','feature':'bi-lightbulb','support':'bi-life-preserver','question':'bi-question-circle','praise':'bi-heart','other':'bi-chat-dots','direct':'bi-envelope-paper'} %}
 {% set fbStatus = {'open':['Offen','#f59e0b'],'in_progress':['In Bearbeitung','#60a5fa'],'resolved':['Erledigt','#22c55e'],'closed':['Geschlossen','#94a3b8']} %}
 {% set now = 'now'|date('U') %}
 {% set sc = statusColor[tenant.status] ?? '#64748b' %}
@@ -50,6 +50,7 @@
             </div>
         </div>
         <div class="tn-hero-actions">
+            <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#tnMsgModal"><i class="bi bi-send me-1"></i>Nachricht senden</button>
             <a href="/admin/tenants/{{ tenant.id }}/edit" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i>Bearbeiten</a>
             {% if tenant.status == 'pending' %}
             <form method="POST" action="/admin/tenants/{{ tenant.id }}/activate" class="d-inline">
@@ -430,7 +431,8 @@
 <div class="tn-pane" data-pane="support">
     <div class="tn-box">
         <div class="tn-box-h"><h3 style="--k:#ef4444"><i class="bi bi-life-preserver"></i>Support-Anfragen <span style="font-size:.74rem;color:var(--tp-tx-2);font-weight:600">{{ sup.open }} offen · {{ sup.total }} gesamt</span></h3>
-            <a href="/admin/feedback" class="btn btn-xs btn-outline-secondary">Zum Support-Postfach</a></div>
+            <div class="d-flex gap-2"><button type="button" class="btn btn-xs btn-primary" data-bs-toggle="modal" data-bs-target="#tnMsgModal"><i class="bi bi-send me-1"></i>Neue Nachricht</button>
+            <a href="/admin/feedback" class="btn btn-xs btn-outline-secondary">Zum Support-Postfach</a></div></div>
         <div class="tn-box-b py-1">
             {% for f in sup.rows %}
             <a class="tn-ticket" href="/admin/feedback/{{ f.id }}">
@@ -443,7 +445,7 @@
                 <i class="bi bi-chevron-right" style="color:var(--tp-tx-3)"></i>
             </a>
             {% else %}
-            <div class="tn-empty py-4"><div class="ic"><i class="bi bi-emoji-smile"></i></div>Diese Praxis hat noch keine Support-Anfragen gestellt.</div>
+            <div class="tn-empty py-4"><div class="ic"><i class="bi bi-emoji-smile"></i></div>Noch keine Gespräche mit dieser Praxis. Über „Neue Nachricht“ kannst du sie direkt anschreiben.</div>
             {% endfor %}
             {% if sup.total > sup.rows|length %}<div class="text-center py-2" style="font-size:.78rem;color:var(--tp-tx-2)">Die letzten {{ sup.rows|length }} von {{ sup.total }} Anfragen.</div>{% endif %}
         </div>
@@ -644,4 +646,34 @@
     });
 })();
 </script>
+
+{# ═══════════ Nachricht an diese Praxis (Support schreibt zuerst) ═══════════ #}
+<div class="modal fade" id="tnMsgModal" tabindex="-1" aria-labelledby="tnMsgTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <form class="modal-content" method="POST" action="/admin/feedback/neu" enctype="multipart/form-data" style="border-radius:18px">
+      {{ csrf_field()|raw }}
+      <input type="hidden" name="tenant_id" value="{{ tenant.id }}">
+      <input type="hidden" name="return_to" value="/admin/tenants/{{ tenant.id }}">
+      <div class="modal-header">
+        <div>
+          <h5 class="modal-title fw-bold" id="tnMsgTitle"><i class="bi bi-send me-2"></i>Nachricht an {{ tenant.practice_name }}</h5>
+          <div class="small text-muted">Erscheint als neuer Chat im Support-Knopf (Web + Praxis-App){% if tenant.email %} und per E-Mail an {{ tenant.email }}{% endif %}. Die Praxis kann direkt antworten.</div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label fw-semibold small" for="tnMsgSubject">Betreff</label>
+        <input class="form-control mb-3" id="tnMsgSubject" name="subject" maxlength="250" placeholder="z. B. Kurze Frage zu deinem Konto">
+        <label class="form-label fw-semibold small" for="tnMsgText">Nachricht</label>
+        <textarea class="form-control mb-3" id="tnMsgText" name="message" rows="7" required placeholder="Hallo …"></textarea>
+        <label class="form-label fw-semibold small" for="tnMsgFile">Anhang (optional, max. 10 MB)</label>
+        <input class="form-control" type="file" id="tnMsgFile" name="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Abbrechen</button>
+        <button class="btn btn-primary"><i class="bi bi-send me-1"></i>Senden</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

@@ -163,6 +163,43 @@ class MailService
         }
     }
 
+    /** Support schreibt eine Praxis/Hundeschule von sich aus an (Gesprächsart „direct“). */
+    public function sendSupportMessage(string $to, string $practiceName, string $subject, string $text, string $adminName = 'TheraPano Support'): bool
+    {
+        $this->lastError = '';
+        try {
+            if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+                $this->lastError = 'Keine gültige E-Mail-Adresse der Praxis hinterlegt.';
+                return false;
+            }
+            $e   = static fn(string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
+            $url = 'https://app.therapano.de';
+            $mail = $this->mailer();
+            $mail->Timeout = 8;
+            $mail->addAddress($to, $practiceName);
+            $mail->Subject = 'Neue Nachricht vom TheraPano-Support: ' . mb_substr($subject, 0, 90);
+            $mail->isHTML(true);
+            $mail->Body = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#0f172a">'
+                . '<div style="background:linear-gradient(135deg,#7c3aed,#2563eb);color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-weight:700">Neue Nachricht vom TheraPano-Support</div>'
+                . '<div style="border:1px solid #e2e8f0;border-top:0;padding:18px;border-radius:0 0 10px 10px">'
+                . '<p>Hallo ' . $e($practiceName !== '' ? $practiceName : 'liebes Team') . ',</p>'
+                . '<p><strong>' . $e($subject) . '</strong></p>'
+                . '<div style="padding:14px;background:#f8fafc;border-left:4px solid #7c3aed;white-space:pre-wrap">' . $e($text) . '</div>'
+                . '<p style="font-size:13px;color:#64748b">&ndash; ' . $e($adminName) . '</p>'
+                . '<p>Antworten können Sie direkt in TheraPano über den Support-Knopf (Sprechblase unten rechts) – im Browser und in der Praxis-App:</p>'
+                . '<p><a href="' . $url . '" style="background:#7c3aed;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600">TheraPano öffnen</a></p>'
+                . '<p style="font-size:12px;color:#94a3b8">Bitte antworten Sie nicht auf diese E-Mail, sondern im Support-Chat.</p>'
+                . '</div></div>';
+            $mail->AltBody = "Neue Nachricht vom TheraPano-Support: $subject\n\n$text\n\n– $adminName\n\nAntworten im Support-Chat: $url\n";
+            $mail->send();
+            return true;
+        } catch (\Throwable $ex) {
+            error_log('[MailService::sendSupportMessage] ' . $ex->getMessage());
+            $this->lastError = 'Mailserver-Fehler: ' . mb_substr($ex->getMessage(), 0, 160);
+            return false;
+        }
+    }
+
     public function sendWelcome(
         string $email,
         string $name,

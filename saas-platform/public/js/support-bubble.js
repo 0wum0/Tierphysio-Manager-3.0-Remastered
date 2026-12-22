@@ -45,7 +45,7 @@
         opts.headers = Object.assign({ 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, opts.headers || {});
         return fetch(url, opts).then(function (r) { return r.json().then(function (j) { j._status = r.status; return j; }, function () { return { success: false, message: 'Unerwartete Antwort (' + r.status + ').' }; }); });
     }
-    var TYPE = { bug: '🐛 Fehler', support: '🆘 Support', feature: '💡 Idee', question: '❓ Frage', praise: '⭐ Lob', other: '💬 Sonstiges', broadcast: '📢 Ankündigung' };
+    var TYPE = { bug: '🐛 Fehler', support: '🆘 Support', feature: '💡 Idee', question: '❓ Frage', praise: '⭐ Lob', other: '💬 Sonstiges', broadcast: '📢 Ankündigung', direct: '✉️ Nachricht vom Support' };
     var PRIO = { high: 'Hoch', critical: 'Kritisch' };
     var STATE = { suspended: ['Gesperrt', 'sb-st-red'], cancelled: ['Gekündigt', 'sb-st-grey'], paused: ['Pausiert', 'sb-st-blue'], pending: ['Ausstehend', 'sb-st-amber'] };
     function stateTag(s) { var m = STATE[s]; return m ? '<span class="sb-state ' + m[1] + '">' + m[0] + '</span>' : ''; }

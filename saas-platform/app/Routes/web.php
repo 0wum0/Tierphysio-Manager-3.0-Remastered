@@ -241,6 +241,8 @@ $router->get('/admin/feedback',                    [FeedbackController::class, '
 $router->get('/admin/feedback/statistik',          [FeedbackController::class, 'stats']);
 $router->get('/admin/feedback/broadcast',          [FeedbackController::class, 'broadcast']);
 $router->post('/admin/feedback/broadcast',         [FeedbackController::class, 'broadcast']);
+$router->get('/admin/feedback/neu',                [FeedbackController::class, 'compose']);
+$router->post('/admin/feedback/neu',               [FeedbackController::class, 'compose']);
 $router->get('/admin/feedback/{id}',               [FeedbackController::class, 'show']);
 $router->get('/admin/feedback/{id}/anhang',        [FeedbackController::class, 'attachment']);
 $router->post('/admin/feedback/{id}/reply',        [FeedbackController::class, 'reply']);

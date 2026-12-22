@@ -215,7 +215,7 @@ class FeedbackController extends Controller
         };
 
         $typeLabels = ['bug' => 'Fehler / Störung', 'support' => 'Hilfe', 'question' => 'Frage', 'feature' => 'Wunsch',
-                       'praise' => 'Lob', 'other' => 'Sonstiges', 'broadcast' => 'Antwort auf Neuigkeit'];
+                       'praise' => 'Lob', 'other' => 'Sonstiges', 'broadcast' => 'Antwort auf Neuigkeit', 'direct' => 'Nachricht vom Support'];
         uasort($byType, fn($a, $b) => array_sum($b) <=> array_sum($a));
         uasort($byPractice, fn($a, $b) => array_sum($b) <=> array_sum($a));
         $byPractice = array_slice($byPractice, 0, 8, true);
@@ -301,7 +301,8 @@ class FeedbackController extends Controller
         /* Verlauf als Blasen: mehrere Dateien direkt hintereinander (ohne Text) = eine Blase mit Galerie */
         $isImg = static fn(string $p): bool => in_array(strtolower(pathinfo($p, PATHINFO_EXTENSION)), ['jpg', 'jpeg', 'png', 'gif', 'webp'], true);
         $msgs = [[
-            'from' => 'tenant', 'name' => '', 'message' => (string)$item['message'], 'at' => (string)$item['created_at'], 'read' => null,
+            'from' => ($item['type'] ?? '') === 'direct' ? 'admin' : 'tenant', 'name' => ($item['type'] ?? '') === 'direct' ? 'TheraPano Support' : '',
+            'message' => (string)$item['message'], 'at' => (string)$item['created_at'], 'read' => null,
             'atts' => !empty($item['attachment_path'])
                 ? [['url' => '/admin/feedback/' . $id . '/anhang', 'name' => 'Anhang', 'image' => $isImg((string)$item['attachment_path'])]] : [],
         ]];
@@ -681,9 +682,9 @@ class FeedbackController extends Controller
         $dec = static fn(string $t): string => html_entity_decode($t, ENT_QUOTES, 'UTF-8');
         $messages = [[
             'id'         => 0,
-            'from'       => 'tenant',
-            'name'       => (string)($f['user_name'] ?: $f['tenant_name'] ?: 'Praxis'),
-            'message'    => $dec((string)$f['message']),
+            'from'       => ($f['type'] ?? '') === 'direct' ? 'admin' : 'tenant',
+            'name'       => ($f['type'] ?? '') === 'direct' ? 'TheraPano Support' : (string)($f['user_name'] ?: $f['tenant_name'] ?: 'Praxis'),
+            'message'    => ($f['type'] ?? '') === 'direct' ? (string)$f['message'] : $dec((string)$f['message']),
             'at'         => (string)$f['created_at'],
             'attachment' => $this->attachmentOut($f['attachment_path'] ?? null, null, null, null, '/admin/feedback/' . $id . '/anhang'),
         ]];
@@ -1022,6 +1023,160 @@ class FeedbackController extends Controller
             'stats'      => $stats,
             'page_title' => 'Massen-Nachricht senden',
         ]);
+    }
+
+    // ── Einzel-Nachricht an eine Praxis / Hundeschule (Support schreibt zuerst) ──
+
+    /**
+     * GET  /admin/feedback/neu[?tenant=ID]  — Formular
+     * POST /admin/feedback/neu              — senden (auch aus der Praxis-Detailseite)
+     *
+     * Legt ein Gespräch type='direct' an: die erste Nachricht stammt vom Support (feedback.message),
+     * die Praxis sieht es im Support-Chat (Web + Praxis-App) als ungelesen, bekommt E-Mail und Push
+     * und kann antworten. Antworten laufen über den normalen Support-Ablauf.
+     */
+    public function compose(array $params = []): void
+    {
+        $this->requireAuth();
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $this->verifyCsrf();
+            $tenantId = (int)($_POST['tenant_id'] ?? 0);
+            $subject  = trim((string)($_POST['subject'] ?? ''));
+            $message  = trim((string)($_POST['message'] ?? ''));
+            $back     = (string)($_POST['return_to'] ?? '');
+            $back     = preg_match('#^/admin/[a-z0-9/_-]*$#i', $back) ? $back : '/admin/feedback/neu' . ($tenantId ? '?tenant=' . $tenantId : '');
+
+            $tenant = $tenantId > 0
+                ? $this->db->fetch("SELECT id, practice_name, email, status FROM tenants WHERE id = ?", [$tenantId])
+                : false;
+            if (!$tenant) {
+                $this->session->flash('error', 'Bitte eine Praxis oder Hundeschule auswählen.');
+                $this->redirect($back);
+                return;
+            }
+            if ($message === '') {
+                $this->session->flash('error', 'Bitte eine Nachricht eingeben.');
+                $this->redirect($back);
+                return;
+            }
+            try {
+                $att = $this->saveUpload('file');
+            } catch (\RuntimeException $e) {
+                $this->session->flash('error', $e->getMessage());
+                $this->redirect($back);
+                return;
+            }
+
+            try {
+                $id = $this->createDirectMessage($tenant, $subject, $message, $att);
+            } catch (\Throwable $e) {
+                error_log('[FeedbackController::compose] ' . $e->getMessage());
+                $this->session->flash('error', 'Nachricht konnte nicht gespeichert werden: ' . mb_substr($e->getMessage(), 0, 160));
+                $this->redirect($back);
+                return;
+            }
+            $this->session->flash('success', 'Nachricht an ' . $tenant['practice_name'] . ' gesendet. ' . $this->lastDelivery['summary']);
+            $this->redirect('/admin/feedback/' . $id);
+            return;
+        }
+
+        $tenants = [];
+        try {
+            $tenants = $this->db->fetchAll(
+                "SELECT id, practice_name, email, city, status FROM tenants
+                  WHERE status NOT IN ('deleted') ORDER BY practice_name ASC"
+            );
+        } catch (\Throwable) {}
+
+        $this->render('admin/feedback/compose.twig', [
+            'page_title'  => 'Neue Nachricht',
+            'active_nav'  => 'feedback',
+            'tenants'     => $tenants,
+            'selected'    => (int)($_GET['tenant'] ?? 0),
+        ]);
+    }
+
+    /** Erweitert die ENUM-Spalten type/category um 'direct', falls nötig (bestehende Werte bleiben). */
+    private function ensureDirectType(): void
+    {
+        foreach (['type', 'category'] as $col) {
+            $row = $this->db->fetch("SHOW COLUMNS FROM feedback LIKE '{$col}'");
+            $def = (string)($row['Type'] ?? '');
+            if ($def === '' || !str_starts_with(strtolower($def), 'enum(') || str_contains($def, "'direct'")) {
+                continue;
+            }
+            $newDef  = substr($def, 0, -1) . ",'direct')";
+            $null    = (($row['Null'] ?? 'YES') === 'NO') ? 'NOT NULL' : 'NULL';
+            $default = $row['Default'] !== null ? " DEFAULT '" . str_replace("'", "''", (string)$row['Default']) . "'" : '';
+            $this->db->exec("ALTER TABLE feedback MODIFY COLUMN `{$col}` {$newDef} {$null}{$default}");
+        }
+    }
+
+    /** @return int neue Gesprächs-ID */
+    private function createDirectMessage(array $tenant, string $subject, string $message, ?array $att): int
+    {
+        $this->ensureDirectType();
+        $this->lastDelivery = ['mail' => 'nicht versucht', 'push' => 'nicht versucht', 'summary' => ''];
+        $adminName = (string)$this->session->get('saas_user', 'TheraPano Support');
+        $subject   = $subject !== '' ? mb_substr($subject, 0, 250) : 'Nachricht vom TheraPano-Support';
+
+        $this->db->execute(
+            "INSERT INTO feedback (tenant_id, tenant_name, email, category, subject, type, status, priority, message, platform, user_name, is_read, read_at, unread_replies)
+             VALUES (?, ?, ?, 'direct', ?, 'direct', 'in_progress', 'normal', ?, 'web', ?, 1, NOW(), 1)",
+            [(int)$tenant['id'], (string)$tenant['practice_name'], (string)($tenant['email'] ?? ''), $subject, $message, 'TheraPano Support']
+        );
+        $id = (int)$this->db->lastInsertId();
+
+        /* Anhang als zweite Support-Nachricht ohne Text (wird im Chat zur selben Blase gruppiert) */
+        if ($att !== null && $this->ensureReplyAttachmentColumns()) {
+            $this->db->execute(
+                "INSERT INTO feedback_replies (feedback_id, sender_type, sender_name, message, attachment_path, attachment_name, attachment_mime, attachment_size)
+                 VALUES (?, 'admin', ?, '', ?, ?, ?, ?)",
+                [$id, $adminName, $att['path'], $att['name'], $att['mime'], $att['size']]
+            );
+        }
+
+        try {
+            $this->notifRepo->create('feedback', 'Nachricht gesendet', $tenant['practice_name'] . ': ' . $subject, ['feedback_id' => $id]);
+        } catch (\Throwable) {}
+
+        /* E-Mail */
+        try {
+            $to = trim((string)($tenant['email'] ?? ''));
+            $ok = $this->mail->sendSupportMessage($to, (string)$tenant['practice_name'], $subject, $message . ($att ? "\n\n(Anhang: " . $att['name'] . ')' : ''), $adminName);
+            $this->lastDelivery['mail'] = $ok ? 'gesendet an ' . $to : 'NICHT gesendet: ' . ($this->mail->getLastError() ?: 'unbekannter Fehler');
+        } catch (\Throwable $e) {
+            $this->lastDelivery['mail'] = 'NICHT gesendet: ' . mb_substr($e->getMessage(), 0, 120);
+        }
+
+        /* Push an die Admins der Praxis (max. 5) */
+        try {
+            $t = $this->db->fetch("SELECT db_name FROM tenants WHERE id = ?", [(int)$tenant['id']]);
+            $prefix = !empty($t['db_name']) ? rtrim((string)$t['db_name'], '_') . '_' : '';
+            if ($prefix !== '' && preg_match('/^t_[a-z0-9_]+_$/i', $prefix) && $this->pushAdmin->isEnabled()) {
+                $users = $this->db->fetchAll(
+                    "SELECT id FROM `{$prefix}users` WHERE active = 1 ORDER BY (role = 'admin') DESC, id ASC LIMIT 5"
+                );
+                $n = 0;
+                foreach ($users as $u) {
+                    if ($this->pushAdmin->notifyTenantUser($prefix, (int)$u['id'], 'feedback_reply', 'Neue Nachricht vom Support',
+                        mb_substr($subject, 0, 80), ['screen' => 'feedback', 'feedback_id' => $id])) {
+                        $n++;
+                    }
+                }
+                $this->lastDelivery['push'] = $n > 0 ? "an {$n} Nutzer abgeschickt" : 'nicht möglich';
+            } else {
+                $this->lastDelivery['push'] = 'nicht aktiv (kein Push-Server)';
+            }
+        } catch (\Throwable) {
+            $this->lastDelivery['push'] = 'nicht möglich';
+        }
+
+        $pushNote = str_contains($this->lastDelivery['push'], 'nicht aktiv') ? '' : ' · Push: ' . $this->lastDelivery['push'];
+        $this->lastDelivery['summary'] = 'E-Mail: ' . $this->lastDelivery['mail'] . $pushNote
+            . ' · Die Praxis sieht die Nachricht im Support-Chat (Web und Praxis-App).';
+        return $id;
     }
 
     // ── Public API: called by TierPhysio mobile app ────────────────────────

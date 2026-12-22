@@ -1,0 +1,62 @@
+{% extends 'layouts/base.twig' %}
+
+{% block content %}
+<section class="lx-hero">
+  <div class="lx-eyebrow">Support</div>
+  <h1 class="lx-title">Neue Nachricht an eine Praxis oder Hundeschule</h1>
+  <p class="lx-sub">Die Nachricht erscheint dort als neuer Chat im Support-Knopf (Browser und Praxis-App), zusätzlich per E-Mail und – wenn eingerichtet – als Push. Die Praxis kann direkt antworten; die Antwort landet hier im Support-Postfach.</p>
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <a class="lx-chip text-decoration-none" href="/admin/feedback"><i class="bi bi-inbox"></i>Support-Postfach</a>
+    <a class="lx-chip text-decoration-none" href="/admin/feedback/broadcast"><i class="bi bi-megaphone"></i>An alle (Ankündigung)</a>
+  </div>
+</section>
+
+<form class="lx-card" method="POST" action="/admin/feedback/neu" enctype="multipart/form-data" style="max-width:860px">
+  {{ csrf_field()|raw }}
+  <div class="lx-card-b pt-4">
+    <label class="form-label fw-semibold small" for="cmpSearch">Empfänger</label>
+    <input type="search" class="form-control mb-2" id="cmpSearch" placeholder="Praxis, Hundeschule, Ort oder E-Mail suchen …" autocomplete="off">
+    <select class="form-select mb-1" name="tenant_id" id="cmpTenant" size="7" required aria-label="Empfänger auswählen">
+      {% for t in tenants %}
+        <option value="{{ t.id }}" data-hay="{{ (t.practice_name ~ ' ' ~ t.city ~ ' ' ~ t.email)|lower }}" {{ selected == t.id ? 'selected' }}>
+          {{ t.practice_name }}{% if t.city %} · {{ t.city }}{% endif %}{% if t.status != 'active' %} ({{ {'trial':'Testphase','pending':'wartet','suspended':'gesperrt','cancelled':'gekündigt','paused':'pausiert'}[t.status] ?? t.status }}){% endif %}
+        </option>
+      {% endfor %}
+    </select>
+    <div class="small text-muted mb-3" id="cmpInfo">{{ tenants|length }} Kunden</div>
+
+    <label class="form-label fw-semibold small" for="cmpSubject">Betreff</label>
+    <input class="form-control mb-3" id="cmpSubject" name="subject" maxlength="250" placeholder="z. B. Kurze Frage zu deinem Konto">
+
+    <label class="form-label fw-semibold small" for="cmpText">Nachricht</label>
+    <textarea class="form-control mb-3" id="cmpText" name="message" rows="8" required placeholder="Hallo …"></textarea>
+
+    <label class="form-label fw-semibold small" for="cmpFile">Anhang (optional, max. 10 MB)</label>
+    <input class="form-control mb-4" type="file" id="cmpFile" name="file" accept="image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip">
+
+    <div class="d-flex justify-content-end gap-2">
+      <a class="btn btn-outline-secondary" href="/admin/feedback">Abbrechen</a>
+      <button class="btn btn-primary"><i class="bi bi-send me-1"></i>Nachricht senden</button>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var q = document.getElementById('cmpSearch'), sel = document.getElementById('cmpTenant'), info = document.getElementById('cmpInfo');
+  if (!q || !sel) return;
+  var sc = sel.querySelector('option:checked'); if (sc) sc.scrollIntoView({ block: 'nearest' });
+  q.addEventListener('input', function () {
+    var v = q.value.trim().toLowerCase(), n = 0, first = null;
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var hit = !v || (o.getAttribute('data-hay') || '').indexOf(v) !== -1;
+      o.hidden = !hit; if (hit) { n++; if (!first) first = o; }
+    });
+    info.textContent = n + ' Treffer';
+    if (first && (!sel.selectedOptions.length || sel.selectedOptions[0].hidden)) first.selected = true;
+  });
+})();
+</script>
+{% endblock %}

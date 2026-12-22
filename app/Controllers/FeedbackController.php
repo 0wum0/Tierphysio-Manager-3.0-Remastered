@@ -539,7 +539,7 @@ class FeedbackController
                 SELECT f.id, f.subject, f.type, f.status, f.priority, f.created_at,
                        f.unread_replies,
                        COALESCE(a.last_at, f.created_at) AS last_at,
-                       lr.sender_type AS last_sender,
+                       COALESCE(lr.sender_type, CASE WHEN f.type IN ('broadcast','direct') THEN 'admin' END) AS last_sender,
                        COALESCE(a.cnt, 0) AS reply_count,
                        COALESCE(lr.message, f.message) AS last_message
                 FROM feedback f
@@ -600,8 +600,8 @@ class FeedbackController
 
             $stmt = $pdo->prepare("
                 SELECT f.id, f.subject, f.type, f.message, f.created_at, f.status, f.is_read AS seen,
-                       CASE WHEN f.type = 'broadcast' THEN 'TheraPano.de' ELSE f.user_name END AS sender_name,
-                       CASE WHEN f.type = 'broadcast' THEN 'admin' ELSE 'tenant' END AS sender_type
+                       CASE WHEN f.type = 'broadcast' THEN 'TheraPano.de' WHEN f.type = 'direct' THEN 'TheraPano Support' ELSE f.user_name END AS sender_name,
+                       CASE WHEN f.type IN ('broadcast','direct') THEN 'admin' ELSE 'tenant' END AS sender_type
                 FROM feedback f
                 WHERE f.id = ? AND f.tenant_id = ?
                 LIMIT 1

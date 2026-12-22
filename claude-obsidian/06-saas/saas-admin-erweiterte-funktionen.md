@@ -75,6 +75,26 @@ On-Premise-Betrieb, Features + Offline-Tage werden im Lizenz-Token mitgegeben.
   `AdminApiController` (Stats, Tenant-Detail), `DashboardController` (ungelesen, letzte Feedbacks).
 - Bereits gesendete Ankündigungen ohne Antwort verschwinden dadurch automatisch aus der Liste (Daten bleiben erhalten).
 
+## Einzel-Nachricht an eine Praxis / Hundeschule (seit 2026-12-22)
+Der Support kann einen einzelnen Kunden von sich aus anschreiben.
+- **Einstiege:** `/admin/feedback/neu` (Empfänger-Suche, `?tenant=ID` wählt vor), ✉️-Knopf im Support-Postfach,
+  Stift-Knopf im Kopf der Support-Bubble, Knopf „Nachricht senden" auf `/admin/tenants/{id}` (Modal) und „Neue Nachricht" im Reiter Support.
+- **Datenmodell:** `feedback` mit `type = category = 'direct'`, `status='in_progress'`, `user_name='TheraPano Support'`,
+  `is_read=1`, `unread_replies=1`; die erste Nachricht steht in `feedback.message` (keine doppelte Admin-Antwort).
+  Optionaler Anhang als `feedback_replies`-Zeile (admin, leerer Text).
+- **ENUM:** `FeedbackController::ensureDirectType()` hängt `'direct'` beim ersten Senden an die ENUMs `type`/`category` an
+  (bestehende Werte/Default bleiben). Keine Migrationsdatei nötig.
+- **Zustellung:** E-Mail `MailService::sendSupportMessage()` an `tenants.email` (unabhängig vom Schalter
+  „E-Mail bei Antworten"), Push über `notifyTenantUser` an bis zu 5 aktive Nutzer (`{prefix}users`, Admins zuerst), nur wenn Push-Server aktiv.
+  Erfolgsmeldung nennt E-Mail-/Push-Ergebnis.
+- **Praxis-Seite (Haupt-App):** Thread-API liefert für `direct` `sender_type='admin'`, `sender_name='TheraPano Support'`;
+  Liste `last_sender` fällt ohne Antworten auf `admin` zurück. Messenger: ✉️ „Nachricht vom Support", bleibt unter
+  „Meine Anfragen", Praxis kann antworten und als erledigt markieren. Praxis-App (Flutter) nutzt dieselbe API —
+  Beschriftung in `support_common.dart` ergänzt (greift ab nächster APK; ältere APKs zeigen es bereits richtig als Support-Nachricht).
+- **Admin-Ansicht:** `show()`/`apiThread()` zeigen die erste Nachricht bei `direct` als Support-Blase.
+- **Test (lokal):** senden → Zähler am Support-Knopf → Chat sichtbar → Praxis antwortet → Antwort im Admin; App-API geprüft.
+  E-Mail-Versand lokal ohne Mailserver nicht geprüft.
+
 ## Support-Bubble v4 + Galerie-Blasen (Dezember 2026)
 
 **Warum Bilder einzeln erschienen:** Pro Datenbankzeile (`feedback_replies`) gibt es nur einen Anhang. Schickt die Praxis mehrere Dateien,
