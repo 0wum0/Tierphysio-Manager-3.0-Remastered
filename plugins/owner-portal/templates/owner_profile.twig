@@ -71,7 +71,12 @@
 <div class="card mb-3">
   <div class="card-body">
     <h2 class="h6 fw-semibold mb-1">Meine Einwilligungen</h2>
+{% if is_trainer_tenant ?? false %}
+    <p class="small text-secondary mb-2">Hier siehst du, welchen Einwilligungen du zugestimmt hast. Offene Dokumente kannst du direkt online bestätigen. Für einen Widerruf schreib uns bitte eine Nachricht.</p>
+    <a href="/portal/einwilligungen" class="portal-btn portal-btn-primary portal-btn-sm mb-3">✍️ Einwilligungen öffnen</a>
+{% else %}
     <p class="small text-secondary mb-3">Hier sehen Sie, welchen Einwilligungen Sie zugestimmt haben. Möchten Sie eine Einwilligung widerrufen, schreiben Sie bitte Ihrer Praxis.</p>
+{% endif %}
     {% if consents is empty %}
         <div class="small text-secondary">Es sind keine Einwilligungen hinterlegt.</div>
     {% endif %}

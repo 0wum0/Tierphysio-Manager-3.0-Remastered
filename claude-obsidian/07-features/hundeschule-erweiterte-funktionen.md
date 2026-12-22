@@ -212,3 +212,21 @@ Tests: Playwright 36/36 (inkl. Therapeuten-Modus: `/rechnungen` ohne Hundeschul-
 ## Trainer-Ansicht Akten-Modal: Therapie-Inhalte ausgeblendet (22.12.2026, Wunsch Inhaber)
 - Für `is_trainer` ausgeblendet (Klasse `pd-therapist-only`, CSS nur bei Trainern; DOM bleibt, damit das bestehende JS nicht bricht): Reiter **Befundbögen**, **Schmerzanalyse**, **Tierarztbericht**, Kopf-Knopf „Tierarztbericht“, im Reiter Fortschritt die Abschnitte **Naturheilkunde** und **Therapieberichte** sowie deren Reiter in der TCP-Vollansicht.
 - **Fortschritt-Kategorien:** `TherapyCareRepository` blendet bei `practice_type = trainer` die 6 Physio-Standardkategorien (Gangbild, Beweglichkeit, Schmerzreaktion, Muskelspannung, Belastbarkeit, Allgemeinzustand) samt deren Einträgen aus (`getAll/ActiveProgressCategories`, `getProgressEntriesForPatient`, `getLatestProgressForPatient`). Wirkt damit überall: Modal, Profil, Besitzerportal, App-API (gleiche Struktur, nur weniger Kategorien). Eigene Kategorien und die Hundeschul-Kategorien (DogschoolSeedService) bleiben sichtbar. Therapeuten unverändert.
+
+## Paket 7 – Besitzerportal für Hundeschul-Kunden (Stand 22.12.2026)
+
+Nur bei `practice_type = trainer`, das Therapeuten-Portal bleibt unverändert (getestet: neue Routen 404, Dashboard/Tierseite/Profil wie vorher).
+
+- **Neuer Controller** `plugins/owner-portal/OwnerPortalDogschoolController.php` (ServiceProvider: require + Routen)
+  - `GET /portal/training`: Trainingspläne je Hund mit Übungen nach Wochen (Stand aus `dogschool_training_progress`, ✓ ab Stufe 3), offene + erledigte Hausaufgaben (30 Tage)
+  - `POST /portal/training/aufgaben/{id}`: erledigt (+ Rückmeldung `owner_feedback`, `completed_at`) bzw. `action=reopen`; CSRF + Besitzprüfung über `patients.owner_id`, fremde Aufgabe → 404
+  - `GET /portal/einwilligungen`: aktive Einwilligungen mit Status (zugestimmt/offen/widerrufen, Pflicht/freiwillig)
+  - `POST /portal/einwilligungen/{id}/unterschreiben`: Name + Bestätigungshäkchen; nutzt offene Anfrage (`pending`) oder legt eine an (`ConsentRepository::createSignature`), dann `sign()` mit IP + User-Agent; Notiz „Digital im Besitzerportal bestätigt."
+- **Dashboard** (`owner_dashboard.twig`): bei Trainern statt der generischen Kacheln `dogschool/_overview.twig` (Hero nächster Kurstermin, Hinweis offene Einwilligungen, KPIs Kurse/Anwesenheit/Hausaufgaben/Guthaben, Meine Kurse inkl. Warteliste, Training, Karten). Daten: `DogProfileService::forOwner()` (next enthält jetzt auch `location`, `patient`). „Meine Hunde", Kurs-Chips je Hund, Titel „Mein Hundeportal".
+- **Hundeseite** (`owner_pet_detail.twig`): Block `dogschool/_dog.twig` (`forDog`), deutscher Status; Naturheilkunde/Therapieberichte für Trainer ausgeblendet.
+- **Kurse** (`owner_courses.twig`): oben „Meine Kurse" (Anwesenheit, nächster Termin), Pluralfix „1 Termin".
+- **Navigation**: „Hunde", neuer Punkt „Training"; Profil verweist auf `/portal/einwilligungen` (Du-Form nur für Trainer).
+- **CSS**: `public/assets/css/portal-dogschool.css?v=20261222b` (Präfix `pds-`, Bootstrap-Variablen, mobil umbrechend).
+- **Hinweis Flash**: `View` liest Flash-Meldungen beim Start global aus (`flash`) → in Portal-Vorlagen `flash.success` nutzen, `getFlash()` im Controller ist dann schon leer.
+- Rückmeldungen der Halter sieht der Trainer in `dogschool/training/assignment_show.twig`.
+- **Offen/Ideen**: Handschrift-Unterschrift (signature_data) im Portal, Hausaufgaben in der Portal-App (Flutter-API) nachziehen.

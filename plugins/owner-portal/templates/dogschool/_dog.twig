@@ -1,0 +1,32 @@
+{# Hundeschul-Block auf der Hundeseite im Portal (nur Trainer-Tenants). Erwartet ds_dog = DogProfileService::forDog() #}
+{% import '@owner-portal/dogschool/_macros.twig' as m %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+{% set d = ds_dog %}
+<div class="pds" id="hundeschule">
+    {{ m.hero(d.next, d.courses ? 'Gerade ist kein Termin geplant.' : 'Noch in keinem Kurs – schau dir unsere Kurse an.') }}
+    <div class="pds-kpis">
+        <div class="pds-kpi" style="--k:#8b5cf6"><div class="pds-kpi-l">Kurse</div><div class="pds-kpi-v">{{ d.stats.courses_active }}</div><div class="pds-kpi-s">{{ d.stats.courses_total }} insgesamt</div></div>
+        <div class="pds-kpi" style="--k:#22c55e"><div class="pds-kpi-l">Anwesenheit</div><div class="pds-kpi-v">{{ d.stats.attendance_rate is not null ? d.stats.attendance_rate ~ ' %' : '–' }}</div><div class="pds-kpi-s">{% if d.stats.marked > 0 %}{{ d.stats.attended }} von {{ d.stats.marked }}{% else %}noch keine Termine{% endif %}</div></div>
+        <a class="pds-kpi" href="/portal/training" style="--k:#38bdf8"><div class="pds-kpi-l">Training</div><div class="pds-kpi-v">{{ d.stats.plans_active }}</div><div class="pds-kpi-s">{{ d.stats.homework_open }} Aufgabe{{ d.stats.homework_open == 1 ? '' : 'n' }} offen</div></a>
+        <div class="pds-kpi" style="--k:#f59e0b"><div class="pds-kpi-l">Guthaben</div><div class="pds-kpi-v">{{ d.stats.units_left }}</div><div class="pds-kpi-s">Einheiten</div></div>
+    </div>
+    <div class="pds-grid">
+        <section class="pds-card{% if not d.plans %} is-wide{% endif %}">
+            <div class="pds-card-h"><span class="pds-ico">🎓</span><h2>Kurse & Events</h2>{% if d.courses %}<span class="pds-count">{{ d.courses|length }}</span>{% endif %}<a class="pds-more" href="/portal/kurse">Kurs buchen →</a></div>
+            {% if d.courses %}{{ m.courses(d.courses, false) }}{% else %}<div class="pds-empty">Noch keine Kurse.</div>{% endif %}
+            {% if d.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in d.waitlist %}<li><div class="pds-row"><div class="pds-row-t">{{ w.course_name }}</div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
+        </section>
+        {% if d.plans %}
+        <section class="pds-card">
+            <div class="pds-card-h"><span class="pds-ico" style="--i:#38bdf8">🏁</span><h2>Trainingspläne</h2><a class="pds-more" href="/portal/training">Öffnen →</a></div>
+            {{ m.plans(d.plans, false) }}
+        </section>
+        {% endif %}
+        {% if d.packages %}
+        <section class="pds-card is-wide">
+            <div class="pds-card-h"><span class="pds-ico" style="--i:#f59e0b">🎟️</span><h2>Karten & Pakete</h2></div>
+            {{ m.packages(d.packages) }}
+        </section>
+        {% endif %}
+    </div>
+</div>

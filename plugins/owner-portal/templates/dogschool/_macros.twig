@@ -1,0 +1,83 @@
+{# Bausteine für den Hundeschul-Bereich im Besitzerportal #}
+{% macro when(at) %}{% set _wd = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}{{ _wd[at|date('w')] }}, {{ at|date('d.m.') }}{% if at|date('H:i') != '00:00' %} · {{ at|date('H:i') }} Uhr{% endif %}{% endmacro %}
+{% macro meter(pct, c1, c2) %}<span class="pds-meter"><span class="pds-bar"><i style="width:{{ max(0, min(100, pct)) }}%;{% if c1 %}--b1:{{ c1 }};--b2:{{ c2 ?: c1 }};{% endif %}"></i></span>{{ pct }} %</span>{% endmacro %}
+{% macro hero(next, empty_text) %}
+{% import _self as m %}
+{% if next %}
+<section class="pds-hero">
+    <div class="pds-hero-date"><b>{{ next.at|date('d') }}</b><span>{{ ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'][next.at|date('n') - 1] }}</span></div>
+    <div style="min-width:0;">
+        <div class="pds-hero-k">Nächster Kurstermin</div>
+        <div class="pds-hero-t">{{ next.course }}</div>
+        <div class="pds-hero-m"><span>🗓 {{ m.when(next.at) }}</span>{% if next.location %}<span>📍 {{ next.location }}</span>{% endif %}{% if next.patient %}<span>🐕 mit {{ next.patient }}</span>{% endif %}</div>
+    </div>
+    <div class="pds-hero-cta"><a class="portal-btn portal-btn-secondary portal-btn-sm" href="/portal/kurse/{{ next.course_id }}">Kurs ansehen →</a></div>
+</section>
+{% else %}
+<section class="pds-hero is-empty">
+    <div class="pds-hero-date"><b>🐾</b><span>Training</span></div>
+    <div><div class="pds-hero-k">Nächster Kurstermin</div><div class="pds-hero-t" style="font-size:1rem;">{{ empty_text }}</div></div>
+    <div class="pds-hero-cta"><a class="portal-btn portal-btn-primary portal-btn-sm" href="/portal/kurse">Kurse entdecken</a></div>
+</section>
+{% endif %}
+{% endmacro %}
+{% macro courses(list, show_dog) %}
+{% import _self as m %}
+<ul class="pds-list">
+{% for c in list %}
+    <li>
+        <div class="pds-row">
+            <div style="min-width:0;">
+                <a class="pds-row-t" href="/portal/kurse/{{ c.course_id }}">{{ c.course_name }}</a>
+                <div class="pds-row-s">
+                    {%- set _b = [] -%}
+                    {%- if show_dog and c.patient_name %}{% set _b = _b|merge(['mit ' ~ c.patient_name]) %}{% endif -%}
+                    {%- if c.next_session %}{% set _b = _b|merge(['nächster Termin ' ~ m.when(c.next_session)]) %}{% elseif c.location %}{% set _b = _b|merge([c.location]) %}{% endif -%}
+                    {%- if c.marked > 0 %}{% set _b = _b|merge([c.attended ~ ' von ' ~ c.marked ~ ' Terminen da']) %}{% endif -%}
+                    {{ _b|join(' · ') }}
+                </div>
+            </div>
+            <div style="display:flex;gap:.45rem;align-items:center;flex:none;">
+                {% if c.rate is not null %}{{ m.meter(c.rate, c.rate >= 80 ? '#22c55e' : (c.rate >= 50 ? '#f59e0b' : '#f43f5e'), c.rate >= 80 ? '#4ade80' : null) }}{% endif %}
+                {% if c.status == 'active' %}<span class="pds-pill g">● läuft</span>{% elseif c.status == 'completed' %}<span class="pds-pill n">abgeschlossen</span>{% else %}<span class="pds-pill n">{{ c.status }}</span>{% endif %}
+            </div>
+        </div>
+    </li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% macro packages(list) %}
+{% import _self as m %}
+<ul class="pds-list">
+{% for b in list %}
+    <li>
+        <div class="pds-row">
+            <div style="min-width:0;">
+                <div class="pds-row-t">{{ b.package_name ?: 'Karte' }}</div>
+                <div class="pds-row-s">{% if b.patient_name %}für {{ b.patient_name }}{% else %}für alle deine Hunde{% endif %}{% if b.expires_at %} · gültig bis {{ b.expires_at|date('d.m.Y') }}{% endif %}</div>
+            </div>
+            <div style="display:flex;gap:.45rem;align-items:center;flex:none;">
+                <span class="pds-meter"><span class="pds-bar"><i style="width:{{ b.units_total > 0 ? (100 * b.left / b.units_total)|round : 0 }}%;--b1:#f59e0b;--b2:#fbbf24;"></i></span>{{ b.left }}/{{ b.units_total }}</span>
+                {% if b.status != 'active' %}<span class="pds-pill n">{{ b.status == 'used_up' ? 'aufgebraucht' : (b.status == 'expired' ? 'abgelaufen' : b.status) }}</span>{% elseif b.expiring %}<span class="pds-pill a">läuft bald ab</span>{% endif %}
+            </div>
+        </div>
+    </li>
+{% endfor %}
+</ul>
+{% endmacro %}
+{% macro plans(list, show_dog) %}
+{% import _self as m %}
+<ul class="pds-list">
+{% for p in list %}
+    <li>
+        <div class="pds-row">
+            <div style="min-width:0;">
+                <a class="pds-row-t" href="/portal/training#plan-{{ p.id }}">{{ p.plan_name ?: 'Trainingsplan' }}</a>
+                <div class="pds-row-s">{% if show_dog and p.patient_name %}{{ p.patient_name }} · {% endif %}{{ p.mastered }} von {{ p.total_exercises }} Übungen sitzen{% if p.homework_open > 0 %} · {{ p.homework_open }} Aufgabe{{ p.homework_open == 1 ? '' : 'n' }} offen{% endif %}</div>
+            </div>
+            {{ m.meter(p.pct, '#8b5cf6', '#38bdf8') }}
+        </div>
+    </li>
+{% endfor %}
+</ul>
+{% endmacro %}

@@ -1,0 +1,104 @@
+{% extends '@owner-portal/portal_layout.twig' %}
+{% set active_nav = 'training' %}
+{% import '@owner-portal/dogschool/_macros.twig' as m %}
+{% block content %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+
+<h1 class="portal-page-title portal-page-title-gradient">🏁 Training</h1>
+<p class="text-secondary" style="margin-top:-.4rem;margin-bottom:1rem;">Deine Trainingspläne und Hausaufgaben. Hake erledigte Aufgaben ab – deine Rückmeldung sieht deine Trainerin bzw. dein Trainer direkt.</p>
+
+{% set _fs = flash_success ?: (flash.success ?? null) %}{% set _fe = flash_error ?: (flash.error ?? null) %}
+{% if _fs %}<div class="pds-flash">{{ _fs }}</div>{% endif %}
+{% if _fe %}<div class="pds-flash is-error">{{ _fe }}</div>{% endif %}
+
+{% set open_hw = homework|filter(h => h.status == 'open') %}
+{% set done_hw = homework|filter(h => h.status != 'open') %}
+
+<div class="pds">
+    <section class="pds-card" id="aufgaben">
+        <div class="pds-card-h"><span class="pds-ico" style="--i:#38bdf8">✅</span><h2>Hausaufgaben</h2>{% if open_hw %}<span class="pds-count">{{ open_hw|length }} offen</span>{% endif %}</div>
+        {% if open_hw or done_hw %}
+        <ul class="pds-list">
+            {% for h in open_hw %}
+            <li class="pds-hw" id="hw-{{ h.id }}">
+                <div class="pds-row">
+                    <div style="min-width:0;">
+                        <div class="pds-row-t">{{ h.title }}</div>
+                        <div class="pds-row-s">🐕 {{ h.patient_name }}{% if h.due_date %} · bis {{ h.due_date|date('d.m.Y') }}{% endif %}</div>
+                    </div>
+                    {% if h.late %}<span class="pds-pill r">überfällig</span>{% elseif h.due_date %}<span class="pds-pill s">offen</span>{% endif %}
+                </div>
+                {% if h.description or h.instructions or h.video_url %}
+                <details style="margin-top:.4rem;"><summary style="cursor:pointer;font-size:.8rem;font-weight:700;color:var(--pds-accent-2);">So geht's</summary>
+                    <div class="pds-ex-body">{{ h.description ?: h.instructions }}</div>
+                    {% if h.video_url %}<a class="pds-more" style="display:inline-block;margin-top:.35rem;" href="{{ h.video_url }}" target="_blank" rel="noopener">▶ Video ansehen</a>{% endif %}
+                </details>
+                {% endif %}
+                <form class="pds-hw-form" method="POST" action="/portal/training/aufgaben/{{ h.id }}">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <input type="hidden" name="action" value="done">
+                    <input type="text" name="owner_feedback" maxlength="1000" placeholder="Wie lief's? (optional)" aria-label="Rückmeldung zu {{ h.title }}">
+                    <button type="submit" class="portal-btn portal-btn-primary portal-btn-sm">✓ Erledigt</button>
+                </form>
+            </li>
+            {% endfor %}
+            {% for h in done_hw %}
+            <li class="pds-hw is-done">
+                <div class="pds-row">
+                    <div style="min-width:0;">
+                        <div class="pds-row-t">{{ h.title }}</div>
+                        <div class="pds-row-s">🐕 {{ h.patient_name }} · {{ h.status == 'skipped' ? 'übersprungen' : 'erledigt' }}{% if h.completed_at %} am {{ h.completed_at|date('d.m.Y') }}{% endif %}</div>
+                    </div>
+                    <form method="POST" action="/portal/training/aufgaben/{{ h.id }}" style="margin:0;">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="action" value="reopen">
+                        <button type="submit" class="portal-btn portal-btn-secondary portal-btn-sm" title="Wieder als offen markieren">↺</button>
+                    </form>
+                </div>
+                {% if h.owner_feedback %}<div class="pds-feedback">💬 {{ h.owner_feedback }}</div>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="pds-empty">Gerade gibt es keine Hausaufgaben. 🎉</div>
+        {% endif %}
+    </section>
+
+    {% for p in ds.plans %}
+    {% set weeks = plan_exercises[p.id] ?? {} %}
+    <section class="pds-card" id="plan-{{ p.id }}">
+        <div class="pds-card-h"><span class="pds-ico">🏁</span><h2>{{ p.plan_name ?: 'Trainingsplan' }}</h2>
+            <span class="pds-pill {{ p.status == 'active' ? 'g' : 'n' }}" style="margin-left:.25rem;">{{ p.status == 'active' ? 'aktiv' : (p.status == 'completed' ? 'abgeschlossen' : p.status) }}</span>
+            <span style="margin-left:auto;">{{ m.meter(p.pct, '#8b5cf6', '#38bdf8') }}</span></div>
+        <div class="pds-week" style="padding-top:.6rem;padding-bottom:.6rem;">
+            <div class="pds-row-s">🐕 {{ p.patient_name }}{% if p.start_date %} · seit {{ p.start_date|date('d.m.Y') }}{% endif %}{% if p.duration_weeks %} · {{ p.duration_weeks }} Wochen{% endif %} · {{ p.mastered }} von {{ p.total_exercises }} Übungen sitzen sicher</div>
+        </div>
+        {% if weeks %}
+            {% for w, list in weeks %}
+            <div class="pds-week">
+                <div class="pds-week-h">{{ w > 0 ? 'Woche ' ~ w : 'Übungen' }}</div>
+                {% for ex in list %}
+                <div class="pds-ex{% if ex.mastery is not null and ex.mastery >= 3 %} is-mastered{% endif %}">
+                    <span class="pds-ex-dot">{% if ex.mastery is not null and ex.mastery >= 3 %}✓{% else %}{{ loop.index }}{% endif %}</span>
+                    <div style="min-width:0;flex:1;">
+                        <details>
+                            <summary>{{ ex.name }}</summary>
+                            {% if ex.instructions or ex.description %}<div class="pds-ex-body">{{ ex.instructions ?: ex.description }}</div>{% endif %}
+                            {% if ex.notes %}<div class="pds-feedback">📝 {{ ex.notes }}</div>{% endif %}
+                            {% if ex.video_url %}<a class="pds-more" style="display:inline-block;margin-top:.35rem;" href="{{ ex.video_url }}" target="_blank" rel="noopener">▶ Video ansehen</a>{% endif %}
+                        </details>
+                        <div class="pds-ex-meta">{% set _b = [] %}{% if ex.target_repetitions %}{% set _b = _b|merge([ex.target_repetitions ~ '× wiederholen']) %}{% endif %}{% if ex.target_duration_minutes %}{% set _b = _b|merge([ex.target_duration_minutes ~ ' Min.']) %}{% endif %}{% if ex.mastery is not null %}{% set _b = _b|merge(['Stand ' ~ ex.mastery ~ '/5']) %}{% endif %}{{ _b|join(' · ') }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="pds-empty">Für diesen Plan sind noch keine Übungen hinterlegt.</div>
+        {% endif %}
+    </section>
+    {% else %}
+    <section class="pds-card"><div class="pds-empty">Noch kein Trainingsplan – deine Trainerin bzw. dein Trainer legt ihn nach der ersten Stunde für dich an.</div></section>
+    {% endfor %}
+</div>
+{% endblock %}

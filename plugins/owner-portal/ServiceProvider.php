@@ -24,6 +24,7 @@ class ServiceProvider
         require_once __DIR__ . '/MessagingAdminController.php';
         require_once __DIR__ . '/MessagingOwnerController.php';
         require_once __DIR__ . '/OwnerPortalBookingController.php';
+        require_once __DIR__ . '/OwnerPortalDogschoolController.php';
         require_once __DIR__ . '/OwnerPortalMobileController.php';
         require_once __DIR__ . '/SmartReminderService.php';
 
@@ -98,6 +99,11 @@ class ServiceProvider
         $router->get('/portal/kurse/{id}',                       [OwnerPortalBookingController::class, 'courseDetail'],    []);
         $router->post('/portal/kurse/{id}/einschreiben',         [OwnerPortalBookingController::class, 'courseEnroll'],    []);
         $router->get('/portal/pakete',                           [OwnerPortalBookingController::class, 'packagesIndex'],   []);
+        /* Hundeschul-Bereich (nur Trainer-Tenants, sonst 404) */
+        $router->get('/portal/training',                         [OwnerPortalDogschoolController::class, 'training'],       []);
+        $router->post('/portal/training/aufgaben/{id}',          [OwnerPortalDogschoolController::class, 'homeworkUpdate'], []);
+        $router->get('/portal/einwilligungen',                   [OwnerPortalDogschoolController::class, 'consents'],       []);
+        $router->post('/portal/einwilligungen/{id}/unterschreiben', [OwnerPortalDogschoolController::class, 'consentSign'], []);
         $router->post('/portal/pakete/{id}/kaufen',              [OwnerPortalBookingController::class, 'packagePurchase'], []);
 
         /* ── Admin portal management (requires staff auth) ── */

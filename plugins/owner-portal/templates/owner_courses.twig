@@ -2,7 +2,17 @@
 {% set active_nav = 'kurse' %}
 {% block content %}
 
+{% if my_courses ?? [] %}
+{% import '@owner-portal/dogschool/_macros.twig' as dsm %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+<h1 class="portal-page-title">🎓 Meine Kurse</h1>
+<section class="pds-card" style="margin-bottom:1.5rem;">
+    {{ dsm.courses(my_courses, true) }}
+</section>
+<h2 class="portal-page-title" style="font-size:1.35rem;">Kurse buchen</h2>
+{% else %}
 <h1 class="portal-page-title">🎓 Kurse buchen</h1>
+{% endif %}
 <p class="text-secondary" style="margin-top:-.4rem;margin-bottom:1rem;">
     Wähle einen Kurs aus und schreibe deinen Hund direkt ein. Die Rechnung findest du danach unter „Rechnungen".
 </p>
@@ -47,7 +57,7 @@
                 {% if c.price_cents is defined and c.price_cents > 0 %}
                     <div class="pet-card-meta text-primary" style="margin-top:.4rem;font-weight:600;">
                         {{ (c.price_cents / 100)|number_format(2, ',', '.') }} €
-                        {% if c.num_sessions %} · {{ c.num_sessions }} Termine{% endif %}
+                        {% if c.num_sessions %} · {{ c.num_sessions }} {{ c.num_sessions == 1 ? 'Termin' : 'Termine' }}{% endif %}
                     </div>
                 {% endif %}
 

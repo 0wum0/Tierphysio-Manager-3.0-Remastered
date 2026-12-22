@@ -6,6 +6,10 @@
     Willkommen, {{ portal_user.first_name }}!
 </h1>
 
+{% set _ds = (is_trainer_tenant ?? false) and (ds ?? null) %}
+{% if _ds %}
+{% include '@owner-portal/dogschool/_overview.twig' %}
+{% else %}
 {# ── Stats row ── #}
 <div class="row g-3 mb-4">
     <div class="col"><div class="card text-center h-100"><div class="card-body py-3">
@@ -32,11 +36,13 @@
     {% endif %}
 </div>
 
+{% endif %}
+
 {# ── My Pets ── #}
 <div class="card mb-3">
   <div class="card-body">
     <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h5 mb-0">🐾 Meine Tiere</h2>
+        <h2 class="h5 mb-0">🐾 {% if _ds %}Meine Hunde{% else %}Meine Tiere{% endif %}</h2>
         <a href="/portal/tiere" class="portal-btn portal-btn-secondary portal-btn-sm">Alle anzeigen</a>
     </div>
     {% if pets %}
@@ -53,8 +59,9 @@
                 <div class="pet-card-body">
                     <div class="pet-card-name">{{ pet.name }}</div>
                     <div class="pet-card-meta">{{ pet.species }}{% if pet.breed %} · {{ pet.breed }}{% endif %}</div>
+                    {% if _ds %}{% set _pc = ds.courses|filter(c => c.status == 'active' and c.patient_id == pet.id) %}{% if _pc %}<div class="pds-dogchips">{% for c in _pc|slice(0,2) %}<span class="pds-pill">🎓 {{ c.course_name }}</span>{% endfor %}{% if _pc|length > 2 %}<span class="pds-pill n">+{{ _pc|length - 2 }}</span>{% endif %}</div>{% endif %}{% endif %}
                     {% if pet.last_treatment %}
-                        <div class="pet-card-meta" style="margin-top:0.3rem;">Letzte Behandlung: {{ pet.last_treatment|date('d.m.Y') }}</div>
+                        <div class="pet-card-meta" style="margin-top:0.3rem;">{% if _ds %}Letzter Termin{% else %}Letzte Behandlung{% endif %}: {{ pet.last_treatment|date('d.m.Y') }}</div>
                     {% endif %}
                 </div>
             </a>

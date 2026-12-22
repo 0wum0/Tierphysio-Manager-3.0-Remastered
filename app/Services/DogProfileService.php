@@ -104,7 +104,7 @@ class DogProfileService
                 $marked   += (int)$c['marked'];
                 $attended += (int)$c['attended'];
                 if ($c['next_session'] && ($next === null || $c['next_session'] < $next['at'])) {
-                    $next = ['at' => $c['next_session'], 'course' => $c['course_name'], 'course_id' => (int)$c['course_id']];
+                    $next = ['at' => $c['next_session'], 'course' => $c['course_name'], 'course_id' => (int)$c['course_id'], 'location' => $c['location'], 'patient' => $c['patient_name']];
                 }
             }
         }

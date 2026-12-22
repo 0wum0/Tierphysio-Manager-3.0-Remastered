@@ -211,8 +211,19 @@ class OwnerPortalController extends Controller
             $recentActivity = $this->repo->getRecentActivityForOwner($ownerId, 5);
         } catch (\Throwable) {}
 
+        /* Hundeschule: Kurse, Training, Karten, Einwilligungen des Halters (nur Trainer-Tenants) */
+        $ds = null;
+        if ($this->isTrainerTenant()) {
+            try {
+                $ds = (new \App\Services\DogProfileService($this->db))->forOwner($ownerId);
+            } catch (\Throwable) {
+                $ds = null;
+            }
+        }
+
         $this->render('@owner-portal/owner_dashboard.twig', array_merge($this->portalBase($user), [
-            'page_title'            => 'Mein Tierportal',
+            'ds'                    => $ds,
+            'page_title'            => $ds !== null ? 'Mein Hundeportal' : 'Mein Tierportal',
             'pets'                  => $pets,
             'upcoming_appointments' => array_values($upcomingAppointments),
             'open_invoices'         => array_values($openInvoices),
@@ -364,7 +375,21 @@ class OwnerPortalController extends Controller
             } catch (\Throwable) {}
         }
 
+        /* Hundeschule: Kurse, Training, Karten dieses Hundes (nur Trainer-Tenants);
+           therapeutische Inhalte (Naturheilkunde, Therapieberichte) dort ausblenden */
+        $dsDog = null;
+        if ($this->isTrainerTenant()) {
+            $tcpNatural = null;
+            $tcpReports = null;
+            try {
+                $dsDog = (new \App\Services\DogProfileService($this->db))->forDog($petId);
+            } catch (\Throwable) {
+                $dsDog = null;
+            }
+        }
+
         $this->render('@owner-portal/owner_pet_detail.twig', array_merge($this->portalBase($user), [
+            'ds_dog'         => $dsDog,
             'page_title'     => $pet['name'],
             'pet'            => $pet,
             'flash_success'  => $this->session->getFlash('success'),

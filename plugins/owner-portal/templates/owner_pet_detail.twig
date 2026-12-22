@@ -38,8 +38,8 @@
             {% if pet.chip_number %}<span>Chip: {{ pet.chip_number }}</span>{% endif %}
         </div>
         <div class="mt-2">
-            <span class="badge-status {% if pet.status == 'aktiv' %}badge-paid{% elseif pet.status == 'verstorben' %}badge-draft{% else %}badge-open{% endif %}">
-                {{ pet.status }}
+            <span class="badge-status {% if pet.status in ['aktiv','active'] %}badge-paid{% elseif pet.status == 'verstorben' %}badge-draft{% else %}badge-open{% endif %}">
+                {% if is_trainer_tenant ?? false %}{{ {'aktiv':'aktiv','active':'aktiv','inaktiv':'inaktiv','inactive':'inaktiv','verstorben':'verstorben','deceased':'verstorben','archived':'archiviert'}[pet.status] ?? pet.status }}{% else %}{{ pet.status }}{% endif %}
             </span>
         </div>
     </div>
@@ -58,6 +58,8 @@
     </div>
   </div>
 </div>
+
+{% if (is_trainer_tenant ?? false) and (ds_dog ?? null) %}{% include '@owner-portal/dogschool/_dog.twig' %}{% endif %}
 
 {# ── Tab Navigation ── #}
 {# NOTE: Behandlungen und Notizen sind nur für Therapeuten sichtbar, nicht im Besitzerportal #}

@@ -1,0 +1,44 @@
+{# Hundeschul-Übersicht im Portal-Dashboard (nur Trainer-Tenants). Erwartet ds = DogProfileService::forOwner() #}
+{% import '@owner-portal/dogschool/_macros.twig' as m %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+<div class="pds">
+    {{ m.hero(ds.next, ds.courses ? 'Gerade ist kein Termin geplant.' : 'Noch kein Kurs gebucht – finde den passenden Kurs für deinen Hund.') }}
+
+    {% if ds.stats.consents_missing > 0 %}
+    <div class="pds-alert"><span style="font-size:1.2rem;">✍️</span><div><b>{{ ds.stats.consents_missing }} {{ ds.stats.consents_missing == 1 ? 'Dokument wartet' : 'Dokumente warten' }} auf deine Zustimmung.</b><br><span style="color:var(--pds-muted);font-size:.82rem;">Dauert nur einen Moment und ist vor dem Training wichtig.</span></div><a class="portal-btn portal-btn-primary portal-btn-sm" href="/portal/einwilligungen">Jetzt erledigen</a></div>
+    {% endif %}
+
+    <div class="pds-kpis">
+        <a class="pds-kpi" href="/portal/kurse" style="--k:#8b5cf6"><div class="pds-kpi-l">Kurse</div><div class="pds-kpi-v">{{ ds.stats.courses_active }}</div><div class="pds-kpi-s">{{ ds.stats.courses_active == 1 ? 'läuft gerade' : 'laufen gerade' }}</div></a>
+        <div class="pds-kpi" style="--k:#22c55e"><div class="pds-kpi-l">Anwesenheit</div><div class="pds-kpi-v">{{ ds.stats.attendance_rate is not null ? ds.stats.attendance_rate ~ ' %' : '–' }}</div><div class="pds-kpi-s">{% if ds.stats.marked > 0 %}{{ ds.stats.attended }} von {{ ds.stats.marked }} Terminen{% else %}noch keine Termine{% endif %}</div></div>
+        <a class="pds-kpi" href="/portal/training" style="--k:#38bdf8"><div class="pds-kpi-l">Hausaufgaben</div><div class="pds-kpi-v">{{ ds.stats.homework_open }}</div><div class="pds-kpi-s">{{ ds.stats.homework_open == 1 ? 'Aufgabe offen' : 'Aufgaben offen' }}</div></a>
+        <a class="pds-kpi" href="/portal/pakete" style="--k:#f59e0b"><div class="pds-kpi-l">Guthaben</div><div class="pds-kpi-v">{{ ds.stats.units_left }}</div><div class="pds-kpi-s">{{ ds.stats.units_left == 1 ? 'Einheit' : 'Einheiten' }} auf Karten</div></a>
+    </div>
+
+    <div class="pds-grid">
+        <section class="pds-card{% if not ds.plans and not ds.packages %} is-wide{% endif %}">
+            <div class="pds-card-h"><span class="pds-ico">🎓</span><h2>Meine Kurse</h2>{% if ds.courses %}<span class="pds-count">{{ ds.courses|length }}</span>{% endif %}<a class="pds-more" href="/portal/kurse">Alle Kurse →</a></div>
+            {% if ds.courses %}{{ m.courses(ds.courses|slice(0, 5), true) }}{% else %}<div class="pds-empty">Du bist noch in keinem Kurs. Unter „Kurse“ kannst du deinen Hund direkt anmelden.</div>{% endif %}
+            {% if ds.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in ds.waitlist %}<li><div class="pds-row"><div><div class="pds-row-t">{{ w.course_name }}</div><div class="pds-row-s">{% if w.patient_name %}mit {{ w.patient_name }} · {% endif %}auf der Warteliste</div></div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
+        </section>
+        {% if ds.plans %}
+        <section class="pds-card">
+            <div class="pds-card-h"><span class="pds-ico" style="--i:#38bdf8">🏁</span><h2>Training</h2><a class="pds-more" href="/portal/training">Öffnen →</a></div>
+            {{ m.plans(ds.plans|filter(p => p.status == 'active')|slice(0, 3), true) }}
+            {% if ds.homework %}
+            <ul class="pds-list" style="border-top:1px solid var(--pds-line);">
+                {% for h in ds.homework|slice(0, 3) %}
+                <li><div class="pds-row"><div style="min-width:0;"><div class="pds-row-t">{{ h.title }}</div><div class="pds-row-s">{{ h.patient_name }}{% if h.due_date %} · bis {{ h.due_date|date('d.m.') }}{% endif %}</div></div><a class="portal-btn portal-btn-secondary portal-btn-sm" href="/portal/training#aufgaben">Erledigt?</a></div></li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+        </section>
+        {% endif %}
+        {% if ds.packages %}
+        <section class="pds-card{% if not ds.plans %}{% endif %}">
+            <div class="pds-card-h"><span class="pds-ico" style="--i:#f59e0b">🎟️</span><h2>Karten & Pakete</h2><a class="pds-more" href="/portal/pakete">Mehr →</a></div>
+            {{ m.packages(ds.packages|filter(b => b.status == 'active')|default(ds.packages)|slice(0, 4)) }}
+        </section>
+        {% endif %}
+    </div>
+</div>

@@ -257,7 +257,7 @@
                 <path fill="url(#portalPaw)" d="M12 10c-3.5 0-6.5 2-6.5 5.5 0 2 1 3.5 2.5 4.5h8c1.5-1 2.5-2.5 2.5-4.5C18.5 12 15.5 10 12 10z"/>
             </svg>
         </span>
-        <span class="portal-topbar-brand-text">Mein Tierportal</span>
+        <span class="portal-topbar-brand-text">{% if is_trainer_tenant ?? false %}Mein Hundeportal{% else %}Mein Tierportal{% endif %}</span>
     </a>
     {% if portal_user is defined and portal_user %}
     <nav class="portal-topbar-nav">
@@ -267,7 +267,7 @@
         </a>
         <a href="/portal/tiere" class="nav-link {% if active_nav == 'tiere' %}active{% endif %}">
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-            <span>Tiere</span>
+            <span>{% if is_trainer_tenant ?? false %}Hunde{% else %}Tiere{% endif %}</span>
         </a>
         <a href="/portal/termine" class="nav-link {% if active_nav == 'termine' %}active{% endif %}">
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><line x1="16" y1="2" x2="16" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="8" y1="2" x2="8" y2="6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" stroke-width="2"/></svg>
@@ -279,6 +279,10 @@
         <a href="/portal/kurse" class="nav-link {% if active_nav == 'kurse' %}active{% endif %}">
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M22 10v6M2 10l10-5 10 5-10 5z"/><path stroke="currentColor" stroke-width="2" d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
             <span>Kurse</span>
+        </a>
+        <a href="/portal/training" class="nav-link {% if active_nav == 'training' %}active{% endif %}">
+            <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 22V4a1 1 0 0 1 1-1h12l-2 4 2 4H5"/></svg>
+            <span>Training</span>
         </a>
         <a href="/portal/pakete" class="nav-link {% if active_nav == 'pakete' %}active{% endif %}">
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline stroke="currentColor" stroke-width="2" points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12" stroke="currentColor" stroke-width="2"/></svg>

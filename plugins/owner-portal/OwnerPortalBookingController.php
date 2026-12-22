@@ -153,6 +153,14 @@ class OwnerPortalBookingController extends Controller
             )
         );
 
+        /* Eigene Kurse (inkl. Anwesenheit / nächster Termin) für „Meine Kurse“ */
+        $myCourses = [];
+        try {
+            $myCourses = (new \App\Services\DogProfileService($this->db))->forOwner((int)$user['owner_id'])['courses'] ?? [];
+        } catch (\Throwable) {
+            $myCourses = [];
+        }
+
         $this->render('@owner-portal/owner_courses.twig', array_merge(
             $this->portalBase($user),
             [
@@ -160,6 +168,7 @@ class OwnerPortalBookingController extends Controller
                 'active_nav'          => 'kurse',
                 'courses'             => $courses,
                 'enrolled_course_ids' => $enrolledCourseIds,
+                'my_courses'          => $myCourses,
             ]
         ));
     }

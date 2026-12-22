@@ -1,0 +1,50 @@
+{% extends '@owner-portal/portal_layout.twig' %}
+{% set active_nav = 'einwilligungen' %}
+{% block content %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222b">
+
+<h1 class="portal-page-title portal-page-title-gradient">✍️ Einwilligungen</h1>
+<p class="text-secondary" style="margin-top:-.4rem;margin-bottom:1rem;">Teilnahmebedingungen, Haftung, Foto/Video & Co. – hier kannst du alles bequem digital bestätigen.</p>
+
+{% set _fs = flash_success ?: (flash.success ?? null) %}{% set _fe = flash_error ?: (flash.error ?? null) %}
+{% if _fs %}<div class="pds-flash">{{ _fs }}</div>{% endif %}
+{% if _fe %}<div class="pds-flash is-error">{{ _fe }}</div>{% endif %}
+
+{% set missing = consents|filter(c => c.sig_status != 'signed') %}
+<div class="pds">
+    {% if consents and not missing %}
+    <div class="pds-flash" style="margin:0;">✓ Alles erledigt – du hast allen Dokumenten zugestimmt.</div>
+    {% endif %}
+    {% for c in consents %}
+    <section class="pds-card" id="c{{ c.id }}">
+        <div class="pds-card-h">
+            <span class="pds-ico" style="--i:{{ c.sig_status == 'signed' ? '#22c55e' : (c.is_required ? '#f43f5e' : '#94a3b8') }}">{{ c.sig_status == 'signed' ? '✓' : '✍️' }}</span>
+            <h2>{{ c.name }}</h2>
+            {% if c.is_required %}<span class="pds-pill n">Pflicht</span>{% endif %}
+            <span style="margin-left:auto;">
+            {% if c.sig_status == 'signed' %}<span class="pds-pill g">● zugestimmt{% if c.signed_at %} am {{ c.signed_at|date('d.m.Y') }}{% endif %}</span>
+            {% elseif c.sig_status == 'revoked' %}<span class="pds-pill a">widerrufen</span>
+            {% elseif c.is_required %}<span class="pds-pill r">● offen</span>
+            {% else %}<span class="pds-pill n">freiwillig</span>{% endif %}
+            </span>
+        </div>
+        <div style="padding:.2rem 1.05rem 1rem;">
+            {% if c.sig_status == 'signed' %}
+                <details><summary style="cursor:pointer;font-size:.82rem;font-weight:700;color:var(--pds-accent-2);margin-top:.6rem;">Text anzeigen{% if c.version %} (Version {{ c.version }}){% endif %}</summary><div class="pds-consent-text">{{ c.content }}</div></details>
+            {% else %}
+                <div class="pds-consent-text">{{ c.content }}</div>
+                <form class="pds-sign" method="POST" action="/portal/einwilligungen/{{ c.id }}/unterschreiben">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <label><input type="checkbox" name="confirm" value="1" required style="margin-top:.2rem;"> <span>Ich habe den Text gelesen und stimme zu{% if c.version %} (Version {{ c.version }}){% endif %}.</span></label>
+                    <input type="text" name="signature_name" value="{{ owner_name }}" required maxlength="200" placeholder="Vor- und Nachname" aria-label="Vor- und Nachname">
+                    <div><button type="submit" class="portal-btn portal-btn-primary portal-btn-sm">Verbindlich zustimmen</button></div>
+                    <div style="font-size:.74rem;color:var(--pds-muted);">Gespeichert werden dein Name, Datum, Uhrzeit und Browser als Nachweis.</div>
+                </form>
+            {% endif %}
+        </div>
+    </section>
+    {% else %}
+    <section class="pds-card"><div class="pds-empty">Aktuell gibt es keine Dokumente zum Bestätigen.</div></section>
+    {% endfor %}
+</div>
+{% endblock %}
