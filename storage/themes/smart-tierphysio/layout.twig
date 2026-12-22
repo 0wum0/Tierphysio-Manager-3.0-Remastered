@@ -34,16 +34,19 @@
     <script src="/assets/js/pro-design.js?v=20261201a" defer></script>
 
     {# Per-user UI settings from DB — must be before saveloadscript.js #}
-    <script>window.__serverUiSettings = {{ (server_ui_settings ?? 'null')|json_encode|raw }};</script>
+    {# server_ui_settings ist der JSON-Text aus der DB → einmal parsen, sonst ist es ein String und wird ignoriert #}
+    <script>(function(){var s={{ (server_ui_settings ?? 'null')|json_encode|raw }};if(typeof s==='string'){try{s=JSON.parse(s);}catch(e){s=null;}}window.__serverUiSettings=(s&&typeof s==='object')?s:null;})();</script>
     {# Save/Load functionality — MUST be in <head> so theme is applied before CSS renders #}
     <script src="/themes/smart-tierphysio/scripts/core/saveloadscript.js"></script>
+    {# saveloadscript setzt <html class> aus den gespeicherten Einstellungen neu → pd-js wieder ergänzen #}
+    <script>document.documentElement.classList.add("pd-js");</script>
 
     {# Platzhalter für Themes, die dieses Layout erweitern (z. B. Material Pro).
        Bleibt hier leer – Seiten überschreiben nur "head", nie "theme_head". #}
     {# Hundeschule Premium: nur für Trainer-Tenants (vor theme_head, damit Themes es verfeinern können) #}
     {% if is_trainer ?? false %}
     <script>document.documentElement.classList.add("tp-trainer");</script>
-    <link rel="stylesheet" media="screen, print" href="/assets/css/dogschool-premium.css?v=20261222e">
+    <link rel="stylesheet" media="screen, print" href="/assets/css/dogschool-premium.css?v=20261222f">
     {% endif %}
     {% block theme_head %}{% endblock %}
     {% block head %}{% endblock %}

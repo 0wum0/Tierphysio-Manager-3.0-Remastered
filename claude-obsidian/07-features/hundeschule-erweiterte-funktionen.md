@@ -180,3 +180,9 @@ Getestet lokal (Playwright, alle Aktionen mit DB-Prüfung, Handy ohne Überlauf,
 - Unverändert: Honeypot, IP-Rate-Limit, DSGVO-Pflicht, Tiertherapie-Praxen werden auf `/anmeldung/{kennung}` weitergeleitet (getestet).
 
 Tests: Playwright 36/36 (inkl. Therapeuten-Modus: `/rechnungen` ohne Hundeschul-Block, `/buchung` → `/anmeldung`), Mobil 390 px ohne Überlauf, CI 10/10. CSS `dogschool-premium.css?v=20261222e`.
+
+## Lesbarkeit heller Modus + Material Pro (22.12.2026)
+- Automatischer Kontrast-Check (Playwright, Kontrast < 3:1) über 21 Hundeschul-Seiten × SmartAdmin/Material Pro × hell/dunkel.
+- Fixes in `dogschool-premium.css` (nur `html.tp-trainer`): im hellen Modus dunklere „Tinten“ (`--ds-ink-*`) für grüne/amber/rote/blaue Badges, Tags, Zähler, Links, Beträge; frei gewählte Kategorie-/Trainerfarben per `filter: brightness(.68)`; aktive Filter-Segmente und „nächster Termin“ mit abgedunkeltem Akzent (Material-Pro-Türkis war mit weißer Schrift zu hell); Zähler im aktiven Segment war unsichtbar; Outline-Primary-Buttons für Trainer im hellen Modus dunkler.
+- **Bugfix für alle Nutzer** (`storage/themes/smart-tierphysio/layout.twig`): Die auf dem Server gespeicherte Design-Wahl (`ui_layout_settings`) wurde doppelt JSON-kodiert ausgegeben → `saveloadscript.js` sah einen String und ignorierte sie; nur localStorage griff (neues Gerät = immer dunkel). Jetzt wird geparst.
+- Dabei aufgefallen: `saveloadscript.js` überschreibt `<html class>` mit den gespeicherten Klassen → `pd-js` (Einblend-Animationen) ging verloren. Wird jetzt nach dem Skript erneut gesetzt. Therapeuten-Seiten in SmartAdmin hell, Material hell/dunkel gegengeprüft.

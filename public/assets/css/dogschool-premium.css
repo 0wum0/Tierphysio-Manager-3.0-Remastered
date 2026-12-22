@@ -695,3 +695,51 @@ body.dsx-noscroll { overflow: hidden; }
 .dsx-chart-dot { position: absolute; left: 50%; transform: translate(-50%, 50%); min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; background: var(--ds-warm); color: #fff; font-size: .64rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--ds-surface); }
 .dsx-chart-l { font-size: .7rem; font-weight: 700; color: var(--ds-tx-2); }
 @media (max-width: 575.98px) { .dsx-chart { gap: .2rem; padding: 1rem .6rem .5rem; height: 200px; } .dsx-chart-v { font-size: .55rem; } .dsx-chart-dot { min-width: 16px; height: 16px; font-size: .56rem; } }
+
+/* ═══ Lesbarkeit: heller Modus + Material Pro (Kontrast ≥ 3:1 für farbige Texte) ═══════════ */
+/* Aktive Filter/Segmente: Akzent abdunkeln, damit weiße Schrift auf hellem Akzent (Material Pro: Türkis) lesbar bleibt */
+.dsx-seg .is-active,
+.dsx-ses.is-next .dsx-ses-date { background: color-mix(in srgb, var(--ds-accent) 62%, #000) !important; }
+html.tp-trainer[data-bs-theme="light"] .dsx-week-n { color: var(--ds-ink-accent); }
+.dsx-seg .is-active .dsp-count { background: rgba(255,255,255,.22); color: #fff; }
+.dsp-act-primary { color: color-mix(in srgb, var(--ds-accent) 62%, #000) !important; }
+
+html.tp-trainer[data-bs-theme="light"] {
+    --ds-ink-accent: color-mix(in srgb, var(--ds-accent) 70%, #000);
+    --ds-ink-warm:   #a85b05;
+    --ds-ink-green:  #15803d;
+    --ds-ink-red:    #be123c;
+    --ds-ink-sky:    #0369a1;
+}
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-green,
+html.tp-trainer[data-bs-theme="light"] .dsp-pill.is-green,
+html.tp-trainer[data-bs-theme="light"] .dsp-kpi-sub b.up        { color: var(--ds-ink-green); }
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-amber,
+html.tp-trainer[data-bs-theme="light"] .dsp-pill.is-amber,
+html.tp-trainer[data-bs-theme="light"] .dsx-unbilled-sum        { color: var(--ds-ink-warm); }
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-red,
+html.tp-trainer[data-bs-theme="light"] .dsp-pill.is-red         { color: var(--ds-ink-red); }
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-blue       { color: #1d4ed8; }
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-sky,
+html.tp-trainer[data-bs-theme="light"] .dsp-tag                 { color: var(--ds-ink-sky); }
+html.tp-trainer[data-bs-theme="light"] .is-course .dsp-tag,
+html.tp-trainer[data-bs-theme="light"] .dsx-badge.is-violet,
+html.tp-trainer[data-bs-theme="light"] .dsp-count,
+html.tp-trainer[data-bs-theme="light"] .dsp-link,
+html.tp-trainer[data-bs-theme="light"] .dsp-day.is-today .dsp-day-wd { color: var(--ds-ink-accent) !important; }
+html.tp-trainer[data-bs-theme="light"] .dsx-seg .is-active .dsp-count { color: #fff !important; }
+/* Akzent-Text und Outline-Buttons in Hundeschul-Bereichen (Material-Pro-Türkis ist auf Weiß zu hell) */
+html.tp-trainer[data-bs-theme="light"] .dsx a:not(.btn):not(.dsx-tile):not(.is-active):not([class*="dsx-"]):not([class*="dsp-"]),
+html.tp-trainer[data-bs-theme="light"] .dsx .text-primary { color: var(--ds-ink-accent) !important; }
+html.tp-trainer[data-bs-theme="light"] .btn-outline-primary:not(:hover):not(:active):not(.active) { color: var(--ds-ink-accent) !important; }
+html.tp-trainer[data-bs-theme="light"] .dsx .btn-outline-primary:hover,
+html.tp-trainer[data-bs-theme="light"] .dsp .btn-outline-primary:hover { color: #fff; background: var(--ds-ink-accent); }
+/* Frei wählbare Kategorie-/Trainerfarben (inline gesetzt) im hellen Modus abdunkeln */
+html.tp-trainer[data-bs-theme="light"] .dsx-tile-sub[style*="color"],
+html.tp-trainer[data-bs-theme="light"] .dsp-fill-name[style*="color"],
+html.tp-trainer[data-bs-theme="light"] .dsx-dl span[style*="color"],
+html.tp-trainer[data-bs-theme="light"] span.dsx-av[style*="color"],
+html.tp-trainer[data-bs-theme="light"] .dsx-badge[style*="color"] { filter: brightness(.68) saturate(1.2); }
+/* Geteilte Rechnungsübersicht: farbige Kennzahlen nur für Trainer im hellen Modus abdunkeln */
+html.tp-trainer[data-bs-theme="light"] .fw-bold[style*="color:#"] { filter: brightness(.72) saturate(1.15); }
+html.tp-trainer[data-bs-theme="light"] .badge.bg-success-subtle.text-success { color: var(--ds-ink-green) !important; }
