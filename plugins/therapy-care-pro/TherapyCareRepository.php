@@ -16,6 +16,32 @@ class TherapyCareRepository
         return $this->db->prefix($table);
     }
 
+    /* Hundeschule: Die Physio-Standardkategorien (Migration 001) sind bei Trainern
+       ausgeblendet – samt ihrer Einträge. Therapeuten sehen alles wie bisher. */
+    private const PHYSIO_DEFAULT_CATEGORIES = ['Gangbild', 'Beweglichkeit', 'Schmerzreaktion', 'Muskelspannung', 'Belastbarkeit', 'Allgemeinzustand'];
+    private ?bool $isTrainer = null;
+
+    public function isTrainerPractice(): bool
+    {
+        if ($this->isTrainer === null) {
+            try {
+                $v = $this->db->fetchColumn("SELECT `value` FROM `{$this->t('settings')}` WHERE `key` = 'practice_type' LIMIT 1");
+                $this->isTrainer = ($v === 'trainer');
+            } catch (\Throwable) {
+                $this->isTrainer = false;
+            }
+        }
+        return $this->isTrainer;
+    }
+
+    /** SQL-Zusatz „AND alias.name NOT IN (…)" – nur bei Trainern, sonst leer. */
+    private function trainerCategoryFilter(string $alias): string
+    {
+        if (!$this->isTrainerPractice()) return '';
+        $names = implode(',', array_map(fn($n) => "'" . $n . "'", self::PHYSIO_DEFAULT_CATEGORIES));
+        return " AND {$alias}.name NOT IN ({$names})";
+    }
+
     /* ══════════════════════════════════════════════════════════
        MODULE 1 — PROGRESS TRACKING
     ══════════════════════════════════════════════════════════ */
@@ -23,14 +49,14 @@ class TherapyCareRepository
     public function getAllProgressCategories(): array
     {
         return $this->db->fetchAll(
-            "SELECT * FROM `{$this->t('tcp_progress_categories')}` ORDER BY sort_order ASC, name ASC"
+            "SELECT * FROM `{$this->t('tcp_progress_categories')}` c WHERE 1=1" . $this->trainerCategoryFilter('c') . " ORDER BY sort_order ASC, name ASC"
         );
     }
 
     public function getActiveProgressCategories(): array
     {
         return $this->db->fetchAll(
-            "SELECT * FROM `{$this->t('tcp_progress_categories')}` WHERE is_active = 1 ORDER BY sort_order ASC, name ASC"
+            "SELECT * FROM `{$this->t('tcp_progress_categories')}` c WHERE is_active = 1" . $this->trainerCategoryFilter('c') . " ORDER BY sort_order ASC, name ASC"
         );
     }
 
@@ -94,7 +120,7 @@ class TherapyCareRepository
                    FROM `'.$this->t('tcp_progress_entries').'` e
                    JOIN `'.$this->t('tcp_progress_categories').'` c ON c.id = e.category_id
                    LEFT JOIN `'.$this->t('users').'` u ON u.id = e.recorded_by
-                   WHERE e.patient_id = ?';
+                   WHERE e.patient_id = ?' . $this->trainerCategoryFilter('c');
         $params = [$patientId];
         if ($dateFrom) { $sql .= ' AND e.entry_date >= ?'; $params[] = $dateFrom; }
         if ($dateTo)   { $sql .= ' AND e.entry_date <= ?'; $params[] = $dateTo;   }
@@ -122,7 +148,7 @@ class TherapyCareRepository
              JOIN `{$this->t('tcp_progress_categories')}` c ON c.id = e.category_id
              WHERE e.id IN (
                  SELECT MAX(id) FROM `{$this->t('tcp_progress_entries')}` WHERE patient_id = ? GROUP BY category_id
-             )
+             )" . $this->trainerCategoryFilter('c') . "
              ORDER BY c.sort_order ASC",
             [$patientId]
         );
