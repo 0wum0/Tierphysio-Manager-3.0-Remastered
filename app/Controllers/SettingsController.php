@@ -187,7 +187,7 @@ class SettingsController extends Controller
             'birthday_mail_enabled',
             'course_reminder_token', // 24h-Kurs-Erinnerungs-Cron — /kurse/cron/erinnerungen?token=...
             'google_client_id', 'google_client_secret', 'google_redirect_uri',
-            'practice_type',
+            /* 'practice_type' bewusst NICHT erlaubt: Betriebsart ändert nur der SaaS-Admin (Masterplan Phase 2). */
             'gdpr_text',
             'platform_analytics_optout', // Widerspruch gegen Plattform-Umsatzauswertung (SaaS-Admin)
         ];
@@ -389,7 +389,7 @@ class SettingsController extends Controller
     }
 
     /**
-     * Forced Sync / Repair: Resets version to 0 and re-runs all migrations.
+     * Sichere Reparatur: ausstehende Migrationen + additive Ergänzung fehlender Strukturen (kein Versions-Reset).
      */
     public function repairMigrations(array $params = []): void
     {

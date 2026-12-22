@@ -45,9 +45,19 @@ SaaS Admin → /admin/tenants/{id} → "Migrieren"
 SaaS Admin → /admin/tenants/{id} → "Reparieren"
 → DataMigrationController::repairDatabase()
 → MigrationService::forceSyncTenant($prefix)
-→ Löscht {prefix}migrations Einträge + setzt db_version=0
-→ Führt ALLE Migrationen neu aus (idempotent)
+→ SEIT 2026-12-22 SICHER: KEIN Zurücksetzen der Version mehr (früher: alle Migrationen inkl. Daten-UPDATEs erneut!)
+→ migrateTenant() (nur ausstehende) + additiveRepair() (nur CREATE TABLE IF NOT EXISTS / ADD COLUMN/INDEX)
+→ Verweigert, wenn Kerntabellen fehlen (keine leere Ersatz-DB) · GET_LOCK je Mandant · Protokoll schema_repair_log
 ```
+
+### Datenbank-Status (seit 2026-12-22)
+```
+SaaS Admin → System → „Datenbank-Status" (/admin/datenbank)
+→ SchemaStatusController: Zustand/Version/ausstehend/letzte Reparatur je Mandant, Protokoll, Backup-Hinweis
+→ POST /admin/datenbank/{id}/migrieren · /admin/datenbank/{id}/reparieren · /admin/datenbank/alle-migrieren
+```
+Praxis-App: `Application::trySelfHealSchema()` (1054/1146, max. 1×/10 min) und Einstellungen-Reparatur schreiben ebenfalls
+in `schema_repair_log` (Quelle `app`). Regeln: nur additiv, nie Daten, nie MODIFY/DROP/FK. Siehe [[12-roadmap/connect-tierarzt-masterplan]].
 
 ### Batch alle Tenants
 ```

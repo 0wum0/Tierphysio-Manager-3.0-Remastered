@@ -606,7 +606,19 @@ class Application
             }
             @touch($lockFile);
 
-            $fixed = (new \App\Services\MigrationService($db))->repairSchema();
+            $mig   = new \App\Services\MigrationService($db);
+            $core  = $mig->coreState();
+            $fixed = $core === 'ok' ? $mig->repairSchema() : 0;
+            try {
+                if ($this->container->has(\App\Core\Config::class)) {
+                    \App\Services\SchemaRepairLog::write(
+                        $this->container->get(\App\Core\Config::class), $prefix, 'reactive',
+                        $core !== 'ok' ? 'refused' : ($fixed > 0 ? 'ok' : 'nothing'),
+                        ['code' => $errno, 'fixed' => $fixed,
+                         'message' => $core !== 'ok' ? 'Kerntabellen fehlen/nicht erreichbar – nichts angelegt' : $e->getMessage()]
+                    );
+                }
+            } catch (\Throwable) {}
             @file_put_contents(
                 $this->rootPath . '/storage/logs/migrations.log',
                 '[' . date('Y-m-d H:i:s') . '] tenant=' . $prefix . ' self-heal after ' . $errno

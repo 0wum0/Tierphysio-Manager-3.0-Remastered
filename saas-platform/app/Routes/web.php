@@ -90,6 +90,12 @@ $router->post('/admin/tenants/fix-storage',     [TenantController::class, 'fixSt
 $router->get('/admin/tenants/{id}/health-api',  [TenantController::class, 'healthApi']);
 $router->get('/admin/tenants/{id}/activity',    [TenantController::class, 'activityLog']);
 $router->post('/admin/tenants/{id}/features',   [TenantController::class, 'setFeature']);
+$router->get('/admin/datenbank',                     [\Saas\Controllers\SchemaStatusController::class, 'index']);
+$router->post('/admin/datenbank/alle-migrieren',     [\Saas\Controllers\SchemaStatusController::class, 'migrateAll']);
+$router->post('/admin/datenbank/{id}/migrieren',     [\Saas\Controllers\SchemaStatusController::class, 'migrate']);
+$router->post('/admin/datenbank/{id}/reparieren',    [\Saas\Controllers\SchemaStatusController::class, 'repair']);
+$router->get('/admin/tenants/{id}/practice-type/impact', [TenantController::class, 'practiceTypeImpact']);
+$router->post('/admin/tenants/{id}/practice-type',       [TenantController::class, 'changePracticeType']);
 
 // ── Feature-Gating (zentrale Steuerung aller Praxis-Funktionen) ────────────
 $router->get ('/admin/features',                        [FeaturesController::class, 'index']);

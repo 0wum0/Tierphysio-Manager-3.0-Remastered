@@ -43,6 +43,8 @@
             <div class="pills">
                 <span class="tn-pill" style="--c:{{ sc }}"><i class="bi {{ statusIcon[tenant.status] ?? 'bi-circle' }}"></i>{{ statusDe[tenant.status] ?? tenant.status }}</span>
                 <span class="tn-plan"><i class="bi bi-box"></i>{{ tenant.plan_name ?? 'Kein Plan' }}</span>
+                {% set ptIco = {'therapeut':'bi-heart-pulse','trainer':'bi-trophy','tierarzt':'bi-hospital','connect_partner':'bi-diagram-3'} %}
+                {% if practice is defined and practice.type %}<a href="#tech" data-tab-link="tech" class="tn-pill text-decoration-none" style="--c:#0ea5e9" title="Praxisart"><i class="bi {{ ptIco[practice.type] ?? 'bi-briefcase' }}"></i>{{ practice.label }}</a>{% endif %}
                 {% if lifetime %}<span class="tn-pill" style="--c:#a78bfa"><i class="bi bi-infinity"></i>Lifetime-Lizenz</span>{% endif %}
                 {% if subscription and subscription.grandfathered_price %}<span class="tn-pill" style="--c:#22c55e"><i class="bi bi-lock-fill"></i>{{ subscription.grandfathered_price|number_format(2, ',', '.') }} € Sonderpreis</span>{% endif %}
                 {% if subscription and subscription.status and subscription.status not in ['active'] %}<span class="tn-pill" style="--c:{{ statusColor[subscription.status] ?? '#94a3b8' }}">Abo: {{ statusDe[subscription.status] ?? subscription.status }}</span>{% endif %}
@@ -455,6 +457,46 @@
 {# ═══════════ Technik ═══════════ #}
 <div class="tn-pane" data-pane="tech">
 <div class="row g-3">
+    {% if practice is defined %}
+    <div class="col-12">
+        <div class="tn-box" id="practiceTypeBox">
+            <div class="tn-box-h"><h3 style="--k:#0ea5e9"><i class="bi bi-briefcase"></i>Praxisart <span style="font-size:.74rem;color:var(--tp-tx-2);font-weight:600">bestimmt Oberfläche und Fachfunktionen · nur hier änderbar</span></h3></div>
+            <div class="tn-box-b">
+                {% if practice.error ?? false %}
+                <div class="text-danger small">Praxisart konnte nicht gelesen werden.</div>
+                {% else %}
+                <div class="row g-3">
+                    <div class="col-lg-6">
+                        <div class="tn-kv mb-3"><div><div class="k">Aktuell</div><div class="v fw-bold">{{ practice.label }} <span class="tn-mono" style="font-size:.72rem;color:var(--tp-tx-2)">({{ practice.type }})</span></div></div></div>
+                        <form method="POST" action="/admin/tenants/{{ tenant.id }}/practice-type" id="ptForm">
+                            {{ csrf_field()|raw }}
+                            <label class="form-label small fw-semibold" for="ptSelect">Neue Praxisart</label>
+                            <select class="form-select form-select-sm mb-2" name="practice_type" id="ptSelect">
+                                {% for k, l in practice.types %}
+                                <option value="{{ k }}" {{ k == practice.type ? 'selected' }} {{ k not in practice.released ? 'disabled' }}>{{ l }}{{ k not in practice.released ? ' – noch nicht freigegeben' }}</option>
+                                {% endfor %}
+                            </select>
+                            <label class="form-label small fw-semibold" for="ptReason">Grund (wird protokolliert)</label>
+                            <input class="form-control form-control-sm mb-2" name="reason" id="ptReason" maxlength="500" placeholder="z. B. Kunde hat bei der Buchung falsche Praxisart gewählt" required>
+                            <div id="ptImpact" class="small p-2 mb-2" style="display:none;border-radius:10px;background:var(--tp-amber-s, rgba(245,158,11,.12));border:1px solid rgba(245,158,11,.35)"></div>
+                            <label class="d-flex gap-2 align-items-start small mb-2" id="ptConfirmWrap" style="display:none !important"><input type="checkbox" name="confirm" value="1" id="ptConfirm" class="form-check-input mt-0"> Ich habe die Auswirkungen geprüft.</label>
+                            <button class="btn btn-sm btn-warning" id="ptSubmit" disabled><i class="bi bi-arrow-left-right me-1"></i>Praxisart ändern</button>
+                        </form>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="small fw-semibold mb-2">Änderungsprotokoll</div>
+                        {% for h in practice.history %}
+                        <div class="tn-sub mb-1" style="font-size:.78rem">{{ h.created_at|date('d.m.Y H:i') }} · {{ h.old_type ?: '–' }} → <b>{{ h.new_type }}</b> · {{ h.source == 'backfill' ? 'automatisch übernommen' : h.actor }}{% if h.reason and h.source != 'backfill' %} · „{{ h.reason }}“{% endif %}</div>
+                        {% else %}
+                        <div class="tn-sub" style="font-size:.78rem">Noch keine Änderungen.</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
     <div class="col-xl-6">
         <div class="tn-box">
             <div class="tn-box-h"><h3><i class="bi bi-hdd-stack"></i>Infrastruktur</h3></div>
@@ -676,4 +718,27 @@
     </form>
   </div>
 </div>
+
+<script>
+(function () {
+  var sel = document.getElementById('ptSelect'); if (!sel) return;
+  var cur = sel.value, box = document.getElementById('ptImpact'), wrap = document.getElementById('ptConfirmWrap'),
+      cb = document.getElementById('ptConfirm'), btn = document.getElementById('ptSubmit'), reason = document.getElementById('ptReason');
+  function upd() { btn.disabled = !(sel.value !== cur && cb.checked && reason.value.trim() !== ''); }
+  sel.addEventListener('change', function () {
+    cb.checked = false; upd();
+    if (sel.value === cur) { box.style.display = 'none'; wrap.style.setProperty('display', 'none', 'important'); return; }
+    box.style.display = 'block'; box.textContent = 'Auswirkungen werden geprüft …';
+    fetch('/admin/tenants/{{ tenant.id }}/practice-type/impact?type=' + encodeURIComponent(sel.value), { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        box.innerHTML = '';
+        (d.impact || [d.error || 'Fehler']).forEach(function (t) { var li = document.createElement('div'); li.textContent = '• ' + t; box.appendChild(li); });
+        wrap.style.setProperty('display', 'flex', 'important');
+      })
+      .catch(function () { box.textContent = 'Auswirkungen konnten nicht geladen werden.'; });
+  });
+  cb.addEventListener('change', upd); reason.addEventListener('input', upd);
+})();
+</script>
 {% endblock %}

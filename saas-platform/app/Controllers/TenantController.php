@@ -49,6 +49,78 @@ class TenantController extends Controller
         $this->auditLog = new ActivityLogRepository($this->db);
     }
 
+    /** Zentrale Praxisart + Änderungsprotokoll für die Detailseite (Masterplan Phase 2). */
+    private function practiceInfo(int $tenantId): array
+    {
+        try {
+            $svc = new \Saas\Services\PracticeTypeService($this->db);
+            $cur = $svc->get($tenantId);
+            return [
+                'type'     => $cur,
+                'label'    => \Saas\Services\PracticeTypeService::label($cur),
+                'types'    => \Saas\Services\PracticeTypeService::TYPES,
+                'released' => \Saas\Services\PracticeTypeService::RELEASED,
+                'history'  => $svc->history($tenantId),
+            ];
+        } catch (\Throwable $e) {
+            error_log('[TenantController] practiceInfo: ' . $e->getMessage());
+            return ['type' => null, 'label' => 'unbekannt', 'types' => [], 'released' => [], 'history' => [], 'error' => true];
+        }
+    }
+
+    /** GET /admin/tenants/{id}/practice-type/impact?type= — Auswirkungen anzeigen (JSON) */
+    public function practiceTypeImpact(array $params = []): void
+    {
+        $this->requireAuth();
+        $id = (int)($params['id'] ?? 0);
+        $type = (string)($_GET['type'] ?? '');
+        header('Content-Type: application/json; charset=utf-8');
+        try {
+            $svc = new \Saas\Services\PracticeTypeService($this->db);
+            echo json_encode(['ok' => true, 'current' => $svc->get($id), 'impact' => $svc->impact($id, $type)]);
+        } catch (\Throwable $e) {
+            http_response_code(400);
+            echo json_encode(['ok' => false, 'error' => 'Auswirkungen konnten nicht ermittelt werden.']);
+        }
+    }
+
+    /** POST /admin/tenants/{id}/practice-type — Praxisart ändern (nur SaaS-Admin, mit Grund + Protokoll) */
+    public function changePracticeType(array $params = []): void
+    {
+        $this->requireAuth();
+        $this->verifyCsrf();
+        $id = (int)($params['id'] ?? 0);
+        $tenant = $this->tenantRepo->find($id);
+        if (!$tenant) {
+            $this->notFound();
+            return;
+        }
+        if (($_POST['confirm'] ?? '') !== '1') {
+            $this->session->flash('error', 'Bitte die Auswirkungen bestätigen.');
+            $this->redirect('/admin/tenants/' . $id . '#tech');
+            return;
+        }
+        try {
+            $svc = new \Saas\Services\PracticeTypeService($this->db);
+            $r = $svc->change($id, (string)($_POST['practice_type'] ?? ''), $this->adminActor(), (string)($_POST['reason'] ?? ''));
+            if ($r['changed']) {
+                try { $this->cacheInvalidator->invalidateForTenant($id); } catch (\Throwable) {}
+                $this->auditLog->log('tenant.practice_type', $this->adminActor(), 'tenant', $id,
+                    ($tenant['practice_name'] ?? '') . ': ' . $r['old'] . ' → ' . $r['new']);
+                $this->session->flash('success', 'Praxisart geändert: ' . \Saas\Services\PracticeTypeService::label($r['old'])
+                    . ' → ' . \Saas\Services\PracticeTypeService::label($r['new']) . '. Es wurden keine Daten gelöscht.');
+            } else {
+                $this->session->flash('info', 'Die Praxisart war bereits so eingestellt.');
+            }
+        } catch (\InvalidArgumentException $e) {
+            $this->session->flash('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            error_log('[TenantController] changePracticeType: ' . $e->getMessage());
+            $this->session->flash('error', 'Die Praxisart konnte nicht geändert werden.');
+        }
+        $this->redirect('/admin/tenants/' . $id);
+    }
+
     private function adminActor(): string
     {
         return (string)($this->session->get('saas_user') ?? 'admin');
@@ -189,6 +261,7 @@ class TenantController extends Controller
             'flags'        => $flags,
             'sub_events'   => $subEvents,
             'support'      => $this->tenantSupport((int)$tenant['id']),
+            'practice'     => $this->practiceInfo((int)$tenant['id']),
             'usage'        => $prefix !== '' ? $this->tenantUsage($prefix) : [],
             'page_title'   => $tenant['practice_name'],
         ]);

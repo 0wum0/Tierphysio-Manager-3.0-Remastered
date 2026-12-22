@@ -135,11 +135,28 @@ class ServiceProvider
             if (!$files) return;
             sort($files);
 
+            /* Nur einmal je Mandant und Dateistand ausführen (früher: bei JEDER Anfrage). */
+            $stamp = md5(implode('|', array_map(fn($f) => basename($f) . ':' . filesize($f), $files)));
+            static $done = [];
+            if (isset($done[$prefix])) return;
+            $done[$prefix] = true;
+            try {
+                $seen = $db->fetchColumn("SELECT `value` FROM `{$prefix}settings` WHERE `key` = 'calendar_plugin_schema'");
+                if ($seen === $stamp) return;
+            } catch (\Throwable) {
+                /* settings nicht lesbar → wie bisher ausführen (nur additive Statements, s. u.) */
+            }
+
             foreach ($files as $file) {
                 $sql        = file_get_contents($file);
                 $sql        = $this->applyPrefixToSql($sql, $prefix);
                 $statements = array_filter(array_map('trim', explode(';', $sql)));
                 foreach ($statements as $stmt) {
+                    /* Sicherheitsnetz: aus Plugin-Migrationen niemals Daten ändern/löschen */
+                    $bare = trim((string)preg_replace('/^(\s*--[^\n]*\n)+/', '', $stmt));
+                    if (preg_match('/^(UPDATE|DELETE|TRUNCATE|DROP|REPLACE)\b/i', $bare)) {
+                        continue;
+                    }
                     if (!empty($stmt)) {
                         try {
                             $db->execute($stmt);
@@ -149,6 +166,13 @@ class ServiceProvider
                     }
                 }
             }
+            try {
+                $db->execute(
+                    "INSERT INTO `{$prefix}settings` (`key`, `value`) VALUES ('calendar_plugin_schema', ?)
+                     ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+                    [$stamp]
+                );
+            } catch (\Throwable) {}
         } catch (\Throwable $e) {
             error_log('[Calendar runMigrations] ' . $e->getMessage());
         }

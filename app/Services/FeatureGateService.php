@@ -301,6 +301,56 @@ class FeatureGateService
      * Synchronisiert die Feature-Map aus der SaaS-DB und persistiert sie lokal.
      * Gibt die frisch synchronisierte Map zurück oder null bei Fehler.
      */
+    /** Praxisarten, die die App kennt. Unbekannte Werte aus der Zentrale werden ignoriert. */
+    private const KNOWN_PRACTICE_TYPES = ['therapeut', 'trainer', 'tierarzt', 'connect_partner'];
+
+    /**
+     * Gleicht die Praxisart mit `tenants.practice_type` (SaaS) ab:
+     *  - Zentrale gesetzt + abweichend → lokale Einstellung wird überschrieben (SaaS ist Quelle der Wahrheit).
+     *  - Zentrale leer → lokale (bisherige) Praxisart wird einmalig nach oben gemeldet, nur wenn dort weiterhin leer.
+     * Fehlt die Spalte (SaaS-Migration noch nicht gelaufen) → nichts tun. Fehler brechen den Sync nie ab.
+     */
+    private function syncPracticeType(\PDO $pdo, int $tenantId): void
+    {
+        try {
+            $st = $pdo->prepare("SELECT practice_type FROM tenants WHERE id = ?");
+            $st->execute([$tenantId]);
+            $central = strtolower(trim((string)($st->fetchColumn() ?: '')));
+        } catch (\Throwable) {
+            return; // Spalte fehlt → alter Zustand, lokale Einstellung bleibt maßgeblich
+        }
+        try {
+            $table = $this->db->prefix('settings');
+            $local = strtolower(trim((string)($this->db->safeFetchColumn(
+                "SELECT `value` FROM `{$table}` WHERE `key` = ?", ['practice_type']
+            ) ?? '')));
+
+            if ($central !== '' && in_array($central, self::KNOWN_PRACTICE_TYPES, true)) {
+                if ($central !== $local) {
+                    $this->db->execute(
+                        "INSERT INTO `{$table}` (`key`, `value`) VALUES ('practice_type', ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)",
+                        [$central]
+                    );
+                    $this->practiceTypeCache = $central;
+                }
+                return;
+            }
+            if ($central === '') {
+                $up = in_array($local, self::KNOWN_PRACTICE_TYPES, true) ? $local : 'therapeut';
+                $u = $pdo->prepare("UPDATE tenants SET practice_type = ? WHERE id = ? AND (practice_type IS NULL OR practice_type = '')");
+                $u->execute([$up, $tenantId]);
+                if ($u->rowCount() > 0) {
+                    try {
+                        $pdo->prepare("INSERT INTO practice_type_changes (tenant_id, old_type, new_type, source, actor, reason) VALUES (?, NULL, ?, 'backfill', 'praxis-app', 'Übernahme der bisherigen Einstellung')")
+                            ->execute([$tenantId, $up]);
+                    } catch (\Throwable) {} // Protokolltabelle evtl. noch nicht angelegt
+                }
+            }
+        } catch (\Throwable $e) {
+            error_log('[FeatureGateService] syncPracticeType: ' . $e->getMessage());
+        }
+    }
+
     public function syncFromSaas(): ?array
     {
         $saasDb = $this->config->get('saas_db.database', '');
@@ -342,6 +392,11 @@ class FeatureGateService
             $slimPrefix = rtrim($prefix, '_');
             $stmt->execute([$prefix, $slimPrefix]);
             $tenant = $stmt->fetch();
+
+            /* 1b. Zentrale Praxisart übernehmen (Masterplan Phase 2) — unabhängig vom Feature-Teil */
+            if ($tenant) {
+                $this->syncPracticeType($pdo, (int)$tenant['id']);
+            }
 
             /* 2. Globale Kill-Switches + required_plan pro Feature */
             $flagsByKey = [];

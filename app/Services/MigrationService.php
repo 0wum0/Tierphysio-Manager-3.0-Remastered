@@ -49,11 +49,33 @@ class MigrationService
 
     public function forceSync(): array
     {
-        // 1. Reset version to 0 to make all migrations "pending"
-        $this->setVersion(0);
-        
-        // 2. Run all migrations (our engine handles IF NOT EXISTS/IGNORE)
-        return $this->runPending();
+        /* SICHER (Masterplan Phase 2): früher Version auf 0 + ALLE Migrationen erneut, inkl. Daten-UPDATEs
+         * (z. B. 045: Termin-Erinnerungen 60 min → 1 Tag). Jetzt: nur ausstehende Migrationen und danach
+         * rein additive Ergänzung fehlender Tabellen/Spalten/Indizes. */
+        $ran   = $this->runPending();
+        $fixed = $this->repairSchema();
+        if ($fixed > 0) {
+            $ran[] = "Schema ergänzt: {$fixed} fehlende Objekte";
+        }
+        return $ran;
+    }
+
+    /** 'ok' | 'missing' (Kerntabellen fehlen) | 'unreachable' (DB-/Rechtefehler) */
+    public function coreState(): string
+    {
+        $p = $this->db->getPrefix();
+        if ($p === '') {
+            return 'missing';
+        }
+        try {
+            $n = (int)$this->db->fetchColumn(
+                "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?, ?)",
+                [$p . 'users', $p . 'settings']
+            );
+            return $n === 2 ? 'ok' : 'missing';
+        } catch (\Throwable) {
+            return 'unreachable';
+        }
     }
 
     public function getPendingMigrations(): array
@@ -334,6 +356,28 @@ class MigrationService
         if ($this->db->getPrefix() === '') {
             return 0;
         }
+        /* Keine leere Ersatzdatenbank: fehlen die Kerntabellen eines Mandanten, wird nichts angelegt. */
+        if ($this->coreState() !== 'ok') {
+            error_log('[MigrationService] repairSchema verweigert: Kerntabellen fehlen/nicht erreichbar für ' . $this->db->getPrefix());
+            return 0;
+        }
+        $lock = 'tp_schema_' . substr(md5($this->db->getPrefix()), 0, 24);
+        try {
+            if ((int)$this->db->fetchColumn("SELECT GET_LOCK(?, 5)", [$lock]) !== 1) {
+                return 0; // läuft bereits in einem anderen Prozess
+            }
+        } catch (\Throwable) {
+            return 0;
+        }
+        try {
+            return $this->repairSchemaLocked();
+        } finally {
+            try { $this->db->fetchColumn("SELECT RELEASE_LOCK(?)", [$lock]); } catch (\Throwable) {}
+        }
+    }
+
+    private function repairSchemaLocked(): int
+    {
         $before  = $this->schemaFingerprint();
         $applied = 0;
         /* Basis-Schema neuer Tenants (Stand 023) + alle Migrationen */
@@ -360,6 +404,12 @@ class MigrationService
                         $stmt = preg_replace('/^CREATE\s+TABLE\b/i', 'CREATE TABLE IF NOT EXISTS', $stmt);
                     }
                     $applied += $this->tryRepair($stmt);
+                    /* Tabelle bestand schon: im CREATE definierte, aber fehlende Spalten ergänzen */
+                    if ($cc = $this->columnClausesFromCreate($stmt)) {
+                        foreach ($cc[1] as $clause) {
+                            $applied += $this->tryRepair("ALTER TABLE {$cc[0]} {$clause}");
+                        }
+                    }
                     continue;
                 }
                 if (!preg_match('/^ALTER\s+TABLE\s+(`[^`]+`|\S+)\s+(.*)$/is', $stmt, $m)) {
@@ -424,6 +474,44 @@ class MigrationService
     }
 
     /** Trennt an Kommas auf oberster Ebene (nicht in Klammern/Strings). */
+    /**
+     * Spalten-Definitionen eines CREATE TABLE als "ADD COLUMN IF NOT EXISTS …"-Klauseln.
+     * Ausgelassen: Schlüssel/Indizes/Constraints, AUTO_INCREMENT- und PRIMARY-KEY-Spalten.
+     * So werden Spalten, die nur im ursprünglichen CREATE TABLE stehen, bei bestehender Tabelle ergänzt.
+     * @return array{0:string,1:string[]}|null [Tabelle, Klauseln]
+     */
+    private function columnClausesFromCreate(string $stmt): ?array
+    {
+        if (!preg_match('/^CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+(`[^`]+`|[\w]+)\s*\(/i', $stmt, $m, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+        $start = $m[0][1] + strlen($m[0][0]);
+        $depth = 1; $q = ''; $end = -1; $len = strlen($stmt);
+        for ($i = $start; $i < $len; $i++) {
+            $c = $stmt[$i];
+            if ($q !== '') { if ($c === $q) { $q = ''; } continue; }
+            if ($c === "'" || $c === '"' || $c === '`') { $q = $c; continue; }
+            if ($c === '(') { $depth++; }
+            if ($c === ')') { $depth--; if ($depth === 0) { $end = $i; break; } }
+        }
+        if ($end < 0) {
+            return null;
+        }
+        $out = [];
+        foreach ($this->splitTopLevel(substr($stmt, $start, $end - $start)) as $def) {
+            $def = trim($def);
+            if ($def === '' || !preg_match('/^`?([A-Za-z_][\w]*)`?\s+\w/', $def, $cm)) {
+                continue;
+            }
+            if (preg_match('/^(PRIMARY|UNIQUE|KEY|INDEX|CONSTRAINT|FOREIGN|FULLTEXT|SPATIAL|CHECK|PERIOD)\b/i', $def)
+                || preg_match('/\bAUTO_INCREMENT\b|\bPRIMARY\s+KEY\b|\bREFERENCES\b|\bUNIQUE\b/i', $def)) {
+                continue;
+            }
+            $out[] = 'ADD COLUMN IF NOT EXISTS ' . $def;
+        }
+        return [$m[1][0], $out];
+    }
+
     private function splitTopLevel(string $s): array
     {
         $parts = [];

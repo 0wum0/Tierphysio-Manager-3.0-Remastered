@@ -658,8 +658,10 @@ class DataMigrationController extends Controller
                 $skippedCount += count($fileReport['skipped'] ?? []);
             }
 
-            $msg = "Datenbank für '{$tenant['practice_name']}' erfolgreich repariert (v{$result['to']}). ";
-            $msg .= "Ergebnis: {$appliedCount} Statements ausgeführt, {$skippedCount} übersprungen (bereits vorhanden).";
+            $msg = "Datenbank für '{$tenant['practice_name']}' sicher geprüft (v{$result['to']}): "
+                 . (int)($result['ran_count'] ?? 0) . " ausstehende Migration(en) nachgezogen, "
+                 . (int)($result['repaired'] ?? 0) . " fehlende Tabellen/Spalten/Indizes ergänzt. "
+                 . "Bestehende Daten wurden nicht verändert.";
             
             $this->session->flash('success', $msg);
         } else {

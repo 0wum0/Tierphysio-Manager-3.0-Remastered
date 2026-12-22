@@ -45,8 +45,24 @@ class TenantProvisioningService
 
         // Pre-compute identifiers
         $uuid        = Uuid::uuid4()->toString();
-        $tid         = $this->generateTid($data['practice_name']);
-        $tablePrefix = substr('t_' . preg_replace('/[^a-z0-9]/', '_', $tid) . '_', 0, 48);
+        /* Sicherheitsregel (Masterplan Phase 2): niemals ein Präfix verwenden, das schon Tabellen
+         * oder einen Mandanten hat — sonst würde das Aufräumen bei einem Fehler fremde Daten löschen. */
+        $tid = '';
+        $tablePrefix = '';
+        for ($try = 0; $try < 8; $try++) {
+            $tid         = $this->generateTid($data['practice_name']);
+            $tablePrefix = substr('t_' . preg_replace('/[^a-z0-9]/', '_', $tid) . '_', 0, 48);
+            if (!$this->prefixInUse($tablePrefix)) {
+                break;
+            }
+            $tablePrefix = '';
+        }
+        if ($tablePrefix === '') {
+            throw new \RuntimeException('Es konnte keine freie Mandantenkennung erzeugt werden. Bitte erneut versuchen.');
+        }
+        $practiceTypeIn = \Saas\Services\PracticeTypeService::normalizeBookable((string)($data['practice_type'] ?? ''));
+        /* DDL (Spalte tenants.practice_type) VOR der Transaktion — DDL würde sie sonst implizit committen */
+        try { (new \Saas\Services\PracticeTypeService($this->db))->ensureSchema(); } catch (\Throwable) {}
         $adminPassword = $data['admin_password'] ?? bin2hex(random_bytes(8));
 
         // Step 1: DDL — create prefixed tables BEFORE opening a transaction.
@@ -55,7 +71,7 @@ class TenantProvisioningService
 
         // Step 2: All DML inside a transaction (tenant record, admin user, subscription, license).
         try {
-            return $this->db->transaction(function (Database $db) use ($data, $plan, $uuid, $tid, $tablePrefix, $adminPassword): array {
+            return $this->db->transaction(function (Database $db) use ($data, $plan, $uuid, $tid, $tablePrefix, $adminPassword, $practiceTypeIn): array {
 
                 $passwordHash = password_hash($adminPassword, PASSWORD_BCRYPT, ['cost' => 12]);
                 $trialDays    = max(1, (int)($plan['trial_days'] ?? 14));
@@ -89,9 +105,14 @@ class TenantProvisioningService
                     $adminPassword
                 );
                 // Save practice_type setting for this tenant
-                $practiceType = in_array($data['practice_type'] ?? '', ['therapeut', 'trainer'], true)
-                    ? $data['practice_type'] : 'therapeut';
+                $practiceType = $practiceTypeIn;
                 $this->saveTenantSetting($tablePrefix, 'practice_type', $practiceType);
+                /* Zentrale Quelle der Wahrheit (tenants.practice_type) — best effort, Spalte wird bei Bedarf ergänzt */
+                try {
+                    $db->execute("UPDATE tenants SET practice_type = ? WHERE id = ?", [$practiceType, $tenantId]);
+                } catch (\Throwable $e) {
+                    error_log('[TenantProvisioning] practice_type central: ' . $e->getMessage());
+                }
                 $this->tenantRepo->setAdminCreated($tenantId);
                 $this->tenantRepo->setStatus($tenantId, 'trial');
 
@@ -250,6 +271,20 @@ class TenantProvisioningService
     /**
      * Generate a short, URL-safe tenant identifier from the practice name.
      */
+    /** True, wenn für das Präfix schon ein Mandant oder irgendeine Tabelle existiert. */
+    private function prefixInUse(string $prefix): bool
+    {
+        $slim = rtrim($prefix, '_');
+        if ((int)$this->db->fetchColumn("SELECT COUNT(*) FROM tenants WHERE db_name = ? OR db_name = ?", [$prefix, $slim]) > 0) {
+            return true;
+        }
+        $like = str_replace(['\\', '_', '%'], ['\\\\', '\\_', '\\%'], $prefix) . '%';
+        return (int)$this->db->fetchColumn(
+            "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE ?",
+            [$like]
+        ) > 0;
+    }
+
     private function generateTid(string $practiceName): string
     {
         $base = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $practiceName));
@@ -348,7 +383,9 @@ class TenantProvisioningService
             sort($files);
 
             foreach ($files as $file) {
-                $sql = (string)file_get_contents($file);
+                // Platzhalter zuerst ersetzen (sonst entstehen Tabellen wie "t_xxx_{PREFIX}owner_portal_messages")
+                $sql = str_replace(['{{prefix}}', '{{ prefix }}', '{{PREFIX}}', '{{ PREFIX }}', '{PREFIX}', '{prefix}'], $prefix,
+                    (string)file_get_contents($file));
 
                 $addPrefix = function($name) use ($prefix) {
                     // Skip global tables

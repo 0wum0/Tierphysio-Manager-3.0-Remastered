@@ -7,7 +7,40 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 
 ## Status
 - Phase 1 (Bestandsanalyse): **erledigt** 2026-12-22 (dieses Dokument).
-- Phasen 2–9: offen. Nichts davon ist umgesetzt.
+- Phase 2 (Praxisart zentral + sicheres Self-Healing + Datenbank-Status): **erledigt** 2026-12-22, Details unten.
+- Phasen 3–9: offen.
+
+### Verbindliche Entscheidungen des Inhabers (Folgeprompt 2026-12-22)
+1. Praxisart (auch therapeut↔trainer) ändert **nur der SaaS-Admin** – bei Buchung gesetzt, später nur mit Auswirkungsprüfung + Protokoll. Bestehende Mandanten behalten ihren Typ, keine Datenlöschung.
+2. Benutzerlimits nur für neue Tierarzt-Tarife (Basic 4 / Pro 6 / Ultra 20). Bestehende Limits bleiben, niemand wird gesperrt. Connect in allen regulären Tarifen kostenlos; Partner-Rolle separat eingeschränkt.
+3. Reihenfolge: Self-Healing/Praxisart → SaaS-Admin/Verkauf/Tarife → Connect inkl. Befundaustausch → Tierarzt-Module → Apps/Abschluss.
+4. GOT nur aus amtlicher Quelle (gesetze-im-internet.de/got_2022), versionierter Import mit Validierung; historische Rechnungen unveränderlich. Rezepte/Bescheinigungen/Arzneimittel/Schweigepflicht erst nach fachlich-rechtlicher Prüfung produktiv.
+5. Abnahmetest Connect: bestehender Therapie-Basic-Tarif ohne Vollportal + kostenloser Tierarzt-Partner + fiktiver Halter tauschen PDF-Befunde in beide Richtungen nach fallbezogener Freigabe; nach Widerruf alles gesperrt.
+
+## Phase 2 – Ergebnis (2026-12-22)
+### 2a Praxisart zentral
+- `tenants.practice_type` (SaaS-Migration `007_tenants_practice_type.sql`, additiv) + Tabelle `practice_type_changes` (Protokoll). Service `saas-platform/app/Services/PracticeTypeService.php` (TYPES therapeut/trainer/tierarzt/connect_partner, freigegeben nur therapeut/trainer).
+- SaaS-Admin Praxis-Detail → Reiter Technik → „Praxisart": Auswirkungsprüfung (zählt Hundeschul-Daten/Tiere, löscht nichts), Pflicht-Begründung + Bestätigung, Audit-Log `tenant.practice_type`, Cache-Invalidierung.
+- Praxis-App: Einstellungen zeigen die Praxisart nur noch an (Änderung „über den Support"); `practice_type` aus der Settings-Whitelist entfernt. `FeatureGateService::syncPracticeType()` übernimmt den zentralen Wert; ist er leer, meldet die App ihren lokalen Wert einmalig hoch (Backfill, protokolliert).
+- Provisionierung: freies Präfix wird geprüft (`prefixInUse`), sonst hätte ein fehlgeschlagenes Anlegen fremde Tabellen gelöscht; `ensureSchema()` vor der Transaktion (DDL committet implizit).
+### 2b Sicheres Self-Healing
+- **Gefährliches Verhalten entfernt:** „Reparieren" (SaaS `forceSyncTenant`, Notfall-Reparatur aller Mandanten, Praxis-App `forceSync`) leerte früher die Versionsführung und führte ALLE Migrationen erneut aus – inkl. Daten-UPDATEs (z. B. 045: Termin-Erinnerungen 60 min → 1 Tag). Jetzt: nur ausstehende Migrationen + **rein additive** Ergänzung (CREATE TABLE IF NOT EXISTS, ADD COLUMN/INDEX; nie MODIFY/DROP/FK/Daten).
+- Fehlende Spalten aus dem ursprünglichen `CREATE TABLE` werden jetzt ebenfalls ergänzt (vorher nur Spalten aus `ALTER … ADD`).
+- **Keine leere Ersatz-DB:** fehlen Kerntabellen (`users`/`settings`) eines Mandanten → Verweigerung + Protokoll „Backup prüfen". Nicht erreichbare DB wird als „nicht erreichbar" erkannt, nicht als Schemafehler.
+- **Sperre gegen Parallelität:** `GET_LOCK('tp_schema_'+md5(prefix))` gemeinsam für SaaS und Praxis-App.
+- **Protokoll:** Tabelle `schema_repair_log` (SaaS-Migration `008`), Quellen `saas`/`app`, Aktionen migrate/safe_repair/reactive, Status ok/nothing/error/refused, Meldungen ohne Werte/Passwörter (`SchemaRepairLog::clean`).
+- **Admin-Seite** `/admin/datenbank` („Datenbank-Status", Menü System): je Mandant Praxisart, Präfix, Zustand, Version + ausstehend, letzte Reparatur; Knöpfe „Migrieren" / „Prüfen & ergänzen" / „Alle ausstehenden nachziehen" (CSRF, Audit-Log); Protokoll der letzten 40 Läufe; ehrlicher Backup-Hinweis (keine eigenen Backups, Hostinger-Backups nicht geprüft).
+- **Mitbehobene Alt-Fehler** (siehe [[10-bugs/known-bugs]]): Präfix-Maskierung bis Dateiende in SaaS-Migrationen; `{PREFIX}`-Platzhalter in Plugin-Migrationen bei Neuanlage; Kalender-Plugin setzte bei jeder Anfrage 1-Stunden-Erinnerungen auf 24 h zurück.
+### Tests (tatsächliche Ergebnisse, lokal, getrennte Test-DB/Test-Präfixe)
+- Self-Healing (eigene Test-DB `schematest`): 22/22 – fehlender Mandant ⇒ nichts angelegt; fehlende Spalte/Tabelle ergänzt; Kundendaten (Erinnerung 60 min) unverändert; Migrationsprotokoll/Version unverändert; idempotent; Sperre blockiert Parallellauf; unterbrochene Migration fortgesetzt; Kerntabelle fehlt ⇒ verweigert; Verbindungsabbruch ⇒ „nicht erreichbar"; Protokoll ohne Inhalte; fremder Mandant unberührt; keine globalen Tabellen ohne Präfix.
+- Praxis-App + Admin (Browser): 19/19 – reaktive Heilung + Protokoll + Drosselung, Termin unverändert, Admin-Seite, „Prüfen & ergänzen" an Test-Mandant, Kerntabellen fehlen ⇒ „manuell prüfen", direkter POST legt nichts an, ohne CSRF keine Aktion.
+- Praxisart: 22/22, Provisionierung 7/7, Präfix-Funktion 2/2 (+ alle SaaS-Migrationsdateien geprüft).
+- Regression: CI 10/10, Hundeschule 8/8, Therapeut-Portal 5/5, Therapeut-Seiten 8/8, Portal-Kurse/Einwilligungen 7/7, Support-Direktnachricht 7/7.
+- Nicht getestet: Live-Datenbank (wird nur additiv berührt), echte Hostinger-Backups, sql_mode der Live-DB.
+### Offen aus Phase 2
+- Live: verwaiste Tabellen ohne Präfix (`appointments`, `users` …) bzw. `t_xxx_{PREFIX}…` aus den Alt-Fehlern **nicht löschen** – nur nach Rücksprache/Backup aufräumen.
+- `google-calendar-sync`-Plugin führt seine Migrationen bei jeder Anfrage ohne Präfix aus (trifft nur globale Tabellen, keine Praxisdaten) → auf versionierten `PluginMigrationService` umstellen.
+- Zwei getrennte Migrationsreihen (Praxis-App `migrations/` 082 vs. SaaS `saas-platform/migrations/` 074) mit eigener Versionsführung → langfristig zusammenführen.
 
 ## Phase 1 – Bestandsanalyse (Ergebnis)
 

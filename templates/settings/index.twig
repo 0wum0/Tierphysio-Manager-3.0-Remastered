@@ -196,24 +196,21 @@ document.querySelectorAll('[data-ds-copy]').forEach(function (b) {
                 <svg width="15" height="15" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 Betriebsart
             </h3>
-            <p class="text-muted" style="font-size:0.82rem;margin-bottom:1rem;">Wähle ob du eine Tierphysio-Praxis oder eine Hundeschule betreibst. Die gesamte App passt Begriffe und Ansichten entsprechend an.</p>
-            <div class="form-grid form-grid-2">
-                <label class="glass-card" style="cursor:pointer;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;border:2px solid {% if (settings.practice_type ?? 'therapeut') == 'therapeut' %}var(--primary){% else %}var(--glass-border){% endif %};" onclick="selectPracticeType('therapeut')">
-                    <input type="radio" name="practice_type" value="therapeut" {% if (settings.practice_type ?? 'therapeut') == 'therapeut' %}checked{% endif %} style="accent-color:var(--primary);">
-                    <div>
-                        <div style="font-weight:600;font-size:0.9rem;">🏥 Tierphysiotherapie</div>
-                        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Praxis · Patienten · Besitzer · Behandlungen</div>
-                    </div>
-                </label>
-                <label class="glass-card" style="cursor:pointer;padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;border:2px solid {% if (settings.practice_type ?? 'therapeut') == 'trainer' %}var(--primary){% else %}var(--glass-border){% endif %};" onclick="selectPracticeType('trainer')">
-                    <input type="radio" name="practice_type" value="trainer" {% if (settings.practice_type ?? 'therapeut') == 'trainer' %}checked{% endif %} style="accent-color:var(--primary);">
-                    <div>
-                        <div style="font-weight:600;font-size:0.9rem;">🐕 Hundeschule / Training</div>
-                        <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">Schule · Hunde · Halter · Trainingseinheiten</div>
-                    </div>
-                </label>
+            {% set ptLabels = {
+                'therapeut':       ['🏥', 'Tierphysiotherapie / Therapie', 'Praxis · Patienten · Besitzer · Behandlungen'],
+                'trainer':         ['🐕', 'Hundeschule / Training', 'Schule · Hunde · Halter · Trainingseinheiten'],
+                'tierarzt':        ['🩺', 'Tierarztpraxis / Tierklinik', 'Veterinärmedizinische Praxis'],
+                'connect_partner': ['🔗', 'TheraPano Connect Partner', 'Kostenloser Netzwerkzugang']
+            } %}
+            {% set ptCur = ptLabels[settings.practice_type ?? 'therapeut'] ?? ptLabels['therapeut'] %}
+            <div class="glass-card" style="padding:1rem 1.25rem;display:flex;align-items:center;gap:0.75rem;border:2px solid var(--primary);" data-practice-type="{{ settings.practice_type ?? 'therapeut' }}">
+                <div style="font-size:1.4rem;line-height:1">{{ ptCur[0] }}</div>
+                <div>
+                    <div style="font-weight:600;font-size:0.9rem;">{{ ptCur[1] }}</div>
+                    <div style="font-size:0.78rem;color:var(--text-muted);margin-top:2px;">{{ ptCur[2] }}</div>
+                </div>
             </div>
-            <p class="text-muted" style="font-size:0.75rem;margin-top:0.75rem;">⚠️ Nach dem Speichern wird die Seite neu geladen damit alle Bezeichnungen aktualisiert werden.</p>
+            <p class="text-muted" style="font-size:0.78rem;margin-top:0.75rem;">Die Betriebsart wurde bei der Buchung festgelegt. Eine Änderung ist nur über den TheraPano-Support möglich, weil sich dabei Oberfläche, Funktionen und Tarif ändern. Schreib uns einfach über den Support-Knopf.</p>
         </div>
         <div class="flex justify-end mt-3">
             <button type="submit" class="btn btn-primary">
@@ -2399,20 +2396,6 @@ function openEditTT(tt) {
 </div>{# /.stg-main #}
 </div>{# /.stg-shell #}
 
-<script>
-function selectPracticeType(type) {
-    document.querySelectorAll('input[name="practice_type"]').forEach(function(r) {
-        var card = r.closest('label');
-        if (r.value === type) {
-            r.checked = true;
-            card.style.borderColor = 'var(--primary)';
-        } else {
-            r.checked = false;
-            card.style.borderColor = 'var(--glass-border)';
-        }
-    });
-}
-</script>
 
 <script>
 // Behandlungsart löschen ohne Neuladen – die Seite bleibt an ihrer Position.

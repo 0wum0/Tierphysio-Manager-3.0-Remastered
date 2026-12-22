@@ -118,3 +118,10 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Dashboard: Begrüßungskopf + Plattform-Puls; neue Designschicht `admin-luxe.css` für den ganzen Admin
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
+
+## 2026-12-22 – Masterplan Phase 2: Praxisart zentral + sicheres Self-Healing
+- ✅ Praxisart nur noch im SaaS-Admin änderbar (Auswirkungsprüfung, Begründung, Protokoll); App zeigt sie nur an.
+- ✅ Reparatur ist jetzt rein additiv, mit DB-Sperre, Protokoll `schema_repair_log`, ohne leere Ersatz-DB; neue Admin-Seite `/admin/datenbank`.
+- ✅ Alt-Fehler behoben: Kalender-Plugin setzte 1-h-Erinnerungen zurück; SaaS-Migrationen ohne Präfix nach Kommentar; `{PREFIX}`-Tabellen bei Neuanlage; „Reparieren" wiederholte Daten-Migrationen.
+- Tests: Self-Healing 22/22, App+Admin 19/19, Praxisart 22/22, Provisionierung 7/7, CI 10/10, Hundeschule 8/8, Therapeut 5/5 + 8/8, Portal 7/7, Support 7/7.
+- Details: [[12-roadmap/connect-tierarzt-masterplan]]

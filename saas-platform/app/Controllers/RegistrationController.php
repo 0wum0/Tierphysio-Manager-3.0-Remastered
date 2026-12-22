@@ -79,8 +79,7 @@ class RegistrationController extends Controller
             $this->redirect('/register');
         }
 
-        $practiceType = in_array($this->post('practice_type'), ['therapeut', 'trainer'], true)
-            ? $this->post('practice_type') : 'therapeut';
+        $practiceType = \Saas\Services\PracticeTypeService::normalizeBookable((string)$this->post('practice_type'));
 
         $data = [
             'practice_name' => trim($this->post('practice_name', '')),

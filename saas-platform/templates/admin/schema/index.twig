@@ -1,0 +1,92 @@
+{% extends 'layouts/base.twig' %}
+
+{% block content %}
+{% set stLbl = {'ok': ['Vollständig', 'ok'], 'missing': ['Kerntabellen fehlen', 'bad'], 'unreachable': ['Nicht erreichbar', 'bad'], 'no_db': ['Keine Datenbank', 'muted']} %}
+{% set logLbl = {'ok': 'erfolgreich', 'nothing': 'nichts zu tun', 'error': 'Fehler', 'refused': 'verweigert'} %}
+{% set actLbl = {'migrate': 'Migration', 'safe_repair': 'Sichere Reparatur', 'reactive': 'Automatische Selbstheilung'} %}
+
+<section class="lx-hero">
+  <div class="lx-eyebrow">System</div>
+  <h1 class="lx-title">Datenbank-Status &amp; Selbstheilung</h1>
+  <p class="lx-sub">Schema-Version jeder Praxis, ausstehende Migrationen und alle Reparaturen. Reparaturen ergänzen ausschließlich fehlende Tabellen, Spalten und Indizes – es wird nie etwas gelöscht, geändert oder überschrieben, und für fehlende Praxen wird keine leere Ersatzdatenbank angelegt.</p>
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <span class="lx-chip ok"><i class="bi bi-shield-check"></i>Nur additive Reparaturen</span>
+    <span class="lx-chip"><i class="bi bi-lock"></i>Sperre gegen parallele Läufe</span>
+    <span class="lx-chip"><i class="bi bi-file-earmark-code"></i>Ziel-Version {{ latest }}</span>
+  </div>
+</section>
+
+<div class="lx-grid lx-kpis">
+  <div class="lx-kpi" style="--kc:#10b981"><div class="lbl"><i class="bi bi-check2-circle"></i>Aktuell</div><div class="val">{{ sum.ok }}</div><div class="foot">von {{ sum.total }} Mandanten</div></div>
+  <div class="lx-kpi" style="--kc:#f59e0b"><div class="lbl"><i class="bi bi-hourglass-split"></i>Ausstehend</div><div class="val">{{ sum.pending }}</div><div class="foot">mit offenen Migrationen</div></div>
+  <div class="lx-kpi" style="--kc:#e11d48"><div class="lbl"><i class="bi bi-exclamation-octagon"></i>Fehlend / nicht erreichbar</div><div class="val">{{ sum.missing }}</div><div class="foot">werden nie automatisch neu angelegt</div></div>
+  <div class="lx-kpi" style="--kc:#6366f1"><div class="lbl"><i class="bi bi-journal-x"></i>Letzter Lauf fehlerhaft</div><div class="val">{{ sum.errors }}</div><div class="foot">siehe Protokoll</div></div>
+  <div class="lx-kpi" style="--kc:#64748b"><div class="lbl"><i class="bi bi-hdd"></i>Ohne Datenbank</div><div class="val">{{ sum.no_db }}</div><div class="foot">z. B. wartende Registrierungen</div></div>
+  <div class="lx-kpi" style="--kc:#0ea5e9"><div class="lbl"><i class="bi bi-server"></i>Plattform-Migrationen</div><div class="val">{{ platform.pending ?? 0 }}</div><div class="foot">ausstehend · {{ platform.applied ?? 0 }} angewendet</div></div>
+</div>
+
+<div class="lx-card lx-gap">
+  <div class="lx-card-h">
+    <div><h3>Mandanten</h3><p>Stand der Schema-Version und letzte Reparatur je Praxis</p></div>
+    {% if sum.pending > 0 %}
+    <form method="POST" action="/admin/datenbank/alle-migrieren" onsubmit="return confirm('Ausstehende Migrationen bei allen erreichbaren Mandanten nachziehen?');">
+      {{ csrf_field()|raw }}<button class="btn btn-sm btn-primary"><i class="bi bi-play-fill me-1"></i>Alle ausstehenden nachziehen</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="lx-card-b" style="overflow-x:auto">
+    <table class="lx-table" id="schemaTable">
+      <thead><tr><th>Praxis</th><th>Praxisart</th><th>Präfix</th><th>Zustand</th><th class="r">Version</th><th>Letzte Reparatur</th><th class="r">Aktion</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        {% set st = stLbl[r.state] ?? ['?', 'muted'] %}
+        <tr data-state="{{ r.state }}">
+          <td><a href="/admin/tenants/{{ r.id }}" class="fw-semibold">{{ r.name }}</a><div class="small text-muted">{{ r.status }}</div></td>
+          <td class="small">{{ types[r.type] ?? '–' }}</td>
+          <td>{% if r.prefix %}<code class="small">{{ r.prefix }}</code>{% else %}<span class="text-muted">–</span>{% endif %}</td>
+          <td><span class="lx-chip {{ st[1] == 'ok' ? 'ok' : (st[1] == 'bad' ? 'bad' : '') }}">{{ st[0] }}</span></td>
+          <td class="r">{% if r.version is not null %}{{ r.version }}{% if r.pending > 0 %} <span class="lx-chip warn" title="ausstehend">+{{ r.pending }}</span>{% endif %}{% else %}–{% endif %}</td>
+          <td class="small">{% if r.last %}{{ r.last.created_at|date('d.m.Y H:i') }} · {{ actLbl[r.last.action] ?? r.last.action }} · <b>{{ logLbl[r.last.status] ?? r.last.status }}</b>{% if r.last.fixed_count %} ({{ r.last.fixed_count }}){% endif %}{% else %}<span class="text-muted">–</span>{% endif %}</td>
+          <td class="r text-nowrap">
+            {% if r.state == 'ok' %}
+              {% if r.pending > 0 %}
+              <form method="POST" action="/admin/datenbank/{{ r.id }}/migrieren" class="d-inline">{{ csrf_field()|raw }}<button class="btn btn-xs btn-outline-primary" title="Ausstehende Migrationen ausführen">Migrieren</button></form>
+              {% endif %}
+              <form method="POST" action="/admin/datenbank/{{ r.id }}/reparieren" class="d-inline" onsubmit="return confirm('Sichere Reparatur: nur fehlende Tabellen/Spalten/Indizes ergänzen. Fortfahren?');">{{ csrf_field()|raw }}<button class="btn btn-xs btn-outline-secondary" title="Fehlende Strukturen ergänzen (additiv)">Prüfen &amp; ergänzen</button></form>
+            {% elseif r.state != 'no_db' %}
+              <span class="small text-danger" title="Keine automatische Neuanlage – Backup/Hosting prüfen">manuell prüfen</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="lx-grid lx-2 lx-gap">
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Protokoll</h3><p>Letzte 40 Migrations- und Reparaturläufe (App + Admin)</p></div></div>
+    <div class="lx-card-b" style="max-height:420px;overflow:auto">
+      {% for l in recent %}
+        <div class="small py-1" style="border-bottom:1px solid var(--tp-line, rgba(0,0,0,.06))">
+          <b>{{ l.created_at|date('d.m. H:i') }}</b> · <code>{{ l.tenant_prefix }}</code> · {{ actLbl[l.action] ?? l.action }} ({{ l.source == 'app' ? 'Praxis-App' : 'Admin' }}) ·
+          <b class="{{ l.status in ['error','refused'] ? 'text-danger' : '' }}">{{ logLbl[l.status] ?? l.status }}</b>
+          {% if l.version_from is not null %} · v{{ l.version_from }}→v{{ l.version_to }}{% endif %}{% if l.fixed_count %} · {{ l.fixed_count }} ergänzt{% endif %}{% if l.error_code %} · Code {{ l.error_code }}{% endif %}
+          {% if l.message %}<div class="text-muted" style="word-break:break-word">{{ l.message }}</div>{% endif %}
+        </div>
+      {% else %}
+        <div class="text-muted small">Noch keine Einträge.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="lx-card">
+    <div class="lx-card-h"><div><h3>Backup &amp; Wiederherstellung</h3><p>Ehrlicher Stand</p></div></div>
+    <div class="lx-card-b small">
+      <p class="mb-2"><b>TheraPano erstellt derzeit keine eigenen Datenbank-Backups.</b> Datensicherungen laufen über das Hosting (Hostinger). Ihr Zustand wird von hier aus <b>nicht überprüft</b>.</p>
+      <p class="mb-2">Weil Reparaturen nur ergänzen (nie löschen, ändern oder überschreiben), ist für sie keine Datensicherung nötig. Vor riskanten, nicht-additiven Änderungen muss ein Backup im Hosting-Panel erstellt und eine Wiederherstellung getestet werden.</p>
+      <p class="mb-0 text-muted">Automatische Selbstheilung in der Praxis-App: nur bei „Spalte/Tabelle fehlt“ (Fehler 1054/1146), höchstens alle 10 Minuten je Praxis, mit Datenbank-Sperre; die Aktion wird nicht automatisch wiederholt (keine Doppel-Einträge).</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

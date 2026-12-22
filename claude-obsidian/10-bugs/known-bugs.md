@@ -26,6 +26,29 @@ Bug gefunden → in Datei dokumentieren → Fix referenzieren → Status aktuali
 
 ---
 
+## Bug: „Reparieren" führte alle Migrationen inkl. Daten-UPDATEs erneut aus (Dez 2026)
+**Status:** `fixed` (2026-12-22)
+- SaaS `MigrationService::forceSyncTenant` (Knopf „Datenbank reparieren", Notfall-Reparatur aller Mandanten) und Praxis-App `MigrationService::forceSync` setzten die Version zurück und liefen alle Migrationen erneut – z. B. 045 stellte Termin-Erinnerungen 60 min → 1 Tag um.
+- Fix: nur ausstehende Migrationen + additive Reparatur, Sperre, Protokoll, keine leere Ersatz-DB. Siehe [[12-roadmap/connect-tierarzt-masterplan]] Phase 2b.
+
+## Bug: Kalender-Plugin setzte 1-Stunden-Erinnerungen bei jeder Anfrage auf 24 h zurück (Dez 2026)
+**Status:** `fixed` (2026-12-22)
+- `plugins/calendar/ServiceProvider::runMigrations()` lief bei JEDER Anfrage alle Plugin-SQL-Dateien; `002_update_default_reminder.sql` enthielt `UPDATE appointments SET reminder_minutes=1440 WHERE reminder_minutes=60`.
+- Fix: UPDATE entfernt (einmalige Umstellung macht Kern-Migration 045), Lauf nur noch einmal je Mandant/Dateistand (`settings.calendar_plugin_schema`), Daten-Statements aus Plugin-Migrationen werden übersprungen.
+- Folge für Bestandsdaten: Bereits zurückgesetzte Erinnerungen bleiben auf 24 h (nicht rekonstruierbar); ab jetzt bleibt eine gewählte 1-Stunden-Erinnerung erhalten.
+
+## Bug: SaaS-Migrationen liefen nach dem ersten SQL-Kommentar ohne Mandanten-Präfix (Dez 2026)
+**Status:** `fixed` (2026-12-22)
+- `saas-platform/app/Services/MigrationService::prefixTableNames()` maskierte `--`-Kommentare mit `/s` bis zum Dateiende → alle späteren Tabellennamen ohne Präfix → Statements trafen globale Tabellen (verwaiste `appointments`, `users` … ohne Präfix; 071 versuchte MODIFY auf globaler `feedback`).
+- Fix: Kommentare nur bis Zeilenende maskieren; `saas_*` immer global; zusätzlich `{PREFIX}`/`{{PREFIX}}`-Platzhalter ersetzt.
+- Verwaiste globale Tabellen in der Live-DB **nicht automatisch löschen**.
+
+## Bug: Plugin-Migrationen bei Neuanlage erzeugten `t_xxx_{PREFIX}…`-Tabellen (Dez 2026)
+**Status:** `fixed` (2026-12-22)
+- `TenantProvisioningService::runPluginMigrations()` ersetzte `{PREFIX}`/`{{prefix}}` nicht. Echte Tabellen entstanden erst später durch die App-Selbstheilung. Fix: Platzhalter vor dem Präfixieren ersetzen.
+
+---
+
 ## Bug: Geburtstagsmail schaltete sich beim Speichern anderer Einstellungs-Reiter aus (Dez 2026)
 **Status:** `fixed` (2026-12-22)
 - Ursache: `SettingsController::update()` setzte `birthday_mail_enabled` auf `'0'`, wenn das Feld im POST fehlte –
