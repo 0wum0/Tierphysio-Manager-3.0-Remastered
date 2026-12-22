@@ -69,13 +69,14 @@ class RegistrationController extends Controller
         }
 
         $legalDocs = $this->legalRepo->allActive();
+        $free      = \Saas\Services\PracticeTypeService::isFreePartnerPlan($plan);
 
         $this->render('register/form.twig', [
             'plan'            => $plan,
             'legal_docs'      => $legalDocs,
-            'stripe_enabled'  => $this->paymentService->isStripeEnabled(),
+            'stripe_enabled'  => !$free && $this->paymentService->isStripeEnabled(),
             'stripe_pub_key'  => $this->paymentService->getStripePublicKey(),
-            'paypal_enabled'  => $this->paymentService->isPayPalEnabled(),
+            'paypal_enabled'  => !$free && $this->paymentService->isPayPalEnabled(),
             'page_title'      => 'Registrierung – ' . $plan['name'],
             'fixed_practice_type'       => $planType,
             'fixed_practice_type_label' => $planType !== '' ? \Saas\Services\PracticeTypeService::label($planType) : '',
@@ -152,6 +153,9 @@ class RegistrationController extends Controller
         $paymentMethod = $this->post('payment_method', $defaultMethod);
         if (!in_array($paymentMethod, ['manual', 'stripe', 'paypal'], true)) {
             $paymentMethod = $defaultMethod;
+        }
+        if (\Saas\Services\PracticeTypeService::isFreePartnerPlan($plan)) {
+            $paymentMethod = 'manual';
         }
         error_log("[RegistrationController] payment_method={$paymentMethod} stripe_enabled=" . ($stripeActive ? '1' : '0'));
 

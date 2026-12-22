@@ -58,6 +58,13 @@ final class PracticeTypeService
         return in_array($type, $released ?? self::RELEASED, true) ? $type : 'therapeut';
     }
 
+    /** Kostenloser Partner-Tarif: keine Zahlung, keine Testphase, sofort dauerhaft aktiv. */
+    public static function isFreePartnerPlan(array $plan): bool
+    {
+        return (string)($plan['practice_type'] ?? '') === 'connect_partner'
+            && (float)($plan['price_month'] ?? 0) <= 0 && (float)($plan['price_year'] ?? 0) <= 0;
+    }
+
     /** therapeut + trainer immer; tierarzt/connect_partner nur, wenn im SaaS-Admin freigeschaltet. */
     public function releasedTypes(): array
     {

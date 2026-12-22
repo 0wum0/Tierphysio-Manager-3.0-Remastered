@@ -84,6 +84,8 @@ class TenantProvisioningService
                 $passwordHash = password_hash($adminPassword, PASSWORD_BCRYPT, ['cost' => 12]);
                 $trialDays    = max(1, (int)($plan['trial_days'] ?? 14));
                 $trialEndsAt  = date('Y-m-d H:i:s', strtotime("+{$trialDays} days"));
+                $free         = \Saas\Services\PracticeTypeService::isFreePartnerPlan($plan);
+                if ($free) { $trialEndsAt = null; }
 
                 $tenantId = $this->tenantRepo->createWithAuth([
                     'uuid'          => $uuid,
@@ -97,7 +99,7 @@ class TenantProvisioningService
                     'zip'           => $data['zip'] ?? null,
                     'country'       => $data['country'] ?? 'DE',
                     'plan_id'       => (int)$plan['id'],
-                    'status'        => 'trial',
+                    'status'        => $free ? 'active' : 'trial',
                     'password_hash' => $passwordHash,
                     'trial_ends_at' => $trialEndsAt,
                 ]);
@@ -122,7 +124,7 @@ class TenantProvisioningService
                     error_log('[TenantProvisioning] practice_type central: ' . $e->getMessage());
                 }
                 $this->tenantRepo->setAdminCreated($tenantId);
-                $this->tenantRepo->setStatus($tenantId, 'trial');
+                $this->tenantRepo->setStatus($tenantId, $free ? 'active' : 'trial');
 
                 // ── Storage-Ordner anlegen ─────────────────────────────────────────
                 $this->createTenantStorageDir($tablePrefix);
@@ -137,7 +139,7 @@ class TenantProvisioningService
                     'tenant_id'       => $tenantId,
                     'plan_id'         => (int)$plan['id'],
                     'billing_cycle'   => $billingCycle,
-                    'status'          => 'trial',
+                    'status'          => $free ? 'active' : 'trial',
                     'started_at'      => $startedAt,
                     'ends_at'         => $endsAt,
                     'next_billing'    => $endsAt,
@@ -145,7 +147,7 @@ class TenantProvisioningService
                     'currency'        => 'EUR',
                     'payment_method'  => $data['payment_method'] ?? null,
                     'external_id'     => $data['payment_external_id'] ?? null,
-                    'trial_starts_at' => $startedAt,
+                    'trial_starts_at' => $free ? null : $startedAt,
                     'trial_ends_at'   => $trialEndsAt,
                     'billing_starts_at' => null,
                 ]);
@@ -212,9 +214,11 @@ class TenantProvisioningService
         $passwordHash  = password_hash($adminPassword, PASSWORD_BCRYPT, ['cost' => 12]);
         $trialDays     = max(1, (int)($plan['trial_days'] ?? 14));
         $trialEndsAt   = date('Y-m-d H:i:s', strtotime("+{$trialDays} days"));
+        $free          = \Saas\Services\PracticeTypeService::isFreePartnerPlan($plan);
+        if ($free) { $trialEndsAt = null; }
 
         return $this->db->transaction(function (Database $db) use (
-            $data, $plan, $uuid, $tid, $tablePrefix, $passwordHash, $adminPassword, $trialEndsAt
+            $data, $plan, $uuid, $tid, $tablePrefix, $passwordHash, $adminPassword, $trialEndsAt, $free
         ): array {
             $tenantId = $this->tenantRepo->createWithAuth([
                 'uuid'          => $uuid,
@@ -228,7 +232,7 @@ class TenantProvisioningService
                 'zip'           => $data['zip'] ?? null,
                 'country'       => $data['country'] ?? 'DE',
                 'plan_id'       => (int)$plan['id'],
-                'status'        => 'trial',
+                'status'        => $free ? 'active' : 'trial',
                 'password_hash' => $passwordHash,
                 'trial_ends_at' => $trialEndsAt,
             ]);
@@ -246,7 +250,7 @@ class TenantProvisioningService
                 'tenant_id'         => $tenantId,
                 'plan_id'           => (int)$plan['id'],
                 'billing_cycle'     => $billingCycle,
-                'status'            => 'trial',
+                'status'            => $free ? 'active' : 'trial',
                 'started_at'        => $startedAt,
                 'ends_at'           => $endsAt,
                 'next_billing'      => $endsAt,
@@ -254,13 +258,13 @@ class TenantProvisioningService
                 'currency'          => 'EUR',
                 'payment_method'    => $data['payment_method'] ?? null,
                 'external_id'       => null,
-                'trial_starts_at'   => $startedAt,
+                'trial_starts_at'   => $free ? null : $startedAt,
                 'trial_ends_at'     => $trialEndsAt,
                 'billing_starts_at' => null,
             ]);
 
             $licenseToken = $this->licenseService->issueToken($tenantId);
-            $this->tenantRepo->setStatus($tenantId, 'trial');
+            $this->tenantRepo->setStatus($tenantId, $free ? 'active' : 'trial');
 
             return [
                 'tenant_id'      => $tenantId,
