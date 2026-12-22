@@ -23,14 +23,20 @@ class RegistrationController extends Controller
         private LegalRepository          $legalRepo,
         private TenantProvisioningService $provisioning,
         private PaymentService            $paymentService,
-        private \Saas\Services\PushAdminNotificationService $pushAdmin
+        private \Saas\Services\PushAdminNotificationService $pushAdmin,
+        private \Saas\Core\Database $database
     ) {
         parent::__construct($view, $session);
     }
 
+    private function db(): \Saas\Core\Database
+    {
+        return $this->database;
+    }
+
     public function index(array $params = []): void
     {
-        $plans = $this->planRepo->allActive();
+        $plans = (new \Saas\Services\PracticeTypeService($this->db()))->bookablePlans($this->planRepo->allActive());
 
         $planCapacity = [];
         foreach ($plans as $p) {
@@ -55,6 +61,12 @@ class RegistrationController extends Controller
             $this->session->flash('error', 'Ungültiger Tarif.');
             $this->redirect('/register');
         }
+        $pts = new \Saas\Services\PracticeTypeService($this->db());
+        $planType = (string)($plan['practice_type'] ?? '');
+        if ($planType !== '' && (!(int)($plan['is_active'] ?? 0) || !$pts->isReleased($planType))) {
+            $this->session->flash('error', 'Dieser Tarif ist noch nicht verfügbar.');
+            $this->redirect('/register');
+        }
 
         $legalDocs = $this->legalRepo->allActive();
 
@@ -65,6 +77,8 @@ class RegistrationController extends Controller
             'stripe_pub_key'  => $this->paymentService->getStripePublicKey(),
             'paypal_enabled'  => $this->paymentService->isPayPalEnabled(),
             'page_title'      => 'Registrierung – ' . $plan['name'],
+            'fixed_practice_type'       => $planType,
+            'fixed_practice_type_label' => $planType !== '' ? \Saas\Services\PracticeTypeService::label($planType) : '',
         ]);
     }
 
@@ -79,7 +93,20 @@ class RegistrationController extends Controller
             $this->redirect('/register');
         }
 
-        $practiceType = \Saas\Services\PracticeTypeService::normalizeBookable((string)$this->post('practice_type'));
+        /* Praxisart: Tarife mit eigener Praxisart (Tierarzt, Connect-Partner) legen sie fest und sind nur
+         * buchbar, wenn aktiv + freigeschaltet. Alle bisherigen Tarife: therapeut/trainer wie bisher. */
+        $pts      = new \Saas\Services\PracticeTypeService($this->db());
+        $planType = (string)($plan['practice_type'] ?? '');
+        if ($planType !== '') {
+            if (!(int)($plan['is_active'] ?? 0) || !$pts->isReleased($planType)) {
+                $this->session->flash('error', 'Dieser Tarif ist noch nicht verfügbar.');
+                $this->redirect('/register');
+                return;
+            }
+            $practiceType = $planType;
+        } else {
+            $practiceType = \Saas\Services\PracticeTypeService::normalizeBookable((string)$this->post('practice_type'));
+        }
 
         $data = [
             'practice_name' => trim($this->post('practice_name', '')),

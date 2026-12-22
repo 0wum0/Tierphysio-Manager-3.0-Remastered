@@ -8,7 +8,8 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 ## Status
 - Phase 1 (Bestandsanalyse): **erledigt** 2026-12-22 (dieses Dokument).
 - Phase 2 (Praxisart zentral + sicheres Self-Healing + Datenbank-Status): **erledigt** 2026-12-22, Details unten.
-- Phasen 3–9: offen.
+- Phase 3 (SaaS-Admin, Tarife, Verkauf, Benutzerlimit): **erledigt** 2026-12-22, Details unten. Alles Neue ist AUS, bis der Inhaber freischaltet.
+- Phasen 4–9: offen.
 
 ### Verbindliche Entscheidungen des Inhabers (Folgeprompt 2026-12-22)
 1. Praxisart (auch therapeut↔trainer) ändert **nur der SaaS-Admin** – bei Buchung gesetzt, später nur mit Auswirkungsprüfung + Protokoll. Bestehende Mandanten behalten ihren Typ, keine Datenlöschung.
@@ -16,6 +17,31 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 3. Reihenfolge: Self-Healing/Praxisart → SaaS-Admin/Verkauf/Tarife → Connect inkl. Befundaustausch → Tierarzt-Module → Apps/Abschluss.
 4. GOT nur aus amtlicher Quelle (gesetze-im-internet.de/got_2022), versionierter Import mit Validierung; historische Rechnungen unveränderlich. Rezepte/Bescheinigungen/Arzneimittel/Schweigepflicht erst nach fachlich-rechtlicher Prüfung produktiv.
 5. Abnahmetest Connect: bestehender Therapie-Basic-Tarif ohne Vollportal + kostenloser Tierarzt-Partner + fiktiver Halter tauschen PDF-Befunde in beide Richtungen nach fallbezogener Freigabe; nach Widerruf alles gesperrt.
+
+## Phase 3 – Ergebnis (2026-12-22)
+### Datenmodell (SaaS-Migration `009_vet_connect_plans.sql`, additiv/idempotent)
+- `plans.practice_type` (NULL = regulärer Tarif für Therapie + Hundeschule) und `plans.enforce_user_limit` (0 = wie bisher, kein Limit).
+- Neue Tarife, alle **inaktiv, Preis 0 €** (Preis vor Freischaltung setzen!): `tierarzt_basic` (4 Benutzer), `tierarzt_pro` (6), `tierarzt_ultra` (20), `connect_partner` (2 Benutzer, nur `connect`).
+- Feature-Flags (alle `global_enabled=0`): `connect`, `tierarzt_records`, `tierarzt_vaccinations`, `tierarzt_medications`, `tierarzt_surgery`, `tierarzt_lab`, `tierarzt_got_billing`. Präfix `tierarzt_`, weil `vet_report` schon die Therapeuten-Funktion „Tierarztberichte“ ist.
+- `connect` wird allen regulären Tarifen hinzugefügt (kostenlos, wirkt erst nach globaler Freigabe).
+- Schalter `saas_settings.release_practice_tierarzt` / `release_practice_connect_partner` = 0.
+### SaaS-Admin / Verkauf
+- Abo-Pläne: Block „Freischaltung neuer Praxisarten“ mit Prüfpunkten (Tarif angelegt, aktiv, Preis gesetzt, Hinweis auf fachlich-rechtliche Abnahme). Freischalten nur Superadmin, nur wenn alle Punkte erfüllt sind, mit Audit-Log `plans.practice_release`; Sperren ist immer möglich und lässt bestehende Kunden unverändert.
+- Tarif-Editor/Neu: Feld „Für Praxisart“ (gesperrt, solange der Tarif aktive Kunden hat) und „Benutzerlimit verbindlich“. Badges in der Liste. Der Editor schreibt nur Spalten, die es gibt (ältere DBs).
+- Registrierung/Startseite zeigen nur buchbare Tarife (`PracticeTypeService::bookablePlans`). Tarife mit Praxisart legen sie fest (kein Auswahlfeld); Direktaufruf/POST bei nicht freigeschalteter Praxisart wird abgewiesen; reguläre Tarife buchen weiter nur therapeut/trainer (Manipulation → therapeut). Auch die Provisionierung prüft die Freischaltung.
+- Praxis bearbeiten: ein Tarif, der nicht zur Praxisart passt, wird abgewiesen (nichts gespeichert). Die Auswirkungsprüfung beim Praxisart-Wechsel warnt bei unpassendem Tarif.
+- Stripe-Webhooks: Idempotenz pro Ereignis-ID (`saas_webhook_events`, Schlüssel `evt:<id>`), Zeitstempel älter als 10 min wird abgelehnt (Replay), Warnung im Log, wenn kein Webhook-Secret gesetzt ist.
+- Provisionierung: Bei Fehlschlag werden jetzt alle Tabellen des (vorher nachweislich freien) Präfixes entfernt; vorher blieben ca. 22 Tabellen liegen.
+### Praxis-App
+- `FeatureGateService`: `tierarzt_*` nur für Praxisart `tierarzt` (wie `dogschool_*` nur für trainer); `connect*` und `tierarzt_*` nie über den Top-Tarif-Fallback. Neuer Cache-Wert `user_limit` (nur bei `enforce_user_limit=1`), mit Rückfall-Abfrage, falls die Spalte live noch fehlt.
+- Benutzerlimit greift nur beim Anlegen (Web-Einstellungen + `POST /api/mobile/benutzer`) und Reaktivieren (API); bestehende Benutzer werden nie gesperrt. Anzeige „x von y Benutzern laut Tarif“ in Einstellungen → Benutzer. API-Antwort 403 `{error}` (Format wie bisher).
+### Tests (tatsächliche Ergebnisse, lokal)
+- SaaS Tarife/Freischaltung/Registrierung (Browser): 26/26. Praxis-App Limit + Gate (Browser/API): 19/19. Stripe-Webhook: 9/9.
+- Regression: CI 10/10, Praxisart 22/22, Self-Healing 22/22 + 19/19, Provisionierung 7/7, SQL-Kommentare 6/6, Hundeschule 8/8 + 7/7, Therapeut-Portal 5/5, Smoke 8/9 (einziger Fehler: Testlink `/statistik` existiert nicht, wie in Phase 2).
+- Migration 009 lokal zweimal eingespielt (idempotent). Nicht getestet: Live-DB, echte Stripe-Zustellung.
+### Offen aus Phase 3
+- Preise der Tierarzt-Tarife festlegen, Tarife aktivieren, dann freischalten (erst nach Phase 4/5 sinnvoll).
+- Connect-Partner-Registrierung ohne Zahlung (Preis 0) ist technisch möglich, aber erst nach Phase 4 freischalten.
 
 ## Phase 2 – Ergebnis (2026-12-22)
 ### 2a Praxisart zentral

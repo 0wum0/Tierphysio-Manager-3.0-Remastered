@@ -34,6 +34,12 @@ class TenantAuthController extends Controller
         }
 
         $plans = $this->planRepo->allActive();
+        try {
+            /* Tarife nicht freigeschalteter Praxisarten (Tierarzt/Connect-Partner) nicht anzeigen */
+            $plans = (new \Saas\Services\PracticeTypeService(\Saas\Core\Application::getInstance()->getContainer()->get(\Saas\Core\Database::class)))->bookablePlans($plans);
+        } catch (\Throwable) {
+            $plans = array_values(array_filter($plans, fn($p) => empty($p['practice_type'])));
+        }
         $this->render('landing/index.twig', [
             'plans'      => $plans,
             'page_title' => 'TheraPano – Praxis-Software für Tierphysios',

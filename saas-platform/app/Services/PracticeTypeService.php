@@ -42,11 +42,83 @@ final class PracticeTypeService
         return self::TYPES[(string)$type] ?? self::TYPES['therapeut'];
     }
 
-    /** Für Registrierung/Provisionierung: unbekannt oder (noch) nicht freigegeben → 'therapeut'. */
-    public static function normalizeBookable(string $type): string
+    /** Neue Praxisarten, die erst per Schalter (saas_settings) freigeschaltet werden. */
+    public const RELEASE_KEYS = [
+        'tierarzt'        => 'release_practice_tierarzt',
+        'connect_partner' => 'release_practice_connect_partner',
+    ];
+
+    /**
+     * Für Registrierung/Provisionierung: unbekannt oder (noch) nicht freigegeben → 'therapeut'.
+     * $released: Ergebnis von releasedTypes(); ohne Angabe gelten nur therapeut/trainer.
+     */
+    public static function normalizeBookable(string $type, ?array $released = null): string
     {
         $type = strtolower(trim($type));
-        return in_array($type, self::RELEASED, true) ? $type : 'therapeut';
+        return in_array($type, $released ?? self::RELEASED, true) ? $type : 'therapeut';
+    }
+
+    /** therapeut + trainer immer; tierarzt/connect_partner nur, wenn im SaaS-Admin freigeschaltet. */
+    public function releasedTypes(): array
+    {
+        $out = self::RELEASED;
+        foreach (self::RELEASE_KEYS as $type => $key) {
+            if ($this->isReleased($type)) {
+                $out[] = $type;
+            }
+        }
+        return $out;
+    }
+
+    public function isReleased(string $type): bool
+    {
+        if (in_array($type, self::RELEASED, true)) {
+            return true;
+        }
+        if (!isset(self::RELEASE_KEYS[$type])) {
+            return false;
+        }
+        try {
+            return (string)$this->db->fetchColumn("SELECT `value` FROM saas_settings WHERE `key` = ?", [self::RELEASE_KEYS[$type]]) === '1';
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /** Schalter setzen (nur SaaS-Admin); Aufrufer protokolliert im Audit-Log. */
+    public function setReleased(string $type, bool $on): void
+    {
+        if (!isset(self::RELEASE_KEYS[$type])) {
+            throw new \InvalidArgumentException('Unbekannte Praxisart.');
+        }
+        $this->db->execute(
+            "INSERT INTO saas_settings (`key`, `value`, `updated_at`) VALUES (?, ?, NOW())
+             ON DUPLICATE KEY UPDATE `value` = VALUES(`value`), `updated_at` = NOW()",
+            [self::RELEASE_KEYS[$type], $on ? '1' : '0']
+        );
+    }
+
+    /**
+     * Darf ein Tarif für eine Praxisart gebucht werden?
+     * Tarife ohne practice_type (alle bisherigen) gelten für therapeut + trainer.
+     * Tarife mit practice_type nur für genau diese Praxisart und nur, wenn sie freigeschaltet ist.
+     */
+    public function planAllowedFor(array $plan, string $type): bool
+    {
+        $pt = (string)($plan['practice_type'] ?? '');
+        if ($pt === '') {
+            return in_array($type, self::RELEASED, true);
+        }
+        return $pt === $type && $this->isReleased($type);
+    }
+
+    /** Öffentlich buchbare Tarife: aktiv + (regulär oder Praxisart freigeschaltet). */
+    public function bookablePlans(array $plans): array
+    {
+        return array_values(array_filter($plans, function ($p) {
+            $pt = (string)($p['practice_type'] ?? '');
+            return $pt === '' || $this->isReleased($pt);
+        }));
     }
 
     /** Additiv und idempotent: Spalte tenants.practice_type + Protokolltabelle. Kein DDL in Transaktionen aufrufen! */
@@ -153,6 +225,15 @@ final class PracticeTypeService
             'Oberfläche, Menü, Begriffe und Funktionen wechseln von „' . self::label($cur) . '“ zu „' . self::label($newType) . '“.',
             'Es werden KEINE Daten gelöscht. Fachfremde Daten werden nur ausgeblendet und sind bei einem Rückwechsel wieder sichtbar.',
         ];
+        try {
+            $pt = (string)($this->db->fetchColumn(
+                "SELECT p.practice_type FROM tenants t LEFT JOIN plans p ON p.id = t.plan_id WHERE t.id = ?", [$tenantId]
+            ) ?: '');
+            $fits = $pt === '' ? in_array($newType, self::RELEASED, true) : $pt === $newType;
+            if (!$fits) {
+                $out[] = 'Achtung: Der aktuelle Tarif passt nicht zur neuen Praxisart. Bitte danach unter „Bearbeiten“ einen passenden Tarif zuweisen.';
+            }
+        } catch (\Throwable) {}
         if ($prefix !== '' && $cur === 'trainer') {
             $cnt = 0;
             foreach (['dogschool_courses', 'dogschool_enrollments', 'dogschool_packages', 'dogschool_homework'] as $tbl) {
@@ -179,7 +260,7 @@ final class PracticeTypeService
     public function change(int $tenantId, string $newType, string $actor, string $reason): array
     {
         $newType = strtolower(trim($newType));
-        if (!in_array($newType, self::RELEASED, true)) {
+        if (!in_array($newType, $this->releasedTypes(), true)) {
             throw new \InvalidArgumentException('Diese Praxisart ist (noch) nicht freigegeben.');
         }
         if (trim($reason) === '') {

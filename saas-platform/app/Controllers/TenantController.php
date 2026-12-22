@@ -59,7 +59,7 @@ class TenantController extends Controller
                 'type'     => $cur,
                 'label'    => \Saas\Services\PracticeTypeService::label($cur),
                 'types'    => \Saas\Services\PracticeTypeService::TYPES,
-                'released' => \Saas\Services\PracticeTypeService::RELEASED,
+                'released' => $svc->releasedTypes(),
                 'history'  => $svc->history($tenantId),
             ];
         } catch (\Throwable $e) {
@@ -422,6 +422,28 @@ class TenantController extends Controller
 
         $newPlanId = $plan ? (int)$plan['id'] : (int)$tenant['plan_id'];
         $planChanged = $newPlanId !== (int)$tenant['plan_id'];
+
+        /* Tarif und Praxisart müssen zusammenpassen (Tierarzt-/Partner-Tarife nur für diese Praxisart,
+         * reguläre Tarife nur für Therapie/Hundeschule). Die Praxisart selbst ändert man im Reiter Technik. */
+        if ($planChanged && $plan) {
+            try {
+                $tenantType = (new \Saas\Services\PracticeTypeService($this->db))->get($id);
+                $planType   = (string)($plan['practice_type'] ?? '');
+                $ok = $planType === ''
+                    ? in_array($tenantType, \Saas\Services\PracticeTypeService::RELEASED, true)
+                    : $planType === $tenantType;
+                if (!$ok) {
+                    $this->session->flash('error', sprintf(
+                        'Der Tarif „%s“ passt nicht zur Praxisart „%s“. Bitte zuerst die Praxisart (Reiter Technik) ändern oder einen passenden Tarif wählen. Es wurde nichts gespeichert.',
+                        $plan['name'], \Saas\Services\PracticeTypeService::label($tenantType)
+                    ));
+                    $this->redirect('/admin/tenants/' . $id . '/edit');
+                    return;
+                }
+            } catch (\Throwable $e) {
+                error_log('[TenantController] plan/practice check: ' . $e->getMessage());
+            }
+        }
 
         $this->tenantRepo->update($id, [
             'practice_name' => trim($this->post('practice_name', $tenant['practice_name'])),

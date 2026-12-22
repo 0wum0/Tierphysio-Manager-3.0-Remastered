@@ -73,6 +73,23 @@
                                value="{{ plan.max_subscribers is defined ? plan.max_subscribers : 99999999 }}">
                         <div class="form-text">Wie viele Praxen/Hundeschulen dürfen diesen Plan nutzen. 99999999 = unbegrenzt.</div>
                     </div>
+                    <div class="col-sm-4">
+                        <label class="form-label fw-600">Für Praxisart</label>
+                        <select name="practice_type" class="form-select"{% if plan is defined and subscriber_count is defined and subscriber_count > 0 %} disabled title="Tarif hat aktive Kunden"{% endif %}>
+                            {% set cur = plan is defined ? (plan.practice_type ?? '') : '' %}
+                            <option value="" {{ cur == '' ? 'selected' }}>Therapie &amp; Hundeschule (regulär)</option>
+                            <option value="tierarzt" {{ cur == 'tierarzt' ? 'selected' }}>Tierarztpraxis / Tierklinik</option>
+                            <option value="connect_partner" {{ cur == 'connect_partner' ? 'selected' }}>Connect-Partner (kostenlos)</option>
+                        </select>
+                        <div class="form-text">Tarife für Tierärzte/Partner sind nur buchbar, wenn die Praxisart freigeschaltet ist.</div>
+                    </div>
+                    <div class="col-sm-4 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" name="enforce_user_limit" value="1" id="enfUsers" {{ (plan is defined and plan.enforce_user_limit|default(0)) ? 'checked' }}>
+                            <label class="form-check-label" for="enfUsers">Benutzerlimit verbindlich</label>
+                            <div class="form-text">Nur für neue Tarife (z.&nbsp;B. Tierarzt). Neue Benutzer werden ab dem Limit abgelehnt; bestehende werden nie gesperrt.</div>
+                        </div>
+                    </div>
                     <div class="col-sm-6">
                         <label class="form-label" style="font-size:.75rem;color:#94a3b8;">Stripe Price ID (monatlich)</label>
                         <input type="text" name="stripe_price_id" class="form-control"

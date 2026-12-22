@@ -119,6 +119,9 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-22 – Masterplan Phase 3: Tarife, Freischaltung, Benutzerlimit
+- Tierarzt-/Connect-Partner-Tarife (inaktiv, 0 €), Freischalt-Schalter (nur Superadmin), Tarif-Editor mit Praxisart + verbindlichem Limit, Registrierung nur für freigeschaltete Praxisarten, Benutzerlimit nur bei `enforce_user_limit=1`, `tierarzt_*`-Gate, Stripe-Webhook-Idempotenz. Details: [[12-roadmap/connect-tierarzt-masterplan]].
+
 ## 2026-12-22 – Masterplan Phase 2: Praxisart zentral + sicheres Self-Healing
 - ✅ Praxisart nur noch im SaaS-Admin änderbar (Auswirkungsprüfung, Begründung, Protokoll); App zeigt sie nur an.
 - ✅ Reparatur ist jetzt rein additiv, mit DB-Sperre, Protokoll `schema_repair_log`, ohne leere Ersatz-DB; neue Admin-Seite `/admin/datenbank`.

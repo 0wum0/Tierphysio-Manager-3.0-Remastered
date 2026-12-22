@@ -3301,6 +3301,7 @@ class MobileApiController
         if ($this->db->fetch("SELECT id FROM `{$this->t('users')}` WHERE email = ? LIMIT 1", [trim($data['email'])])) {
             $this->error('E-Mail bereits vergeben.', 409);
         }
+        $this->enforceUserLimit();
 
         $id = $this->db->insert(
             "INSERT INTO `{$this->t('users')}` (name, email, password, role, active, created_at) VALUES (?, ?, ?, ?, 1, NOW())",
@@ -3329,6 +3330,13 @@ class MobileApiController
         foreach (['name','email','role','active'] as $f) {
             if (array_key_exists($f, $data)) $fields[$f] = $data[$f];
         }
+        /* Reaktivieren zählt wie ein neuer aktiver Benutzer */
+        if (!empty($fields['active'])) {
+            $wasActive = (int)$this->db->fetchColumn("SELECT active FROM `{$this->t('users')}` WHERE id = ?", [$id]);
+            if (!$wasActive) {
+                $this->enforceUserLimit();
+            }
+        }
         if (!empty($data['password'])) {
             $fields['password'] = password_hash($data['password'], PASSWORD_BCRYPT);
         }
@@ -3339,6 +3347,23 @@ class MobileApiController
             $this->db->execute("UPDATE `{$this->t('users')}` SET {$sets} WHERE id = ?", $values);
         }
         $this->json($this->db->fetch("SELECT id, name, email, role, active FROM `{$this->t('users')}` WHERE id = ?", [$id]));
+    }
+
+    /** Verbindliches Benutzerlimit (nur neue Tarife) – 403 mit verständlicher Meldung. */
+    private function enforceUserLimit(): void
+    {
+        $limit = null;
+        try {
+            $gate = \App\Core\Application::getInstance()->getContainer()->get(\App\Services\FeatureGateService::class);
+            if (!$gate->canAddUser()) {
+                $limit = $gate->userLimit();
+            }
+        } catch (\Throwable $e) {
+            error_log('[MobileApi] user limit: ' . $e->getMessage()); // im Zweifel nie blockieren
+        }
+        if ($limit !== null) {
+            $this->error('Ihr Tarif erlaubt höchstens ' . $limit . ' aktive Benutzer.', 403);
+        }
     }
 
     public function userDeactivate(array $params = []): void

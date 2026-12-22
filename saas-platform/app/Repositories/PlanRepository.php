@@ -94,6 +94,7 @@ class PlanRepository
             'max_subscribers',
             'features', 'is_active', 'sort_order',
             'is_public', 'trial_days', 'currency', 'stripe_price_id', 'stripe_price_id_yearly',
+            'practice_type', 'enforce_user_limit',
         ];
 
         $cols   = array_filter($allCols, fn($c) => in_array($c, $existing, true));

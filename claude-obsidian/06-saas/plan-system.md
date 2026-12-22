@@ -156,3 +156,9 @@ Ausgeschlossen: `cancelled`, `expired`, `suspended`
 
 - Feature-Keys die in `plans.features` aber nicht in `FeatureLabelService` stehen → werden durch `humanize()` lesbar formatiert, aber ohne Icon
 - Keine automatische Warnung wenn Ultra-Plan neue Features bekommt, die bestehende Pläne nicht haben
+
+
+## Praxisart je Tarif + verbindliches Benutzerlimit (2026-12-22, Masterplan Phase 3)
+- `plans.practice_type`: NULL = regulär (therapeut + trainer); `tierarzt` / `connect_partner` nur für diese Praxisart und nur buchbar, wenn im Admin unter Abo-Pläne freigeschaltet (`saas_settings.release_practice_*`).
+- `plans.enforce_user_limit=1`: `max_users` ist verbindlich (nur beim Anlegen/Reaktivieren, nie Sperre bestehender Benutzer). Alle Bestandstarife: 0 = kein Limit wie bisher.
+- Praxis-App liest das Limit über den Feature-Cache (`user_limit`). Siehe [[12-roadmap/connect-tierarzt-masterplan]].

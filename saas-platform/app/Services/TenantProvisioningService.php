@@ -60,7 +60,15 @@ class TenantProvisioningService
         if ($tablePrefix === '') {
             throw new \RuntimeException('Es konnte keine freie Mandantenkennung erzeugt werden. Bitte erneut versuchen.');
         }
-        $practiceTypeIn = \Saas\Services\PracticeTypeService::normalizeBookable((string)($data['practice_type'] ?? ''));
+        /* Praxisart: Tarif mit eigener Praxisart (Tierarzt/Connect-Partner) legt sie fest – nur wenn freigeschaltet. */
+        $ptSvc    = new \Saas\Services\PracticeTypeService($this->db);
+        $planType = (string)($plan['practice_type'] ?? '');
+        if ($planType !== '' && !$ptSvc->isReleased($planType)) {
+            throw new \RuntimeException('Dieser Tarif ist noch nicht freigeschaltet.');
+        }
+        $practiceTypeIn = $planType !== ''
+            ? $planType
+            : \Saas\Services\PracticeTypeService::normalizeBookable((string)($data['practice_type'] ?? ''));
         /* DDL (Spalte tenants.practice_type) VOR der Transaktion — DDL würde sie sonst implizit committen */
         try { (new \Saas\Services\PracticeTypeService($this->db))->ensureSchema(); } catch (\Throwable) {}
         $adminPassword = $data['admin_password'] ?? bin2hex(random_bytes(8));
@@ -564,6 +572,26 @@ class TenantProvisioningService
             try {
                 $pdo->exec("DROP TABLE IF EXISTS `{$prefix}{$table}`");
             } catch (\Throwable) {}
+        }
+        /* Rest (Basisschema, Plugin-Tabellen) ebenfalls entfernen. Sicher, weil provision() nur Präfixe nutzt,
+         * die vorher nachweislich frei waren (prefixInUse) – hier liegen also nur eben erst angelegte Tabellen. */
+        if (!preg_match('/^t_[a-z0-9_]+_$/', $prefix)) {
+            return;
+        }
+        try {
+            $like = str_replace(['\\', '_', '%'], ['\\\\', '\\_', '\\%'], $prefix) . '%';
+            $stmt = $pdo->prepare("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE' AND table_name LIKE ?");
+            $stmt->execute([$like]);
+            $rest = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+            if ($rest) {
+                $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+                foreach ($rest as $tbl) {
+                    try { $pdo->exec('DROP TABLE IF EXISTS `' . str_replace('`', '', (string)$tbl) . '`'); } catch (\Throwable) {}
+                }
+                $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+            }
+        } catch (\Throwable $e) {
+            error_log('[TenantProvisioning] Aufräumen ' . $prefix . ': ' . $e->getMessage());
         }
     }
 

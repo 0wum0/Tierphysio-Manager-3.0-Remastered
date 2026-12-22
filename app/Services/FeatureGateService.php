@@ -67,6 +67,7 @@ class FeatureGateService
     /** Prefix `dogschool_` identifiziert Hundeschul-exklusive Features.
      *  Diese sind nur sichtbar/nutzbar wenn practice_type='trainer'. */
     private const DOGSCHOOL_PREFIX = 'dogschool_';
+    private const VET_PREFIX = 'tierarzt_';
 
     public function __construct(
         private readonly Database $db,
@@ -102,12 +103,22 @@ class FeatureGateService
         if (str_starts_with($key, self::DOGSCHOOL_PREFIX) && !$this->isTrainerTenant()) {
             return false;
         }
+        /* Tierarzt-Fachmodule nur für Praxisart 'tierarzt' (nicht zu verwechseln mit 'vet_report' der Therapeuten) */
+        if (str_starts_with($key, self::VET_PREFIX) && $this->practiceType() !== 'tierarzt') {
+            return false;
+        }
 
         $map = $this->all();
 
         /* Key ist explizit registriert → harte Antwort zurückgeben */
         if (array_key_exists($key, $map)) {
             return (bool)$map[$key];
+        }
+
+        /* Neue, abnahmepflichtige Bereiche (Connect, Tierarzt-Module) NIE über den Tier-Fallback
+         * freischalten – nur wenn im SaaS ausdrücklich registriert und aktiviert. */
+        if ($key === 'connect' || str_starts_with($key, 'connect_') || str_starts_with($key, self::VET_PREFIX)) {
+            return false;
         }
 
         /* Unbekannter Key → Tier-Fallback nur für Top-Tier-Pläne */
@@ -132,6 +143,40 @@ class FeatureGateService
             }
         }
         return $this->practiceTypeCache === 'trainer';
+    }
+
+    /** Praxisart des Mandanten: therapeut | trainer | tierarzt | connect_partner */
+    public function practiceType(): string
+    {
+        $this->isTrainerTenant(); // füllt den Cache
+        return (string)$this->practiceTypeCache;
+    }
+
+    /**
+     * Verbindliches Benutzerlimit des Tarifs oder null (= kein Limit; alle bisherigen Tarife).
+     * Bestehende Benutzer werden nie gesperrt – geprüft wird nur beim Anlegen/Reaktivieren.
+     */
+    public function userLimit(): ?int
+    {
+        $this->all(); // Cache ggf. auffrischen
+        $cache = $this->loadFromTenantCache();
+        $lim = $cache['user_limit'] ?? null;
+        return ($lim !== null && (int)$lim > 0) ? (int)$lim : null;
+    }
+
+    /** true, wenn ein weiterer aktiver Benutzer erlaubt ist. */
+    public function canAddUser(): bool
+    {
+        $lim = $this->userLimit();
+        if ($lim === null) {
+            return true;
+        }
+        try {
+            $active = (int)$this->db->safeFetchColumn("SELECT COUNT(*) FROM `{$this->db->prefix('users')}` WHERE active = 1");
+        } catch (\Throwable) {
+            return true; // im Zweifel nie blockieren
+        }
+        return $active < $lim;
     }
 
     /**
@@ -200,6 +245,13 @@ class FeatureGateService
         if (!$isTrainer) {
             foreach ($flags as $k => $_v) {
                 if (str_starts_with((string)$k, self::DOGSCHOOL_PREFIX)) {
+                    $flags[$k] = false;
+                }
+            }
+        }
+        if ($this->practiceType() !== 'tierarzt') {
+            foreach ($flags as $k => $_v) {
+                if (str_starts_with((string)$k, self::VET_PREFIX)) {
                     $flags[$k] = false;
                 }
             }
@@ -382,15 +434,29 @@ class FeatureGateService
             );
 
             /* 1. Tenant-Zeile anhand des Prefixes finden */
-            $stmt = $pdo->prepare(
-                "SELECT t.id, t.plan_id, t.features_override, p.features AS plan_features, p.slug AS plan_slug
-                   FROM tenants t
-                   LEFT JOIN plans p ON p.id = t.plan_id
-                  WHERE t.db_name = ? OR t.db_name = ?
-                  LIMIT 1"
-            );
             $slimPrefix = rtrim($prefix, '_');
-            $stmt->execute([$prefix, $slimPrefix]);
+            try {
+                /* Mit Benutzerlimit-Angaben (Masterplan Phase 3, Spalte plans.enforce_user_limit) */
+                $stmt = $pdo->prepare(
+                    "SELECT t.id, t.plan_id, t.features_override, p.features AS plan_features, p.slug AS plan_slug,
+                            p.max_users AS plan_max_users, p.enforce_user_limit AS plan_enforce_users
+                       FROM tenants t
+                       LEFT JOIN plans p ON p.id = t.plan_id
+                      WHERE t.db_name = ? OR t.db_name = ?
+                      LIMIT 1"
+                );
+                $stmt->execute([$prefix, $slimPrefix]);
+            } catch (\PDOException) {
+                /* Spalte noch nicht migriert → bisherige Abfrage, kein Limit */
+                $stmt = $pdo->prepare(
+                    "SELECT t.id, t.plan_id, t.features_override, p.features AS plan_features, p.slug AS plan_slug
+                       FROM tenants t
+                       LEFT JOIN plans p ON p.id = t.plan_id
+                      WHERE t.db_name = ? OR t.db_name = ?
+                      LIMIT 1"
+                );
+                $stmt->execute([$prefix, $slimPrefix]);
+            }
             $tenant = $stmt->fetch();
 
             /* 1b. Zentrale Praxisart übernehmen (Masterplan Phase 2) — unabhängig vom Feature-Teil */
@@ -492,6 +558,9 @@ class FeatureGateService
                 'flags'      => $resolved,
                 'plan_slug'  => $planSlug,
                 'synced_at'  => time(),
+                /* Verbindliches Benutzerlimit nur bei Tarifen mit enforce_user_limit=1 (neue Tierarzt-/Partner-Tarife) */
+                'user_limit' => (!empty($tenant['plan_enforce_users']) && (int)($tenant['plan_max_users'] ?? 0) > 0)
+                    ? (int)$tenant['plan_max_users'] : null,
             ];
 
             $this->writeTenantCache($payload);

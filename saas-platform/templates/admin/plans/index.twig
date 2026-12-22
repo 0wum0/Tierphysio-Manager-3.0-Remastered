@@ -8,6 +8,37 @@
         <i class="bi bi-plus-lg me-1"></i>Neuen Plan erstellen
     </a>
 </div>
+{% if releases is defined and releases %}
+<div class="card mb-4" id="freischaltung">
+    <div class="card-header px-4 py-3 d-flex justify-content-between align-items-center">
+        <span class="fw-semibold">Freischaltung neuer Praxisarten</span>
+        <span class="small text-muted">Solange aus: nicht buchbar, nicht im Admin wählbar, keine Anzeige auf der Webseite</span>
+    </div>
+    <div class="card-body px-4">
+        <div class="row g-3">
+        {% for r in releases %}
+            <div class="col-md-6">
+                <div class="border rounded p-3 h-100" data-release="{{ r.type }}">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div class="fw-semibold">{{ r.label }}</div>
+                        <span class="badge {{ r.on ? 'bg-success' : 'bg-secondary' }}">{{ r.on ? 'freigeschaltet' : 'aus' }}</span>
+                    </div>
+                    <ul class="small mb-2 list-unstyled">
+                        {% for c in r.checks %}{% if c.info is defined and c.info %}<li class="text-muted">• {{ c.text }}</li>{% else %}<li class="{{ c.ok ? 'text-success' : 'text-danger' }}">{{ c.ok ? '✓' : '✗' }} {{ c.text }}</li>{% endif %}{% endfor %}
+                    </ul>
+                    <form method="POST" action="/admin/plans/freischaltung" onsubmit="return confirm('{{ r.on ? 'Praxisart wieder sperren? Bestehende Kunden bleiben unverändert.' : 'Praxisart wirklich freischalten? Tarife werden buchbar.' }}');">
+                        {{ csrf_field()|raw }}
+                        <input type="hidden" name="type" value="{{ r.type }}">
+                        <input type="hidden" name="on" value="{{ r.on ? 0 : 1 }}">
+                        <button class="btn btn-sm {{ r.on ? 'btn-outline-danger' : 'btn-outline-success' }}" {{ (not r.on and not r.ready) ? 'disabled title="Erst alle Punkte erfüllen"' }}>{{ r.on ? 'Sperren' : 'Freischalten' }}</button>
+                    </form>
+                </div>
+            </div>
+        {% endfor %}
+        </div>
+    </div>
+</div>
+{% endif %}
 <div class="card">
     <div class="card-header px-4 py-3">
         <span class="fw-semibold">Abo-Pläne</span>
@@ -33,6 +64,8 @@
                     <td class="px-4">
                         <div class="fw-semibold">{{ plan.name }}</div>
                         <div style="font-size:.75rem;color:#64748b;">{{ plan.slug }}</div>
+                        {% if plan.practice_type is defined and plan.practice_type %}<span class="badge bg-info-subtle text-info-emphasis" style="font-size:.65rem">{{ plan.practice_type == 'tierarzt' ? 'Tierarzt' : 'Connect-Partner' }}</span>{% endif %}
+                        {% if plan.enforce_user_limit is defined and plan.enforce_user_limit %}<span class="badge bg-warning-subtle text-warning-emphasis" style="font-size:.65rem">max. {{ plan.max_users }} Benutzer verbindlich</span>{% endif %}
                     </td>
                     <td class="fw-medium">{{ plan.price_month|number_format(2,',','.') }} €</td>
                     <td class="fw-medium">{{ plan.price_year|number_format(2,',','.') }} €</td>

@@ -1013,7 +1013,7 @@ document.getElementById('btn-test-smtp')?.addEventListener('click', async functi
 ════════════════════════════════════════════════════ #}
 <div class="settings-tab-content" id="tab-benutzer">
     <div class="flex justify-between items-center mb-4">
-        <p class="text-sm text-muted">Verwalte Benutzer und ihre Zugriffsrechte.</p>
+        <p class="text-sm text-muted">Verwalte Benutzer und ihre Zugriffsrechte.{% if user_limit is defined and user_limit %} <span class="badge" data-user-limit="{{ user_limit }}" style="margin-left:.4rem">{{ users|filter(u => u.active)|length }} von {{ user_limit }} Benutzern laut Tarif</span>{% endif %}</p>
         <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-new-user">
             <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
             {{ t('settings.new_user') }}

@@ -105,6 +105,7 @@ $router->post('/admin/features/tenant-override',        [FeaturesController::cla
 
 // ── Plans Management ───────────────────────────────────────────────────────
 $router->get('/admin/plans',               [PlansController::class, 'index']);
+$router->post('/admin/plans/freischaltung', [PlansController::class, 'release']);
 $router->get('/admin/plans/create',        [PlansController::class, 'createForm']);
 $router->post('/admin/plans/create',       [PlansController::class, 'store']);
 $router->get('/admin/plans/{id}/edit',     [PlansController::class, 'edit']);

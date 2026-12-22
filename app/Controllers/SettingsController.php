@@ -120,7 +120,13 @@ class SettingsController extends Controller
             } catch (\Throwable) {}
         }
 
+        $userLimit = null;
+        try {
+            $userLimit = \App\Core\Application::getInstance()->getContainer()->get(\App\Services\FeatureGateService::class)->userLimit();
+        } catch (\Throwable) {}
+
         $this->render('settings/index.twig', [
+            'user_limit'       => $userLimit,
             'page_title'       => $this->translator->trans('nav.settings'),
             'ds_booking_url'   => $dsBookingUrl,
             'settings'         => $settings,
@@ -464,6 +470,18 @@ class SettingsController extends Controller
             $this->session->flash('error', $this->translator->trans('settings.email_exists'));
             $this->redirect('/einstellungen/benutzer');
             return;
+        }
+
+        /* Verbindliches Benutzerlimit (nur neue Tarife, z. B. Tierarzt) – bestehende Benutzer bleiben unberührt */
+        try {
+            $gate = \App\Core\Application::getInstance()->getContainer()->get(\App\Services\FeatureGateService::class);
+            if (!$gate->canAddUser()) {
+                $this->session->flash('error', 'Ihr Tarif erlaubt höchstens ' . $gate->userLimit() . ' aktive Benutzer. Bitte deaktivieren Sie einen Benutzer oder wechseln Sie den Tarif.');
+                $this->redirect('/einstellungen#benutzer');
+                return;
+            }
+        } catch (\Throwable $e) {
+            error_log('[SettingsController] user limit: ' . $e->getMessage());
         }
 
         $this->userRepository->create([

@@ -15,7 +15,8 @@ class PlansController extends Controller
     public function __construct(
         View                   $view,
         Session                $session,
-        private PlanRepository $planRepo
+        private PlanRepository $planRepo,
+        private \Saas\Core\Database $db
     ) {
         parent::__construct($view, $session);
     }
@@ -32,6 +33,7 @@ class PlansController extends Controller
 
         $this->render('admin/plans/index.twig', [
             'plans'             => $plans,
+            'releases'          => $this->releaseStatus($plans),
             'subscriber_counts' => $subscriberCounts,
             'page_title'        => 'Abo-Pläne verwalten',
         ]);
@@ -98,6 +100,23 @@ class PlansController extends Controller
             unset($updateData['max_subscribers']);
         }
 
+        /* Praxisart + verbindliches Benutzerlimit (Masterplan Phase 3).
+         * Die Praxisart eines Tarifs mit aktiven Kunden bleibt unverändert (sonst passten Tarif und Praxis nicht mehr). */
+        $cols = $this->planRepo->getExistingColumnsPublic();
+        if (in_array('practice_type', $cols, true)) {
+            $pt = $this->postedPracticeType();
+            if ($pt !== ($plan['practice_type'] ?? null) && $this->planRepo->countActiveSubscribers($id) > 0) {
+                $this->session->flash('warning', 'Die Praxisart dieses Tarifs wurde nicht geändert, weil er aktive Kunden hat.');
+            } else {
+                $updateData['practice_type'] = $pt;
+            }
+        }
+        if (in_array('enforce_user_limit', $cols, true)) {
+            $updateData['enforce_user_limit'] = (int)(bool)$this->post('enforce_user_limit', 0);
+        }
+
+        /* Nur Spalten schreiben, die es in dieser Datenbank gibt (ältere Installationen) */
+        $updateData = array_intersect_key($updateData, array_flip($this->planRepo->getExistingColumnsPublic()));
         $this->planRepo->update($id, $updateData);
 
         $this->session->flash('success', 'Plan aktualisiert.');
@@ -143,6 +162,8 @@ class PlansController extends Controller
         if ($maxSub > 99999999) { $maxSub = 99999999; }
 
         $newId = $this->planRepo->create([
+            'practice_type'          => $this->postedPracticeType(),
+            'enforce_user_limit'     => (int)(bool)$this->post('enforce_user_limit', 0),
             'slug'                   => $slug,
             'name'                   => trim($this->post('name', 'Neuer Plan')),
             'description'            => trim($this->post('description', '')),
@@ -160,6 +181,74 @@ class PlansController extends Controller
 
         $this->session->flash('success', 'Neuer Plan erstellt.');
         $this->redirect('/admin/plans/' . $newId . '/edit');
+    }
+
+    /**
+     * Freischalt-Status + Prüfpunkte je neuer Praxisart. Freischalten nur, wenn alle Punkte erfüllt sind
+     * (aktiver Tarif mit Preis bzw. kostenloser Partner-Tarif). Sperren geht immer.
+     */
+    private function releaseStatus(array $plans): array
+    {
+        $svc = new \Saas\Services\PracticeTypeService($this->db);
+        $out = [];
+        foreach (array_keys(\Saas\Services\PracticeTypeService::RELEASE_KEYS) as $type) {
+            $typed  = array_values(array_filter($plans, fn($p) => ($p['practice_type'] ?? '') === $type));
+            $active = array_values(array_filter($typed, fn($p) => (int)$p['is_active'] === 1));
+            $checks = [['ok' => $typed !== [], 'text' => count($typed) . ' Tarif(e) für diese Praxisart angelegt']];
+            $checks[] = ['ok' => $active !== [], 'text' => count($active) . ' davon aktiv'];
+            if ($type === 'tierarzt') {
+                $noPrice = array_filter($active, fn($p) => (float)$p['price_month'] <= 0);
+                $checks[] = ['ok' => $active !== [] && !$noPrice, 'text' => $noPrice ? 'Preis fehlt bei: ' . implode(', ', array_column($noPrice, 'name')) : 'Preise festgelegt'];
+            }
+            $checks[] = ['ok' => false, 'text' => 'Fachliche/rechtliche Abnahme der Module (Masterplan) – bitte selbst bestätigen', 'info' => true];
+            $ready = true;
+            foreach ($checks as $c) { if (empty($c['info']) && !$c['ok']) { $ready = false; } }
+            $out[] = [
+                'type'   => $type,
+                'label'  => \Saas\Services\PracticeTypeService::label($type),
+                'on'     => $svc->isReleased($type),
+                'ready'  => $ready,
+                'checks' => $checks,
+            ];
+        }
+        return $out;
+    }
+
+    /** POST /admin/plans/freischaltung — nur Superadmin */
+    public function release(array $params = []): void
+    {
+        $this->requireRole('superadmin');
+        $this->verifyCsrf();
+        $type = (string)$this->post('type', '');
+        $on   = (string)$this->post('on', '0') === '1';
+        if (!isset(\Saas\Services\PracticeTypeService::RELEASE_KEYS[$type])) {
+            $this->session->flash('error', 'Unbekannte Praxisart.');
+            $this->redirect('/admin/plans');
+            return;
+        }
+        if ($on) {
+            foreach ($this->releaseStatus($this->planRepo->all()) as $r) {
+                if ($r['type'] === $type && !$r['ready']) {
+                    $this->session->flash('error', 'Freischaltung nicht möglich: Bitte zuerst einen aktiven Tarif mit Preis anlegen.');
+                    $this->redirect('/admin/plans#freischaltung');
+                    return;
+                }
+            }
+        }
+        (new \Saas\Services\PracticeTypeService($this->db))->setReleased($type, $on);
+        (new \Saas\Repositories\ActivityLogRepository($this->db))->log(
+            'plans.practice_release', (string)($this->session->get('saas_user') ?? 'admin'), 'practice_type', null,
+            $type . ' → ' . ($on ? 'freigeschaltet' : 'gesperrt')
+        );
+        $this->session->flash('success', \Saas\Services\PracticeTypeService::label($type) . ($on ? ' freigeschaltet.' : ' gesperrt. Bestehende Kunden bleiben unverändert.'));
+        $this->redirect('/admin/plans#freischaltung');
+    }
+
+    /** '' / unbekannt → NULL (= regulärer Tarif für Therapie + Hundeschule) */
+    private function postedPracticeType(): ?string
+    {
+        $pt = strtolower(trim((string)$this->post('practice_type', '')));
+        return in_array($pt, ['tierarzt', 'connect_partner'], true) ? $pt : null;
     }
 
     public function toggleActive(array $params = []): void

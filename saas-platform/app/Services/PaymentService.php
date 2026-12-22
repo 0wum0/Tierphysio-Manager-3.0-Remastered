@@ -292,6 +292,20 @@ class PaymentService
         $event = json_decode($payload, true);
         $type  = $event['type'] ?? '';
 
+        if (!$secret) {
+            error_log('[PaymentService] WARNUNG: stripe_webhook_secret fehlt – Webhook-Signatur wird nicht geprüft.');
+        } elseif (isset($timestamp) && ctype_digit((string)$timestamp) && abs(time() - (int)$timestamp) > 600) {
+            /* Wiedereinspielen alter, abgefangener Webhooks verhindern (Stripe-Standard: 5 min) */
+            error_log('[PaymentService] Stripe-Webhook verworfen: Zeitstempel zu alt.');
+            return false;
+        }
+
+        /* Idempotenz: jedes Stripe-Ereignis nur einmal verarbeiten (Stripe stellt bei Zeitüberschreitung erneut zu) */
+        $eventKey = !empty($event['id']) ? 'evt:' . mb_substr((string)$event['id'], 0, 120) : '';
+        if ($eventKey !== '' && $this->stripeEventSeen($eventKey)) {
+            return true;
+        }
+
         match($type) {
             'invoice.payment_succeeded'      => $this->onStripePaymentSucceeded($event),
             'invoice.paid'                   => $this->onStripePaymentSucceeded($event),
@@ -304,7 +318,31 @@ class PaymentService
             default => null,
         };
 
+        if ($eventKey !== '') {
+            $this->markStripeEvent($eventKey, (string)$type);
+        }
         return true;
+    }
+
+    private function stripeEventSeen(string $key): bool
+    {
+        try {
+            return (bool)$this->db->fetchColumn("SELECT 1 FROM saas_webhook_events WHERE event_id = ? LIMIT 1", [$key]);
+        } catch (\Throwable) {
+            return false; // Tabelle fehlt → wie bisher verarbeiten
+        }
+    }
+
+    private function markStripeEvent(string $key, string $type): void
+    {
+        try {
+            $this->db->execute(
+                "INSERT IGNORE INTO saas_webhook_events (event_id, event_type, processed_at) VALUES (?, ?, NOW())",
+                [$key, mb_substr($type, 0, 100)]
+            );
+        } catch (\Throwable $e) {
+            error_log('[PaymentService] markStripeEvent: ' . $e->getMessage());
+        }
     }
 
     /**

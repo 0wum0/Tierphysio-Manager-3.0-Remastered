@@ -119,6 +119,21 @@
                         <div class="form-text" style="font-size:.7rem;color:#64748b;">Wie viele Praxen/Hundeschulen dürfen diesen Plan nutzen. 99999999 = unbegrenzt.</div>
                     </div>
                     <div class="mb-3">
+                        <label class="form-label">Für Praxisart</label>
+                        <select name="practice_type" class="form-select">
+                            <option value="">Therapie &amp; Hundeschule (regulär)</option>
+                            <option value="tierarzt">Tierarztpraxis / Tierklinik</option>
+                            <option value="connect_partner">Connect-Partner (kostenlos)</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" name="enforce_user_limit" value="1" id="enfUsers">
+                            <label class="form-check-label" for="enfUsers">Benutzerlimit verbindlich</label>
+                        </div>
+                        <div class="form-text" style="font-size:.7rem;color:#64748b;">Nur für neue Tarife. Neue Benutzer ab dem Limit abgelehnt, bestehende nie gesperrt.</div>
+                    </div>
+                    <div class="mb-3">
                         <div class="form-check form-switch">
                             <input class="form-check-input" type="checkbox" name="is_active" value="1" id="is_active" checked>
                             <label class="form-check-label" for="is_active" style="font-size:.85rem;">Aktiv</label>
