@@ -37,6 +37,11 @@ class DashboardController extends Controller
             $this->redirect('/hundeschule');
             return;
         }
+        /* Kostenloser Connect-Partner (z. B. Tierarzt ohne Abo): Startseite ist Connect. */
+        if ($this->featureGate->practiceType() === 'connect_partner' && $this->featureGate->isEnabled('connect')) {
+            $this->redirect('/connect');
+            return;
+        }
 
         $stats   = $this->dashboardService->getStats();
         $user    = $this->session->getUser();

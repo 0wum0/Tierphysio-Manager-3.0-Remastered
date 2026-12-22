@@ -78,3 +78,6 @@ flutter_app/android/app/*.jks
 flutter_app/android/app/*.keystore
 
 flutter_app/android/app/therapano-release.jks
+
+# TheraPano Connect: geteilte Befunde (nie ins Repo)
+storage/connect/

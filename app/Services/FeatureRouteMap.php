@@ -36,6 +36,8 @@ final class FeatureRouteMap
 
         '/tierhalter'                   => 'owners',
 
+        '/connect'                      => 'connect',   // TheraPano Connect (öffentliche Halter-Seite: /connect-freigabe, ungated)
+
         '/rechnungen'                   => 'invoices',
         '/api/rechnungen'               => 'invoices',
         '/api/invoice-form-data'        => 'invoices',

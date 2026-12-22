@@ -577,6 +577,22 @@ $router->get('/api/rechnungen/analytics',        [InvoiceController::class, 'ana
 /* WICHTIG: Literale Routen (`/beleg-preview`) müssen VOR der Wildcard-
  * Route `/ausgaben/{id}` stehen — sonst fängt der {id}-Platzhalter den
  * literalen Pfad ab und PHP ruft update() mit $id='beleg-preview' auf. */
+/* TheraPano Connect (Masterplan Phase 4) – Feature `connect` via FeatureRouteMap('/connect') */
+$router->get('/connect',                              [\App\Controllers\ConnectController::class, 'index'],        ['auth']);
+$router->post('/connect/einladung',                   [\App\Controllers\ConnectController::class, 'createInvite'], ['auth']);
+$router->post('/connect/verbinden',                   [\App\Controllers\ConnectController::class, 'acceptInvite'], ['auth']);
+$router->post('/connect/verbindung/{id}/beenden',     [\App\Controllers\ConnectController::class, 'endLink'],      ['auth']);
+$router->get('/connect/fall/neu',                     [\App\Controllers\ConnectController::class, 'newCase'],      ['auth']);
+$router->post('/connect/fall',                        [\App\Controllers\ConnectController::class, 'storeCase'],    ['auth']);
+$router->get('/connect/fall/{id}',                    [\App\Controllers\ConnectController::class, 'showCase'],     ['auth']);
+$router->post('/connect/fall/{id}/upload',            [\App\Controllers\ConnectController::class, 'upload'],       ['auth']);
+$router->get('/connect/fall/{id}/dokument/{doc}',     [\App\Controllers\ConnectController::class, 'download'],     ['auth']);
+$router->post('/connect/fall/{id}/neuer-link',        [\App\Controllers\ConnectController::class, 'reissue'],      ['auth']);
+$router->post('/connect/fall/{id}/abschliessen',      [\App\Controllers\ConnectController::class, 'close'],        ['auth']);
+/* Öffentlich (Tierhalter, ohne Anmeldung) – Zugriff nur über den geheimen Link */
+$router->get('/connect-freigabe/{token}',             [\App\Controllers\ConnectController::class, 'ownerShow']);
+$router->post('/connect-freigabe/{token}',            [\App\Controllers\ConnectController::class, 'ownerDecide']);
+
 $router->get('/ausgaben',                 [ExpenseController::class, 'index'],          ['auth']);
 $router->get('/ausgaben/neu',             [ExpenseController::class, 'create'],         ['auth']);
 $router->post('/ausgaben',                [ExpenseController::class, 'store'],          ['auth']);

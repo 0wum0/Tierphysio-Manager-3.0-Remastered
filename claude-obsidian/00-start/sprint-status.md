@@ -119,6 +119,12 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-22 – Masterplan Phase 4: TheraPano Connect
+- ✅ Praxen verbinden sich per Einladungscode, legen Fälle je Tier an; Halter gibt per Link frei (oder lehnt ab / widerruft jederzeit).
+- ✅ PDF-Befunde in beide Richtungen, Prüfsumme, Protokoll; Widerruf/Fallabschluss/Verbindungsende sperren alles serverseitig.
+- ✅ Kostenloser Connect-Partner (z. B. Tierarzt) sieht nur Connect. Funktioniert in Therapie- und Hundeschul-Basic.
+- Abnahmetest 42/42, Regression grün. Flag `connect` global AUS bis Rechtsprüfung. Details: [[12-roadmap/connect-tierarzt-masterplan]].
+
 ## 2026-12-22 – Masterplan Phase 3: Tarife, Freischaltung, Benutzerlimit
 - Tierarzt-/Connect-Partner-Tarife (inaktiv, 0 €), Freischalt-Schalter (nur Superadmin), Tarif-Editor mit Praxisart + verbindlichem Limit, Registrierung nur für freigeschaltete Praxisarten, Benutzerlimit nur bei `enforce_user_limit=1`, `tierarzt_*`-Gate, Stripe-Webhook-Idempotenz. Details: [[12-roadmap/connect-tierarzt-masterplan]].
 

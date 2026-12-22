@@ -1,0 +1,111 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+{% set st_labels = {'awaiting_consent': 'Freigabe des Halters ausstehend', 'active': 'Vom Halter freigegeben', 'revoked': 'Freigabe widerrufen / abgelehnt', 'closed': 'Abgeschlossen'} %}
+{% set st_colors = {'awaiting_consent': 'bg-warning text-dark', 'active': 'bg-success', 'revoked': 'bg-danger', 'closed': 'bg-secondary'} %}
+{% set act_labels = {'case.create': 'Fall angelegt', 'consent.grant': 'Freigabe erteilt', 'consent.decline': 'Anfrage abgelehnt', 'consent.revoke': 'Freigabe widerrufen', 'consent.reissue': 'Neuer Freigabe-Link', 'doc.upload': 'Befund geteilt', 'doc.download': 'Befund geöffnet', 'doc.denied': 'Zugriff verweigert', 'case.close': 'Fall abgeschlossen'} %}
+
+<div class="mb-3">
+    <a href="/connect" class="text-muted small">← Connect</a>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h1 class="h3 mb-0" data-testid="case-title">{{ case.animal_name }}</h1>
+        <span class="badge {{ st_colors[case.status] ?? 'bg-secondary' }}" data-testid="case-status">{{ st_labels[case.status] ?? case.status }}</span>
+    </div>
+    <div class="text-muted small">
+        {{ case.is_origin ? 'Geteilt mit' : 'Geteilt von' }} <strong>{{ case.other_name }}</strong>
+        {% if case.animal_species %} · {{ case.animal_species }}{% endif %}
+        {% if case.owner_name %} · Halter: {{ case.owner_name }}{% endif %}
+        {% if case.link_status != 'active' %} · <span class="text-danger">Verbindung beendet</span>{% endif %}
+    </div>
+    {% if case.purpose %}<div class="small mt-1">Anlass: {{ case.purpose }}</div>{% endif %}
+</div>
+
+{% if consent_url %}
+<div class="alert alert-info" data-testid="consent-link">
+    <div class="fw-semibold mb-1">Freigabe-Link für den Halter{{ consent_url.mailed ? ' (wurde per E-Mail gesendet)' : '' }}:</div>
+    <div class="input-group">
+        <input type="text" class="form-control" readonly value="{{ consent_url.url }}" id="consentUrl">
+        <button class="btn btn-outline-secondary" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('consentUrl').value);this.textContent='Kopiert';">Kopieren</button>
+    </div>
+    <div class="small mt-1">Der Link wird nur jetzt angezeigt und ist 30 Tage gültig. Über denselben Link kann der Halter später widerrufen.</div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header fw-semibold">Befunde</div>
+            {% if case.exchange_open %}
+            <div class="card-body border-bottom">
+                <form method="POST" action="/connect/fall/{{ case.id }}/upload" enctype="multipart/form-data" class="row g-2 align-items-end">
+                    {{ csrf_field()|raw }}
+                    <div class="col-md-5"><label class="form-label small">Titel</label><input type="text" name="title" class="form-control" maxlength="190" placeholder="z. B. Röntgenbefund Knie"></div>
+                    <div class="col-md-5"><label class="form-label small">PDF (max. 20 MB)</label><input type="file" name="file" accept="application/pdf,.pdf" class="form-control" required></div>
+                    <div class="col-md-2"><button class="btn btn-primary w-100" data-testid="upload">Teilen</button></div>
+                </form>
+            </div>
+            <ul class="list-group list-group-flush" data-testid="docs">
+                {% for d in docs %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ d.title }} {% if not d.own and not d.seen_by_partner_at %}<span class="badge bg-primary">neu</span>{% endif %}</div>
+                        <div class="small text-muted">{{ d.own ? 'von uns' : 'von ' ~ case.other_name }} · {{ d.created_at|date('d.m.Y H:i') }} · {{ d.size >= 1048576 ? ((d.size / 1048576)|number_format(1, ',', '.') ~ ' MB') : (max(1, (d.size / 1024)|round(0, 'ceil')) ~ ' KB') }}</div>
+                    </div>
+                    <div class="d-flex gap-1">
+                        <a class="btn btn-sm btn-outline-secondary" target="_blank" href="/connect/fall/{{ case.id }}/dokument/{{ d.id }}?inline=1">Ansehen</a>
+                        <a class="btn btn-sm btn-outline-primary" href="/connect/fall/{{ case.id }}/dokument/{{ d.id }}" data-testid="dl-{{ d.id }}">Laden</a>
+                    </div>
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted small">Noch keine Befunde geteilt.</li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <div class="card-body text-muted" data-testid="locked">
+                {% if case.status == 'awaiting_consent' %}
+                    Der Austausch startet, sobald der Tierhalter zugestimmt hat.
+                {% elseif case.link_status != 'active' %}
+                    Die Verbindung zwischen den Praxen wurde beendet – der Austausch ist gesperrt.
+                {% else %}
+                    Kein Austausch mehr möglich: Die Freigabe wurde widerrufen/abgelehnt oder der Fall ist abgeschlossen.
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Freigabe</div>
+            <div class="card-body small">
+                {% if case.consent %}
+                    <div>Status: <strong>{{ {'pending':'offen','granted':'erteilt','declined':'abgelehnt','revoked':'widerrufen','superseded':'ersetzt'}[case.consent.status] ?? case.consent.status }}</strong></div>
+                    {% if case.consent.granted_at %}<div>Erteilt: {{ case.consent.granted_at|date('d.m.Y H:i') }}</div>{% endif %}
+                    {% if case.consent.revoked_at %}<div>Beendet: {{ case.consent.revoked_at|date('d.m.Y H:i') }}</div>{% endif %}
+                    {% if case.consent.status == 'pending' %}<div>Link gültig bis {{ case.consent.expires_at|date('d.m.Y') }}</div>{% endif %}
+                    <div class="text-muted">Textversion {{ case.consent.consent_version }}</div>
+                {% endif %}
+                {% if case.is_origin and case.status == 'awaiting_consent' %}
+                <form method="POST" action="/connect/fall/{{ case.id }}/neuer-link" class="mt-2">
+                    {{ csrf_field()|raw }}
+                    <button class="btn btn-sm btn-outline-secondary">Neuen Freigabe-Link erstellen</button>
+                </form>
+                {% endif %}
+                {% if case.status in ['awaiting_consent', 'active'] %}
+                <form method="POST" action="/connect/fall/{{ case.id }}/abschliessen" class="mt-2" onsubmit="return confirm('Fall abschließen? Der Austausch endet für beide Praxen.');">
+                    {{ csrf_field()|raw }}
+                    <button class="btn btn-sm btn-outline-danger">Fall abschließen</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        <div class="card">
+            <div class="card-header fw-semibold">Protokoll</div>
+            <ul class="list-group list-group-flush small" data-testid="audit">
+                {% for a in log %}
+                <li class="list-group-item"><div>{{ act_labels[a.action] ?? a.action }}</div><div class="text-muted">{{ a.created_at|date('d.m.Y H:i') }} · {{ a.actor }}</div></li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</div>
+{% endblock %}

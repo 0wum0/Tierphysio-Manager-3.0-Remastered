@@ -504,6 +504,9 @@
         <nav id="js-primary-nav" class="primary-nav flex-grow-1 custom-scroll">
             <ul id="js-nav-menu" class="nav-menu">
 
+                {# Kostenloser Connect-Partner: nur Connect (Praxis-Module sind nicht gebucht und serverseitig gesperrt) #}
+                {% set _connect_only = (practice_type ?? '') == 'connect_partner' %}
+                {% if not _connect_only %}
                 <li class="nav-title"><span>{% if is_trainer ?? false %}Hundeschule{% else %}Tierphysio{% endif %}</span></li>
 
                 {% if (is_trainer ?? false) and (features.dogschool_dashboard ?? false) %}
@@ -656,6 +659,17 @@
                 {% endif %}
                 {% endfor %}
 
+                {% endif %}
+                {% endif %}{# /_connect_only #}
+
+                {% if features.connect ?? false %}
+                <li class="nav-title"><span>Netzwerk</span></li>
+                <li class="{{ is_active('/connect') == 'active' ? 'active' : '' }}">
+                    <a href="/connect" data-filter-tags="connect netzwerk tierarzt befunde austausch überweisung">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#share-2"></use></svg>
+                        <span class="nav-link-text">Connect</span>
+                    </a>
+                </li>
                 {% endif %}
 
                 {% if current_user and current_user.role == 'admin' %}

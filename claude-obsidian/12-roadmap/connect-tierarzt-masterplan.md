@@ -9,7 +9,8 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 - Phase 1 (Bestandsanalyse): **erledigt** 2026-12-22 (dieses Dokument).
 - Phase 2 (Praxisart zentral + sicheres Self-Healing + Datenbank-Status): **erledigt** 2026-12-22, Details unten.
 - Phase 3 (SaaS-Admin, Tarife, Verkauf, Benutzerlimit): **erledigt** 2026-12-22, Details unten. Alles Neue ist AUS, bis der Inhaber freischaltet.
-- Phasen 4–9: offen.
+- Phase 4 (Connect + fallbezogene Halter-Freigabe + PDF-Befundaustausch beidseitig): **erledigt** 2026-12-22, Details unten. Flag `connect` global AUS bis Rechtsprüfung des Freigabetextes.
+- Weitere Phasen (Tierarzt-Module, Apps/Abschluss): offen.
 
 ### Verbindliche Entscheidungen des Inhabers (Folgeprompt 2026-12-22)
 1. Praxisart (auch therapeut↔trainer) ändert **nur der SaaS-Admin** – bei Buchung gesetzt, später nur mit Auswirkungsprüfung + Protokoll. Bestehende Mandanten behalten ihren Typ, keine Datenlöschung.
@@ -17,6 +18,32 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 3. Reihenfolge: Self-Healing/Praxisart → SaaS-Admin/Verkauf/Tarife → Connect inkl. Befundaustausch → Tierarzt-Module → Apps/Abschluss.
 4. GOT nur aus amtlicher Quelle (gesetze-im-internet.de/got_2022), versionierter Import mit Validierung; historische Rechnungen unveränderlich. Rezepte/Bescheinigungen/Arzneimittel/Schweigepflicht erst nach fachlich-rechtlicher Prüfung produktiv.
 5. Abnahmetest Connect: bestehender Therapie-Basic-Tarif ohne Vollportal + kostenloser Tierarzt-Partner + fiktiver Halter tauschen PDF-Befunde in beide Richtungen nach fallbezogener Freigabe; nach Widerruf alles gesperrt.
+
+## Phase 4 – Ergebnis (2026-12-22): TheraPano Connect
+### Grundregel
+Ohne Halter-Freigabe sieht die Partnerpraxis nichts (Tiername/Halter geschwärzt, kein Up-/Download). Widerruf, Fallabschluss oder Ende der Verbindung sperren sofort alles – serverseitig, nicht nur in der Oberfläche.
+
+### Datenmodell (zentral in der SaaS-DB, Migration `saas-migrations/010_connect.sql`, zusätzlich Self-Heal über `ConnectService::ensureSchema()`)
+- `connect_invites` (Code nur als Hash, 14 Tage, einmalig), `connect_links` (Paar eindeutig, aktiv/beendet)
+- `connect_cases` (Fall je Tier, Status awaiting_consent/active/revoked/closed)
+- `connect_consents` (Token nur als Hash, 30 Tage, Version `connect-consent-v1`, IP nur gehasht)
+- `connect_documents` (nur PDF, Magic-Byte-Prüfung, max. 20 MB, SHA-256, Ablage `storage/connect` mit Deny-.htaccess, Prüfsumme beim Download)
+- `connect_audit` (Fall angelegt, Freigabe erteilt/abgelehnt/widerrufen, Upload, Download, Zugriff verweigert)
+
+### Code
+- `app/Services/ConnectService.php`, `app/Controllers/ConnectController.php`, Routen `/connect…` (auth + Feature `connect` über `FeatureRouteMap`), öffentlich `/connect-freigabe/{token}` (Halter, CSRF, Bestätigungshaken)
+- Templates `templates/connect/*` (Übersicht, Fall anlegen, Fall, Halter-Seite)
+- Menü: SmartAdmin-Layout (`storage/themes/smart-tierphysio/layout.twig`, Abschnitt „Netzwerk") + `base.twig`; Praxisart `connect_partner` sieht nur Connect und landet nach dem Login direkt dort
+- Mandantenauflösung über `tenants.db_name` = aktueller Präfix; jede Abfrage prüft Fall-Beteiligung (kein IDOR)
+
+### Abnahmetest `p4.js` (lokal, echte Ergebnisse): **42/42**
+Therapie-Basic ohne Besitzerportal + kostenloser Tierarzt-Partner + fiktiver Halter: Einladungscode → Verbindung → Fall → Halter-Freigabe → PDF Tierarzt→Therapie und Therapie→Tierarzt (Bytes identisch) → Widerruf sperrt Up-/Download beidseitig und schwärzt wieder; Nicht-PDF abgelehnt; fremder Fall/ohne Login abgewiesen; Hundeschule Basic beidseitig; Verbindung beenden sperrt; Flag aus sperrt Seite + Menü; Halter-Link bleibt für Widerruf erreichbar. Keine JS-Fehler.
+Regression: CI 10/10, Provisionierung 7/7, Strip 6/6, Self-Healing 22/22, Webhook 9/9, Praxisart 22/22, Support 19/19, Phase-3 26/26 + 19/19, Hundeschule 8/8, Portal 7/7, Direktnachrichten 7/7, Therapeut 5/5, Smoke 8/9 (bekannt: Testlink `/statistik` existiert nicht).
+
+### Offen aus Phase 4 (vor Freischaltung)
+- **Rechtsprüfung** des Freigabetextes (`connect-consent-v1`) und der Halter-Mail; ggf. AV-/Datenweitergabe-Hinweis in den AGB.
+- Flag `connect` im SaaS-Admin global einschalten (bzw. je Mandant) erst danach; Connect-Partner-Tarif aktivieren + Praxisart freischalten.
+- Später: Verzeichnis/Suche der Partner, Fall-Chat, Benachrichtigung per Mail bei neuem Befund, Portal-Anzeige der Freigaben.
 
 ## Phase 3 – Ergebnis (2026-12-22)
 ### Datenmodell (SaaS-Migration `009_vet_connect_plans.sql`, additiv/idempotent)

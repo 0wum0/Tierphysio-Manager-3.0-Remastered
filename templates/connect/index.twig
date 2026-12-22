@@ -1,0 +1,110 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+{% set st_labels = {'awaiting_consent': 'Freigabe ausstehend', 'active': 'Freigegeben', 'revoked': 'Widerrufen', 'closed': 'Abgeschlossen'} %}
+{% set st_colors = {'awaiting_consent': 'bg-warning text-dark', 'active': 'bg-success', 'revoked': 'bg-danger', 'closed': 'bg-secondary'} %}
+
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+    <div>
+        <h1 class="h3 mb-0">Connect</h1>
+        <div class="text-muted small">Befunde sicher mit verbundenen Praxen austauschen – nur mit Freigabe des Tierhalters.</div>
+    </div>
+    {% if not unavailable|default(false) %}
+    <a href="/connect/fall/neu" class="btn btn-primary" data-testid="new-case">+ Neuer Fall</a>
+    {% endif %}
+</div>
+
+{% if unavailable|default(false) %}
+<div class="alert alert-warning mt-3">Connect ist gerade nicht erreichbar. Bitte versuchen Sie es später erneut.</div>
+{% else %}
+
+{% if new_code %}
+<div class="alert alert-info mt-3" data-testid="invite-code">
+    <div class="fw-semibold mb-1">Ihr Einladungscode (einmalig, 14 Tage gültig):</div>
+    <div style="font-size:1.6rem;letter-spacing:.15em;font-family:monospace" id="connectCode">{{ new_code }}</div>
+    <div class="small mt-1">Geben Sie den Code der anderen Praxis weiter. Er wird nur jetzt angezeigt.</div>
+</div>
+{% endif %}
+
+<div class="row g-3 mt-1">
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Fälle</span>
+                <span class="text-muted small">{{ cases|length }}</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table mb-0 align-middle" data-testid="cases">
+                    <thead><tr><th>Tier</th><th>Mit Praxis</th><th>Status</th><th>Befunde</th><th></th></tr></thead>
+                    <tbody>
+                    {% for c in cases %}
+                        <tr data-case="{{ c.id }}">
+                            <td>
+                                <div class="fw-semibold">{{ c.animal_name }}</div>
+                                <div class="text-muted small">{{ c.is_origin ? 'von uns geteilt' : 'mit uns geteilt' }}{% if c.animal_species %} · {{ c.animal_species }}{% endif %}</div>
+                            </td>
+                            <td>{{ c.other_name }}</td>
+                            <td>
+                                <span class="badge {{ st_colors[c.status] ?? 'bg-secondary' }}">{{ st_labels[c.status] ?? c.status }}</span>
+                                {% if c.link_status != 'active' %}<span class="badge bg-secondary">Verbindung beendet</span>{% endif %}
+                            </td>
+                            <td>{{ c.doc_count }}{% if c.new_count > 0 and c.exchange_open %} <span class="badge bg-primary">{{ c.new_count }} neu</span>{% endif %}</td>
+                            <td class="text-end"><a href="/connect/fall/{{ c.id }}" class="btn btn-sm btn-outline-primary">Öffnen</a></td>
+                        </tr>
+                    {% else %}
+                        <tr><td colspan="5" class="text-muted text-center py-4">Noch keine Fälle. Verbinden Sie sich zuerst mit einer Praxis, dann legen Sie einen Fall an.</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header fw-semibold">Verbundene Praxen</div>
+            <ul class="list-group list-group-flush" data-testid="links">
+                {% for l in links %}
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <div>
+                        <div class="fw-semibold">{{ l.other_name }}</div>
+                        <div class="small text-muted">{{ l.status == 'active' ? 'verbunden seit ' ~ l.created_at|date('d.m.Y') : 'beendet' }}</div>
+                    </div>
+                    {% if is_admin and l.status == 'active' %}
+                    <form method="POST" action="/connect/verbindung/{{ l.id }}/beenden" onsubmit="return confirm('Verbindung beenden? Gemeinsame Fälle werden für beide Praxen gesperrt.');">
+                        {{ csrf_field()|raw }}
+                        <button class="btn btn-sm btn-outline-danger">Beenden</button>
+                    </form>
+                    {% endif %}
+                </li>
+                {% else %}
+                <li class="list-group-item text-muted small">Noch keine Verbindung.</li>
+                {% endfor %}
+            </ul>
+        </div>
+
+        {% if is_admin %}
+        <div class="card">
+            <div class="card-header fw-semibold">Praxis verbinden</div>
+            <div class="card-body">
+                <form method="POST" action="/connect/einladung" class="mb-3">
+                    {{ csrf_field()|raw }}
+                    <button class="btn btn-outline-primary w-100" data-testid="make-code">Einladungscode erstellen</button>
+                </form>
+                <form method="POST" action="/connect/verbinden">
+                    {{ csrf_field()|raw }}
+                    <label class="form-label small">Code einer anderen Praxis</label>
+                    <div class="input-group">
+                        <input type="text" name="code" class="form-control" placeholder="XXXXX-XXXXX" required autocomplete="off" style="text-transform:uppercase">
+                        <button class="btn btn-primary" data-testid="use-code">Verbinden</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% else %}
+        <div class="text-muted small">Verbindungen zu anderen Praxen verwaltet ein Administrator Ihrer Praxis.</div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
