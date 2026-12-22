@@ -102,3 +102,6 @@ Details: `claude-obsidian/10-bugs/known-bugs.md`
 - [[07-features/whatsapp-style-chat]]
 - [[07-features/terminbuchung]]
 - [[02-api/mobile-api]]
+
+## Hundeschul-Kunden (Trainer-Tenants)
+Seit 22.12.2026 eigener Bereich: `/portal/training` (Pläne + Hausaufgaben abhaken) und `/portal/einwilligungen` (online zustimmen), Hunde-Dashboard. Details: [[hundeschule-erweiterte-funktionen]] → Paket 7.
