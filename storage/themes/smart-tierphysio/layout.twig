@@ -40,6 +40,11 @@
 
     {# Platzhalter für Themes, die dieses Layout erweitern (z. B. Material Pro).
        Bleibt hier leer – Seiten überschreiben nur "head", nie "theme_head". #}
+    {# Hundeschule Premium: nur für Trainer-Tenants (vor theme_head, damit Themes es verfeinern können) #}
+    {% if is_trainer ?? false %}
+    <script>document.documentElement.classList.add("tp-trainer");</script>
+    <link rel="stylesheet" media="screen, print" href="/assets/css/dogschool-premium.css?v=20261222a">
+    {% endif %}
     {% block theme_head %}{% endblock %}
     {% block head %}{% endblock %}
 </head>
@@ -498,12 +503,64 @@
 
                 <li class="nav-title"><span>{% if is_trainer ?? false %}Hundeschule{% else %}Tierphysio{% endif %}</span></li>
 
+                {% if (is_trainer ?? false) and (features.dogschool_dashboard ?? false) %}
+                <li class="{{ (is_active('/hundeschule') == 'active' and is_active('/hundeschule/') != 'active') or is_active('/dashboard') == 'active' ? 'active' : '' }}">
+                    <a href="/hundeschule" data-filter-tags="dashboard übersicht hundeschule start">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#trello"></use></svg>
+                        <span class="nav-link-text">Dashboard</span>
+                    </a>
+                </li>
+                {% else %}
                 <li class="{{ is_active('/dashboard') == 'active' ? 'active' : '' }}">
                     <a href="/dashboard" data-filter-tags="dashboard übersicht">
                         <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#trello"></use></svg>
                         <span class="nav-link-text">Dashboard</span>
                     </a>
                 </li>
+                {% endif %}
+
+                {# ── Hundeschul-Menü (nur Trainer-Tenants, je Feature freigeschaltet) ── #}
+                {% if is_trainer ?? false %}
+                {% set _ds_groups = [
+                    {title: 'Kurse & Training', items: [
+                        {f: 'dogschool_courses',          href: '/kurse',           icon: 'users',         label: 'Kurse',            tags: 'kurse gruppen training'},
+                        {f: 'dogschool_attendance',       href: '/anwesenheit',     icon: 'check-square',  label: 'Anwesenheit',      tags: 'anwesenheit teilnahme'},
+                        {f: 'dogschool_waitlist',         href: '/warteliste',      icon: 'clock',         label: 'Warteliste',       tags: 'warteliste nachrücker'},
+                        {f: 'dogschool_events',           href: '/events',          icon: 'star',          label: 'Events & Walks',   tags: 'events workshops social walk'},
+                        {f: 'dogschool_training_plans',   href: '/trainingsplaene', icon: 'clipboard',     label: 'Trainingspläne',   tags: 'trainingsplan hausaufgaben'},
+                        {f: 'dogschool_exercises',        href: '/uebungen',        icon: 'book-open',     label: 'Übungen',          tags: 'übungen katalog'},
+                    ]},
+                    {title: 'Kunden', items: [
+                        {f: 'dogschool_leads',            href: '/interessenten',   icon: 'user-plus',     label: 'Interessenten',    tags: 'interessenten leads probetraining'},
+                        {f: 'dogschool_online_booking',   href: '/anfragen',        icon: 'inbox',         label: 'Buchungsanfragen', tags: 'anfragen online buchung'},
+                        {f: 'dogschool_packages',         href: '/pakete',          icon: 'package',       label: 'Pakete & Karten',  tags: 'pakete mehrfachkarten 10er karte guthaben'},
+                        {f: 'dogschool_consents',         href: '/einwilligungen',  icon: 'shield',        label: 'Einwilligungen',   tags: 'einwilligungen foto video teilnahmebedingungen'},
+                    ]},
+                    {title: 'Hundeschul-Finanzen', items: [
+                        {f: 'dogschool_invoicing',        href: '/hundeschule/rechnungen',  icon: 'file-text',   label: 'Kurs-Rechnungen', tags: 'rechnungen kurse'},
+                        {f: 'dogschool_datev_export',     href: '/hundeschule/steuerexport', icon: 'download',   label: 'DATEV-Export',    tags: 'datev steuer export steuerexport'},
+                        {f: 'dogschool_reports',          href: '/auswertungen',    icon: 'bar-chart-2',   label: 'Auswertungen',     tags: 'auswertungen berichte statistik'},
+                    ]},
+                    {title: 'Einrichtung', items: [
+                        {f: 'dogschool_categories',       href: '/kursarten',       icon: 'tag',           label: 'Kursarten',        tags: 'kursarten kategorien'},
+                        {f: 'dogschool_trainers',         href: '/trainer',         icon: 'award',         label: 'Trainer-Team',     tags: 'trainer team mitarbeiter'},
+                    ]},
+                ] %}
+                {% for g in _ds_groups %}
+                    {% set _vis = g.items|filter(i => features[i.f] ?? false) %}
+                    {% if _vis|length > 0 %}
+                    <li class="nav-title"><span>{{ g.title }}</span></li>
+                    {% for i in _vis %}
+                    <li class="{{ is_active(i.href) == 'active' ? 'active' : '' }}">
+                        <a href="{{ i.href }}" data-filter-tags="{{ i.tags }}">
+                            <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#{{ i.icon }}"></use></svg>
+                            <span class="nav-link-text">{{ i.label }}</span>
+                        </a>
+                    </li>
+                    {% endfor %}
+                    {% endif %}
+                {% endfor %}
+                {% endif %}
 
                 <li class="nav-title"><span>Verwaltung</span></li>
 

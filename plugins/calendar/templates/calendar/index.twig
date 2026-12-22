@@ -315,6 +315,15 @@
         });
 
         calendar.render();
+        /* Deep-Link ?date=YYYY-MM-DD (z. B. aus der Wochenleiste des Hundeschul-Dashboards):
+           springt in die Tagesansicht des gewählten Datums. */
+        try {
+            const _d = new URLSearchParams(location.search).get('date');
+            if (_d && /^\d{4}-\d{2}-\d{2}$/.test(_d)) {
+                calendar.changeView('timeGridDay', _d);
+                document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('active', b.dataset.view === 'timeGridDay'));
+            }
+        } catch (e) {}
         document.getElementById('cal-title').textContent = calendar.view.title;
     }
 

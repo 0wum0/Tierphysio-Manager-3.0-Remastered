@@ -136,6 +136,8 @@ class DogschoolDashboardController extends Controller
             'dogschool_waitlist'       => $this->featureGate->isEnabled('dogschool_waitlist'),
             'dogschool_attendance'     => $this->featureGate->isEnabled('dogschool_attendance'),
         ];
+        /* Vollständige Map beibehalten (Seitenleiste nutzt `features` ebenfalls). */
+        $features = array_merge($this->featureGate->all(), $features);
 
         $packageCatalog = [];
         if ($features['dogschool_packages']) {
@@ -146,7 +148,11 @@ class DogschoolDashboardController extends Controller
             }
         }
 
+        /* ── Premium-Dashboard: Zusatzdaten (alle fehlertolerant) ── */
+        $insights = $this->premiumInsights($features, $agendaUpcoming, $today);
+
         $this->render('dogschool/dashboard/index.twig', [
+            'insights'            => $insights,
             'page_title'          => 'Hundeschul-Übersicht',
             'active_nav'          => 'dashboard',
             'stats'               => $stats,
@@ -216,5 +222,120 @@ class DogschoolDashboardController extends Controller
         usort($items, fn($x, $y) => strcmp($x['date'] . ($x['time'] === 'ganztags' ? '00:00' : $x['time']),
                                            $y['date'] . ($y['time'] === 'ganztags' ? '00:00' : $y['time'])));
         return $items;
+    }
+
+    /**
+     * Zusatzdaten für das Premium-Dashboard. Jede Abfrage ist über safeFetch*
+     * abgesichert: fehlt eine Tabelle/Spalte, bleibt der Bereich einfach leer.
+     */
+    private function premiumInsights(array $features, array $agendaUpcoming, string $today): array
+    {
+        $wd = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+        /* Wochenleiste: heute + 6 Tage, Termine je Tag */
+        $week = [];
+        for ($i = 0; $i < 7; $i++) {
+            $d = date('Y-m-d', strtotime($today . " +{$i} days"));
+            $week[$d] = ['date' => $d, 'wd' => $wd[(int)date('w', strtotime($d))],
+                         'day' => date('d', strtotime($d)), 'count' => 0, 'today' => $i === 0];
+        }
+        foreach ($agendaUpcoming as $it) {
+            if (isset($week[$it['date']])) {
+                $week[$it['date']]['count']++;
+            }
+        }
+        $maxDay = max(1, ...array_column($week, 'count'));
+
+        $p = fn(string $t) => $this->db->prefix($t);
+
+        /* Hunde */
+        $dogsTotal = (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$p('patients')}` WHERE COALESCE(status,'') NOT IN ('verstorben','deceased','archiviert','archived')"
+        );
+        $dogsNewMonth = (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$p('patients')}` WHERE created_at >= ?", [date('Y-m-01')]
+        );
+
+        /* Geburtstage der Hunde in den nächsten 14 Tagen */
+        $birthdays = $this->db->safeFetchAll(
+            "SELECT id, name, birth_date,
+                    TIMESTAMPDIFF(YEAR, birth_date, CURDATE() + INTERVAL 14 DAY) AS age_next,
+                    DATEDIFF(
+                      DATE_ADD(birth_date, INTERVAL (YEAR(CURDATE()) - YEAR(birth_date)
+                        + IF(DATE_FORMAT(birth_date,'%m%d') < DATE_FORMAT(CURDATE(),'%m%d'), 1, 0)) YEAR),
+                      CURDATE()) AS days_until
+               FROM `{$p('patients')}`
+              WHERE birth_date IS NOT NULL AND birth_date > '1990-01-01'
+                AND COALESCE(status,'') NOT IN ('verstorben','deceased')
+              HAVING days_until BETWEEN 0 AND 14
+              ORDER BY days_until ASC LIMIT 6"
+        );
+        foreach ($birthdays as &$b) {
+            $b['age'] = (int)date('Y', strtotime($today . ' +' . (int)$b['days_until'] . ' days')) - (int)substr((string)$b['birth_date'], 0, 4);
+        }
+        unset($b);
+
+        /* Kursauslastung aktiver Kurse */
+        $courseFill = [];
+        if ($features['dogschool_courses'] ?? false) {
+            $courseFill = $this->db->safeFetchAll(
+                "SELECT c.id, c.name, c.max_participants, c.weekday, c.start_time,
+                        (SELECT COUNT(*) FROM `{$p('dogschool_enrollments')}` e
+                          WHERE e.course_id = c.id AND e.status = 'active') AS enrolled
+                   FROM `{$p('dogschool_courses')}` c
+                  WHERE c.status IN ('active','full')
+                  ORDER BY enrolled DESC, c.name ASC LIMIT 6"
+            );
+            foreach ($courseFill as &$c) {
+                $max = max(1, (int)$c['max_participants']);
+                $c['pct'] = min(100, (int)round(((int)$c['enrolled']) * 100 / $max));
+            }
+            unset($c);
+        }
+
+        /* Mehrfachkarten, die bald aufgebraucht sind oder ablaufen */
+        $packageAlerts = [];
+        if ($features['dogschool_packages'] ?? false) {
+            $packageAlerts = $this->db->safeFetchAll(
+                "SELECT b.id, b.units_total, b.units_used, b.expires_at,
+                        (b.units_total - b.units_used) AS units_left,
+                        pk.name AS package_name, pt.name AS dog_name,
+                        CONCAT_WS(' ', o.first_name, o.last_name) AS owner_name
+                   FROM `{$p('dogschool_package_balances')}` b
+                   LEFT JOIN `{$p('dogschool_packages')}` pk ON pk.id = b.package_id
+                   LEFT JOIN `{$p('patients')}` pt ON pt.id = b.patient_id
+                   LEFT JOIN `{$p('owners')}` o ON o.id = b.owner_id
+                  WHERE b.status = 'active'
+                    AND ((b.units_total - b.units_used) <= 1
+                         OR (b.expires_at IS NOT NULL AND b.expires_at <= CURDATE() + INTERVAL 14 DAY))
+                  ORDER BY (b.units_total - b.units_used) ASC, b.expires_at ASC LIMIT 6"
+            );
+        }
+
+        /* Umsatz Vormonat für Trend */
+        $lastMonthRevenue = (float)$this->db->safeFetchColumn(
+            "SELECT COALESCE(SUM(total_gross),0) FROM `{$p('invoices')}`
+              WHERE status = 'paid' AND cancelled_at IS NULL
+                AND DATE(COALESCE(paid_at, issue_date)) >= ? AND DATE(COALESCE(paid_at, issue_date)) < ?",
+            [date('Y-m-01', strtotime('first day of last month')), date('Y-m-01')]
+        );
+
+        $hour = (int)date('G');
+        $greeting = $hour < 11 ? 'Guten Morgen' : ($hour < 18 ? 'Hallo' : 'Guten Abend');
+        $months = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+        $days   = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+
+        return [
+            'greeting'        => $greeting,
+            'date_long'       => $days[(int)date('w')] . ', ' . date('j') . '. ' . $months[(int)date('n') - 1] . ' ' . date('Y'),
+            'week'            => array_values($week),
+            'week_max'        => $maxDay,
+            'dogs_total'      => $dogsTotal,
+            'dogs_new_month'  => $dogsNewMonth,
+            'birthdays'       => $birthdays,
+            'course_fill'     => $courseFill,
+            'package_alerts'  => $packageAlerts,
+            'last_month_revenue' => $lastMonthRevenue,
+        ];
     }
 }

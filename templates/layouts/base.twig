@@ -30,6 +30,10 @@
     <script src="/assets/js/pro-design.js?v=20261201a" defer></script>
     <link rel="stylesheet" href="/assets/css/push-notifications.css?v=1">
 
+    {% if is_trainer ?? false %}
+    <script>document.documentElement.classList.add("tp-trainer");</script>
+    <link rel="stylesheet" href="/assets/css/dogschool-premium.css?v=20261222a">
+    {% endif %}
     {% block head %}{% endblock %}
 </head>
 <body>

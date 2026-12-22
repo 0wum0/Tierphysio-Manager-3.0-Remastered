@@ -620,6 +620,14 @@
 
 {% block scripts %}
 <script>
+/* Deep-Link ?neu=1 öffnet direkt den Assistenten „Neuen Hund/Patient anlegen“. */
+document.addEventListener('DOMContentLoaded', function () {
+    if (new URLSearchParams(location.search).get('neu') !== '1') return;
+    var m = document.getElementById('modal-wizard-patient');
+    if (m && window.bootstrap && bootstrap.Modal) { bootstrap.Modal.getOrCreateInstance(m).show(); }
+});
+</script>
+<script>
 (function () {
 'use strict';
 

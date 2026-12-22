@@ -518,10 +518,10 @@ class CourseController extends Controller
     {
         $gate = \App\Core\Application::getInstance()->getContainer()->get(FeatureGateService::class);
 
-        return [
+        return array_merge($gate->all(), [
             'dogschool_invoicing'  => $gate->isEnabled('dogschool_invoicing'),
             'dogschool_waitlist'   => $gate->isEnabled('dogschool_waitlist'),
             'dogschool_attendance' => $gate->isEnabled('dogschool_attendance'),
-        ];
+        ]);
     }
 }
