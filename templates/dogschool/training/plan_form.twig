@@ -2,33 +2,26 @@
 {% set active_nav = 'training_plans' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/trainingsplaene" class="btn btn-link btn-sm mb-2">← Zurück</a>
-        <h1 class="page-title">{% if is_new %}Neuer Trainingsplan{% else %}Plan bearbeiten{% endif %}</h1>
-    </div>
-</div>
+{% import 'dogschool/_ui.twig' as ui %}
+<div class="dsx" style="max-width:820px">
+{{ ui.head(is_new ? 'Neuer Trainingsplan' : 'Plan bearbeiten', is_new ? 'Lege Rahmen und Ziel fest – Übungen fügst du danach Woche für Woche hinzu.' : plan.name, 'clipboard', '', is_new ? [{label:'Trainingspläne', href:'/trainingsplaene'}] : [{label:'Trainingspläne', href:'/trainingsplaene'}, {label: plan.name, href:'/trainingsplaene/' ~ plan.id}]) }}
 
 {% if is_new %}
-<div class="card mb-3" style="max-width:720px;border-color:rgba(99,102,241,.3);background:rgba(99,102,241,.04);">
-    <div class="card-body px-4 py-3">
-        <div class="d-flex align-items-center gap-2 mb-3">
-            <span style="font-size:1.2rem;">🤖</span>
-            <span class="fw-semibold">KI-Assistent</span>
-            <span class="badge" style="background:rgba(99,102,241,.15);color:#6366f1;font-size:.7rem;">Beta</span>
-        </div>
-        <div class="d-flex gap-2">
-            <input type="text" id="ki-prompt" class="form-control" placeholder="z.B. 8-Wochen-Plan für Junghunde mit Grundkommandos, 2x pro Woche, mittelschwer">
+<section class="dsp-card dsx-ai">
+    {{ ui.cardhead('KI-Assistent', 'cpu', null, '<span class="dsx-badge is-violet">Beta</span>') }}
+    <div class="dsx-pad">
+        <div class="d-flex gap-2 flex-wrap">
+            <input type="text" id="ki-prompt" class="form-control" style="flex:1 1 260px" placeholder="z. B. 8-Wochen-Plan für Junghunde mit Grundkommandos, 2× pro Woche" aria-label="Wunsch für den KI-Assistenten">
             <button type="button" id="ki-btn" class="btn btn-outline-primary" onclick="kiGenerieren('training_plan')">Ausfüllen</button>
         </div>
-        <div id="ki-error" class="text-danger mt-2" style="display:none;font-size:.875rem;"></div>
+        <div id="ki-error" class="text-danger mt-2" style="display:none;font-size:.85rem;"></div>
     </div>
-</div>
+</section>
 {% endif %}
 
-<form method="POST" action="{% if is_new %}/trainingsplaene{% else %}/trainingsplaene/{{ plan.id }}{% endif %}" style="max-width:720px;">
+<form method="POST" action="{% if is_new %}/trainingsplaene{% else %}/trainingsplaene/{{ plan.id }}{% endif %}">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-    <div class="card mb-3"><div class="card-body px-4 py-3">
+    <section class="dsp-card mb-3">{{ ui.cardhead('Rahmen', 'sliders') }}<div class="dsx-pad">
         <div class="row g-3">
             <div class="col-12"><label class="form-label">Name <span style="color:#ef4444;">*</span></label>
                 <input type="text" name="name" required value="{{ plan.name|default('') }}" class="form-control"></div>
@@ -44,15 +37,16 @@
                     <option value="problem"   {% if plan.target_audience == 'problem' %}selected{% endif %}>Problemhunde</option>
                 </select></div>
             <div class="col-md-4"><label class="form-label">Dauer (Wochen)</label>
-                <input type="number" name="duration_weeks" min="1" value="{{ plan.duration_weeks|default(8) }}" class="form-control"></div>
+                <input type="number" name="duration_weeks" min="1" max="52" data-pf="w" value="{{ plan.duration_weeks|default(8) }}" class="form-control"></div>
             <div class="col-md-4"><label class="form-label">Einheiten/Woche</label>
-                <input type="number" name="sessions_per_week" min="1" value="{{ plan.sessions_per_week|default(1) }}" class="form-control"></div>
+                <input type="number" name="sessions_per_week" min="1" max="7" data-pf="s" value="{{ plan.sessions_per_week|default(1) }}" class="form-control"></div>
+            <div class="col-12"><div class="dsx-hint" id="pf-sum"></div></div>
             <div class="col-md-6"><label class="form-label">Schwierigkeit</label>
                 <select name="difficulty" class="form-select">
-                    <option value="easy"   {% if plan.difficulty == 'easy' %}selected{% endif %}>Einfach</option>
+                    <option value="easy"   {% if plan.difficulty == 'easy' %}selected{% endif %}>Leicht</option>
                     <option value="medium" {% if plan.difficulty == 'medium' %}selected{% endif %}>Mittel</option>
                     <option value="hard"   {% if plan.difficulty == 'hard' %}selected{% endif %}>Schwer</option>
-                    <option value="expert" {% if plan.difficulty == 'expert' %}selected{% endif %}>Experte</option>
+                    <option value="expert" {% if plan.difficulty == 'expert' %}selected{% endif %}>Profi</option>
                 </select></div>
             <div class="col-md-6 d-flex align-items-end gap-3">
                 <div class="form-check"><input type="checkbox" name="is_template" value="1" {% if plan.is_template %}checked{% endif %} id="is_tpl" class="form-check-input">
@@ -61,12 +55,17 @@
                     <label for="is_act" class="form-check-label">Aktiv</label></div>
             </div>
         </div>
-    </div></div>
+    </div></section>
     <div class="d-flex justify-content-end gap-2">
-        <a href="/trainingsplaene" class="btn btn-secondary">Abbrechen</a>
+        <a href="{{ is_new ? '/trainingsplaene' : '/trainingsplaene/' ~ plan.id }}" class="btn btn-secondary">Abbrechen</a>
         <button type="submit" class="btn btn-primary">Speichern</button>
     </div>
 </form>
+</div>
+<script>
+(function(){var w=document.querySelector('[data-pf=w]'),s=document.querySelector('[data-pf=s]'),o=document.getElementById('pf-sum');
+function u(){var a=+w.value||0,b=+s.value||0;o.textContent=a&&b?'= '+(a*b)+' Trainingseinheiten über '+a+' Woche'+(a>1?'n':''):'';}w.addEventListener('input',u);s.addEventListener('input',u);u();})();
+</script>
 {% endblock %}
 
 {% block scripts %}

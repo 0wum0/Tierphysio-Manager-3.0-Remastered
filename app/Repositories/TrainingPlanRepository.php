@@ -19,6 +19,8 @@ use App\Core\Repository;
  */
 class TrainingPlanRepository extends Repository
 {
+    use \App\Repositories\Concerns\DogOptions;
+
     protected string $table = 'dogschool_training_plans';
 
     public function __construct(Database $db)
@@ -358,7 +360,7 @@ class TrainingPlanRepository extends Repository
                 max(0, min(5, (int)($data['mastery_level'] ?? 1))),
                 !empty($data['repetitions']) ? (int)$data['repetitions'] : null,
                 !empty($data['duration_minutes']) ? (int)$data['duration_minutes'] : null,
-                isset($data['success_rate_pct']) ? max(0, min(100, (int)$data['success_rate_pct'])) : null,
+                (isset($data['success_rate_pct']) && $data['success_rate_pct'] !== '') ? max(0, min(100, (int)$data['success_rate_pct'])) : null,
                 !empty($data['notes']) ? (string)$data['notes'] : null,
                 !empty($data['recorded_by_user_id']) ? (int)$data['recorded_by_user_id'] : null,
             ]
@@ -494,5 +496,87 @@ class TrainingPlanRepository extends Repository
             4 => ['label' => 'Gemeistert',    'color' => '#10b981'],
             5 => ['label' => 'Abgeschlossen', 'color' => '#059669'],
         ];
+    }
+
+    /* ═════════════════ Premium: Übersicht & Kopie ═════════════════ */
+
+    /** Zuweisungen (Hund ↔ Plan) mit Fortschritt; $status '' = alle. */
+    public function listAssignments(string $status = 'active', int $limit = 100): array
+    {
+        $where  = '';
+        $params = [];
+        if ($status !== '') {
+            $where    = 'WHERE a.status = ?';
+            $params[] = $status;
+        }
+        $params[] = $limit;
+        return $this->db->safeFetchAll(
+            "SELECT a.*, p.name AS plan_name, p.duration_weeks, p.difficulty,
+                    pt.name AS patient_name, pt.breed AS patient_breed,
+                    o.first_name AS owner_first_name, o.last_name AS owner_last_name,
+                    (SELECT COUNT(DISTINCT pe.exercise_id) FROM `{$this->t('dogschool_plan_exercises')}` pe WHERE pe.plan_id = a.plan_id) AS total_exercises,
+                    (SELECT COUNT(DISTINCT pg.exercise_id) FROM `{$this->t('dogschool_training_progress')}` pg
+                      WHERE pg.assignment_id = a.id AND pg.mastery_level >= 3) AS mastered_count,
+                    (SELECT MAX(pg.recorded_at) FROM `{$this->t('dogschool_training_progress')}` pg WHERE pg.assignment_id = a.id) AS last_progress_at
+               FROM `{$this->t('dogschool_plan_assignments')}` a
+               LEFT JOIN `{$this->t()}` p ON p.id = a.plan_id
+               LEFT JOIN `{$this->t('patients')}` pt ON pt.id = a.patient_id
+               LEFT JOIN `{$this->t('owners')}`   o  ON o.id  = a.owner_id
+              {$where}
+              ORDER BY a.status = 'active' DESC, a.start_date DESC
+              LIMIT ?",
+            $params
+        );
+    }
+
+    public function assignmentCounts(): array
+    {
+        $out = [];
+        foreach ($this->db->safeFetchAll(
+            "SELECT status, COUNT(*) AS n FROM `{$this->t('dogschool_plan_assignments')}` GROUP BY status"
+        ) as $r) {
+            $out[$r['status']] = (int)$r['n'];
+        }
+        return $out;
+    }
+
+    /** Eigene, bearbeitbare Kopie eines Plans (auch von System-Vorlagen). */
+    public function copyPlan(int $planId): int
+    {
+        $plan = $this->findPlanWithExercises($planId);
+        if (!$plan) {
+            return 0;
+        }
+        $newId = (int)$this->createPlan([
+            'name'              => ($plan['name'] ?? 'Plan') . ' (Kopie)',
+            'description'       => $plan['description'] ?? '',
+            'target_audience'   => $plan['target_audience'] ?? '',
+            'duration_weeks'    => (int)($plan['duration_weeks'] ?? 8),
+            'sessions_per_week' => (int)($plan['sessions_per_week'] ?? 1),
+            'difficulty'        => $plan['difficulty'] ?? 'medium',
+            'is_template'       => 1,
+            'is_active'         => 1,
+        ]);
+        foreach ($plan['exercises'] as $ex) {
+            $this->addPlanExercise(
+                $newId, (int)$ex['exercise_id'], (int)$ex['week_number'], (int)$ex['session_number'],
+                !empty($ex['target_repetitions']) ? (int)$ex['target_repetitions'] : null,
+                !empty($ex['target_duration_minutes']) ? (int)$ex['target_duration_minutes'] : null,
+                $ex['notes'] ?? null
+            );
+        }
+        return $newId;
+    }
+
+    /** Wie oft eine Übung in Plänen vorkommt (für den Katalog). */
+    public function exerciseUsage(): array
+    {
+        $out = [];
+        foreach ($this->db->safeFetchAll(
+            "SELECT exercise_id, COUNT(DISTINCT plan_id) AS n FROM `{$this->t('dogschool_plan_exercises')}` GROUP BY exercise_id"
+        ) as $r) {
+            $out[(int)$r['exercise_id']] = (int)$r['n'];
+        }
+        return $out;
     }
 }

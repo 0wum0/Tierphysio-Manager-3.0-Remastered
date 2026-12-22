@@ -2,59 +2,127 @@
 {% set active_nav = 'training_plans' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Trainingspläne</h1>
-        <p class="page-subtitle">{{ templates|length }} Pläne verfügbar</p>
-    </div>
-    <a href="/trainingsplaene/neu" class="btn btn-primary">+ Eigener Plan</a>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _diffTone = {'easy':['Leicht','green'],'medium':['Mittel','blue'],'hard':['Schwer','amber'],'expert':['Profi','red']} %}
+{% set _diffColor = {'easy':'#22c55e','medium':'var(--ds-sky)','hard':'var(--ds-warm)','expert':'var(--ds-rose)'} %}
+{% set _ac = assignment_counts ?? {} %}
+<div class="dsx">
+
+{% set _act %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-quick-assign" {% if templates|length == 0 %}disabled{% endif %}>{{ ui.icon('user-plus') }} Plan zuweisen</button>
+    <a href="/trainingsplaene/neu" class="btn btn-primary btn-sm">{{ ui.icon('plus') }} Eigener Plan</a>
+{% endset %}
+{{ ui.head('Trainingspläne', 'Vorlagen für Welpen bis Problemhunde – einem Hund zuweisen und Fortschritt festhalten.', 'clipboard', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Laufende Pläne', _ac.active ?? 0, 'Hunde trainieren gerade', 'activity', 'var(--ds-accent)') }}
+    {{ ui.stat('Abgeschlossen', _ac.completed ?? 0, 'Pläne erfolgreich beendet', 'award', '#22c55e') }}
+    {{ ui.stat('Vorlagen', templates|length, templates|filter(t => not t.is_system)|length ~ ' eigene · ' ~ templates|filter(t => t.is_system)|length ~ ' fertige', 'layers', 'var(--ds-sky)') }}
+    {{ ui.stat('Pausiert', _ac.paused ?? 0, 'warten auf Fortsetzung', 'pause-circle', 'var(--ds-warm)') }}
 </div>
 
-<div class="card mb-3">
-    <div class="card-body py-2">
-        <form method="GET" action="/trainingsplaene" class="d-flex gap-2 align-items-center">
-            <label class="form-label mb-0 me-2 small">Zielgruppe:</label>
-            {% for key, label in audiences %}
-                <a href="/trainingsplaene{% if key %}?audience={{ key }}{% endif %}"
-                   class="btn btn-sm {% if filter_audience == key %}btn-primary{% else %}btn-outline-secondary{% endif %}">{{ label }}</a>
-            {% endfor %}
-        </form>
+{# ── Laufende Pläne ── #}
+<section class="dsp-card">
+    {{ ui.cardhead('Laufende Pläne', 'activity', assignments|length) }}
+    {% if assignments|length == 0 %}
+        {{ ui.empty('Noch kein Hund mit Trainingsplan', 'Wähle unten eine Vorlage und weise sie einem Hund zu – danach hakst du Übungen ab und siehst den Fortschritt.', 'clipboard', templates|length > 0 ? '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-quick-assign">Plan zuweisen</button>' : '') }}
+    {% else %}
+    <div class="dsx-scroll">
+    <table class="dsx-table dsx-table-stack">
+        <thead><tr><th>Hund</th><th>Plan</th><th>Fortschritt</th><th>Zeitraum</th><th class="num"></th></tr></thead>
+        <tbody>
+        {% for a in assignments %}
+            {% set tot = a.total_exercises|default(0) %}
+            <tr>
+                <td>
+                    <div class="dsx-who">
+                        <a href="/patienten/{{ a.patient_id }}" class="dsx-av" style="text-decoration:none">{{ (a.patient_name ?? '?')|slice(0,2)|upper }}</a>
+                        <span style="min-width:0"><b>{{ a.patient_name }}</b><small>{{ a.owner_first_name }} {{ a.owner_last_name }}{% if a.patient_breed %} · {{ a.patient_breed }}{% endif %}</small></span>
+                    </div>
+                </td>
+                <td><b>{{ a.plan_name|replace({' (Instanz)': ''}) }}</b><small>{{ (_diffTone[a.difficulty] ?? [a.difficulty])[0] }} · {{ a.duration_weeks }} Wochen</small></td>
+                <td style="min-width:150px">
+                    <b>{{ a.mastered_count }}</b> / {{ tot }} sicher
+                    {{ ui.fill(a.mastered_count, tot, 'quota') }}
+                    <small>{{ a.last_progress_at ? 'zuletzt geübt ' ~ a.last_progress_at|date('d.m.') : 'noch nichts erfasst' }}</small>
+                </td>
+                <td style="white-space:nowrap">{{ a.start_date|date('d.m.') }} – {{ a.target_end_date ? a.target_end_date|date('d.m.y') : '…' }}
+                    {% if a.target_end_date and a.target_end_date < 'now'|date('Y-m-d') %}<small class="text-danger">Zeitraum überschritten</small>{% endif %}
+                </td>
+                <td class="num"><a href="/trainingsplaene/zuweisung/{{ a.id }}" class="btn btn-sm btn-primary">Fortschritt</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
     </div>
+    {% endif %}
+</section>
+
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Zielgruppe">
+        {% for key, label in audiences %}
+            <a href="/trainingsplaene{% if key %}?audience={{ key }}{% endif %}" class="{{ filter_audience == key ? 'is-active' : '' }}">{{ label }}</a>
+        {% endfor %}
+    </nav>
 </div>
 
-<div class="row g-3">
-{% for p in templates %}
-    {% set diff_color = {'easy':'#22c55e','medium':'#60a5fa','hard':'#f97316','expert':'#ef4444'}[p.difficulty] ?? '#64748b' %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-2">
-                    <h5 class="mb-0" style="font-size:1.05rem;">
-                        <a href="/trainingsplaene/{{ p.id }}" style="color:var(--bs-body-color);text-decoration:none;">{{ p.name }}</a>
-                    </h5>
-                    {% if p.is_system %}<span class="badge bg-secondary" title="System-Vorlage">★</span>{% endif %}
-                </div>
-                <div class="d-flex flex-wrap gap-1 mb-2">
-                    <span class="badge" style="background:{{ diff_color }}22;color:{{ diff_color }};border:1px solid {{ diff_color }}44;">{{ p.difficulty }}</span>
-                    {% if p.target_audience %}<span class="badge bg-secondary">{{ p.target_audience }}</span>{% endif %}
-                    <span class="badge" style="background:#60a5fa22;color:#60a5fa;border:1px solid #60a5fa44;">{{ p.duration_weeks }} Wo.</span>
-                </div>
-                <p class="small mb-2" style="color:var(--bs-secondary-color);min-height:3em;">{{ p.description|slice(0, 120) }}{% if p.description|length > 120 %}…{% endif %}</p>
-                <div class="small" style="color:var(--bs-secondary-color);">
-                    <strong>{{ p.exercise_count }}</strong> Übungen · {{ p.sessions_per_week }}×/Woche
-                </div>
-            </div>
-            <div class="card-footer bg-transparent border-0 pt-0">
-                <a href="/trainingsplaene/{{ p.id }}" class="btn btn-sm btn-outline-primary w-100">Ansehen & Zuweisen</a>
-            </div>
-        </div>
-    </div>
+{% if templates|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Keine Vorlagen', filter_audience ? 'Für diese Zielgruppe gibt es noch keine Vorlage.' : 'Lege deinen ersten eigenen Plan an.', 'layers', '<a href="/trainingsplaene/neu" class="btn btn-sm btn-primary">Eigenen Plan anlegen</a>') }}</section>
 {% else %}
-    <div class="col-12">
-        <div class="card"><div class="card-body text-center py-5" style="color:var(--bs-secondary-color);">
-            Keine Pläne vorhanden. System-Pläne werden beim ersten Besuch des Dashboards automatisch angelegt.
-        </div></div>
-    </div>
+<div class="dsx-cards">
+{% for p in templates %}
+    {% set d = _diffTone[p.difficulty] ?? [p.difficulty, 'gray'] %}
+    <a href="/trainingsplaene/{{ p.id }}" class="dsx-tile" style="--tile: {{ _diffColor[p.difficulty] ?? 'var(--ds-accent)' }}">
+        <div class="dsx-tile-top">
+            <div style="min-width:0">
+                <div class="dsx-tile-title">{{ p.name }}</div>
+                <div class="dsx-tile-sub">{{ audiences[p.target_audience] ?? (p.target_audience ?: 'alle Hunde') }}{% if p.is_system %} · fertige Vorlage{% else %} · eigener Plan{% endif %}</div>
+            </div>
+            {{ ui.badge(d[0], d[1]) }}
+        </div>
+        {% if p.description %}<p class="dsx-tile-text">{{ p.description }}</p>{% endif %}
+        <div class="dsx-meta">
+            <span>{{ ui.icon('calendar') }} {{ p.duration_weeks }} Wochen</span>
+            <span>{{ ui.icon('repeat') }} {{ p.sessions_per_week }}× pro Woche</span>
+            <span>{{ ui.icon('list') }} {{ p.exercise_count }} Übungen</span>
+        </div>
+        <div class="dsx-tile-foot"><span>Ansehen &amp; zuweisen</span>{{ ui.icon('chevron-right') }}</div>
+    </a>
 {% endfor %}
 </div>
+{% endif %}
+</div>
+
+{# ── Modal: Plan schnell zuweisen ── #}
+<div class="modal fade" id="modal-quick-assign" tabindex="-1" aria-hidden="true" aria-labelledby="mqa-l">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="mqa-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header"><h5 class="modal-title" id="mqa-l">Trainingsplan zuweisen</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
+                <div class="modal-body">
+                    <label class="form-label">Plan</label>
+                    <select class="form-select mb-3" id="mqa-plan" required>
+                        <option value="">— Plan wählen —</option>
+                        {% for p in templates %}<option value="{{ p.id }}">{{ p.name }} ({{ p.duration_weeks }} Wo.)</option>{% endfor %}
+                    </select>
+                    <label class="form-label">Hund</label>
+                    {{ ui.dogpicker('patient_id', dog_options ?? [], [], true) }}
+                    <div class="row g-2 mt-2">
+                        <div class="col-6"><label class="form-label small">Start</label><input type="date" name="start_date" value="{{ 'now'|date('Y-m-d') }}" class="form-control"></div>
+                        <div class="col-12"><label class="form-label small">Notiz (optional)</label><input type="text" name="notes" class="form-control" placeholder="z. B. Schwerpunkt Leinenführigkeit"></div>
+                    </div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Zuweisen</button></div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('mqa-form').addEventListener('submit', function (e) {
+    var id = document.getElementById('mqa-plan').value;
+    if (!id) { e.preventDefault(); return; }
+    this.action = '/trainingsplaene/' + id + '/zuweisen';
+});
+</script>
 {% endblock %}

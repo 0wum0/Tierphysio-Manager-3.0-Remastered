@@ -814,6 +814,7 @@ $router->post('/trainingsplaene/{id}',                               [TrainingPl
 $router->post('/trainingsplaene/{id}/loeschen',                      [TrainingPlanController::class, 'delete'],      ['auth', 'feature:dogschool_training_plans']);
 $router->post('/trainingsplaene/{id}/uebungen',                      [TrainingPlanController::class, 'addExercise'], ['auth', 'feature:dogschool_training_plans']);
 $router->post('/trainingsplaene/{id}/uebungen/{plan_exercise_id}/entfernen', [TrainingPlanController::class, 'removeExercise'], ['auth', 'feature:dogschool_training_plans']);
+$router->post('/trainingsplaene/{id}/kopieren',                      [TrainingPlanController::class, 'copy'],        ['auth', 'feature:dogschool_training_plans']);
 $router->post('/trainingsplaene/{id}/zuweisen',                      [TrainingPlanController::class, 'assignToPatient'], ['auth', 'feature:dogschool_training_plans']);
 
 // Plan-Zuweisungen (individuelle Hunde)

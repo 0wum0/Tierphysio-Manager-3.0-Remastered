@@ -2,95 +2,104 @@
 {% set active_nav = 'categories' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Kursarten</h1>
-        <p class="page-subtitle">Katalog für Kurs-Vorlagen und Default-Werte</p>
-    </div>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-cat">+ Neue Kursart</button>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _u = usage ?? {} %}
+{% set _active = categories|filter(c => c.is_active) %}
+<div class="dsx">
+{% set _act %}
+    <a href="/kurse" class="btn btn-outline-secondary btn-sm">{{ ui.icon('book-open') }} Kurse</a>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-cat" data-mode="new">{{ ui.icon('plus') }} Neue Kursart</button>
+{% endset %}
+{{ ui.head('Kursarten', 'Dein Angebot mit Standardwerten – ein Klick auf „Kurs anlegen“ übernimmt Dauer, Plätze und Preis.', 'grid', _act, [{label:'Kurse', href:'/kurse'}]) }}
+
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Filter" data-cat-filter>
+        <a href="#" data-f="all" class="is-active">Alle <span class="dsp-count">{{ categories|length }}</span></a>
+        <a href="#" data-f="on">Aktiv <span class="dsp-count">{{ _active|length }}</span></a>
+        <a href="#" data-f="off">Ausgeblendet <span class="dsp-count">{{ categories|length - _active|length }}</span></a>
+    </nav>
 </div>
 
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead>
-                <tr><th>Slug</th><th>Name</th><th>Default-Preis</th><th>Dauer</th><th>Max.</th><th>MwSt</th><th>Status</th><th></th></tr>
-            </thead>
-            <tbody>
-            {% for c in categories %}
-                <tr>
-                    <td>
-                        <span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:{{ c.color|default('#60a5fa') }};margin-right:6px;"></span>
-                        <code class="small">{{ c.slug }}</code>
-                    </td>
-                    <td>{{ c.icon }} {{ c.name }}</td>
-                    <td>{{ (c.default_price_cents / 100)|number_format(2, ',', '.') }} €</td>
-                    <td>{{ c.default_duration_min }} Min</td>
-                    <td>{{ c.default_max_participants }}</td>
-                    <td>{{ c.default_tax_rate|number_format(0) }} %</td>
-                    <td>{% if c.is_active %}<span class="badge" style="background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;">aktiv</span>{% else %}<span class="badge bg-secondary">inaktiv</span>{% endif %}</td>
-                    <td class="text-end">
-                        <button class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#modal-edit-{{ c.id }}">Bearbeiten</button>
-                        <form action="/kursarten/{{ c.id }}/loeschen" method="POST" style="display:inline;margin:0;" onsubmit="return confirm('Löschen? Bestehende Kurse bleiben erhalten.');">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                            <button type="submit" class="btn btn-sm btn-link" style="color:#ef4444;">×</button>
-                        </form>
-                    </td>
-                </tr>
-                {# Edit Modal #}
-                <div class="modal fade" id="modal-edit-{{ c.id }}" tabindex="-1" aria-hidden="true">
-                    <div class="modal-dialog"><div class="modal-content">
-                        <form action="/kursarten/{{ c.id }}" method="POST">
-                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                            <div class="modal-header"><h5 class="modal-title">{{ c.name }} bearbeiten</h5><button type="button" class="modal-close" data-bs-dismiss="modal">×</button></div>
-                            <div class="modal-body">
-                                <div class="row g-2">
-                                    <div class="col-8"><label class="form-label small">Name</label><input type="text" name="name" value="{{ c.name }}" class="form-control form-control-sm"></div>
-                                    <div class="col-4"><label class="form-label small">Icon</label><input type="text" name="icon" value="{{ c.icon }}" class="form-control form-control-sm"></div>
-                                    <div class="col-12"><label class="form-label small">Beschreibung</label><textarea name="description" rows="2" class="form-control form-control-sm">{{ c.description }}</textarea></div>
-                                    <div class="col-4"><label class="form-label small">Farbe</label><input type="color" name="color" value="{{ c.color|default('#60a5fa') }}" class="form-control form-control-sm form-control-color"></div>
-                                    <div class="col-4"><label class="form-label small">Dauer (Min)</label><input type="number" name="default_duration_min" value="{{ c.default_duration_min }}" class="form-control form-control-sm"></div>
-                                    <div class="col-4"><label class="form-label small">Max.TN</label><input type="number" name="default_max_participants" value="{{ c.default_max_participants }}" class="form-control form-control-sm"></div>
-                                    <div class="col-6"><label class="form-label small">Preis (€)</label><input type="number" step="0.01" name="default_price_eur" value="{{ (c.default_price_cents / 100)|number_format(2, '.', '') }}" class="form-control form-control-sm"></div>
-                                    <div class="col-6"><label class="form-label small">MwSt %</label><input type="number" step="0.01" name="default_tax_rate" value="{{ c.default_tax_rate }}" class="form-control form-control-sm"></div>
-                                    <div class="col-6"><label class="form-label small">Sortierung</label><input type="number" name="sort_order" value="{{ c.sort_order }}" class="form-control form-control-sm"></div>
-                                    <div class="col-6 d-flex align-items-end"><div class="form-check"><input type="checkbox" name="is_active" value="1" {% if c.is_active %}checked{% endif %} id="ca{{ c.id }}" class="form-check-input"><label for="ca{{ c.id }}" class="form-check-label">Aktiv</label></div></div>
-                                </div>
-                            </div>
-                            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
-                        </form>
-                    </div></div>
-                </div>
-            {% else %}
-                <tr><td colspan="8" class="text-center py-4" style="color:var(--bs-secondary-color);">Keine Kursarten vorhanden. Standard-Katalog wird beim ersten Dashboard-Besuch geseedet.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
+{% if categories|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Noch keine Kursarten', 'Der Standard-Katalog wird beim ersten Besuch des Hundeschul-Dashboards angelegt – oder du legst direkt deine erste Kursart an.', 'grid', '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-cat" data-mode="new">Kursart anlegen</button>') }}</section>
+{% else %}
+<div class="dsx-cards">
+{% for c in categories %}
+    {% set u = _u[c.slug] ?? {n:0, running:0} %}
+    <article class="dsx-tile{{ c.is_active ? '' : ' is-off' }}" style="--tile: {{ c.color|default('#60a5fa') }}" data-on="{{ c.is_active ? 1 : 0 }}">
+        <div class="dsx-tile-top">
+            <div class="dsx-i-tile" aria-hidden="true">{{ c.icon ?: (c.name|slice(0,1)) }}</div>
+            <div style="min-width:0;flex:1">
+                <div class="dsx-tile-title">{{ c.name }}</div>
+                <div class="dsx-tile-sub">{{ u.running > 0 ? u.running ~ ' laufend · ' : '' }}{{ u.n }} Kurs{{ u.n == 1 ? '' : 'e' }} insgesamt</div>
+            </div>
+            {% if not c.is_active %}{{ ui.badge('ausgeblendet', 'gray') }}{% endif %}
+        </div>
+        {% if c.description %}<p class="dsx-tile-text">{{ c.description }}</p>{% endif %}
+        <div class="dsx-meta">
+            <span>{{ ui.icon('clock') }} {{ c.default_duration_min }} Min</span>
+            <span>{{ ui.icon('users') }} max. {{ c.default_max_participants }}</span>
+            <span>{{ ui.icon('tag') }} {{ c.default_price_cents > 0 ? (c.default_price_cents / 100)|number_format(2, ',', '.') ~ ' €' : 'kostenlos' }}</span>
+            <span>{{ c.default_tax_rate|number_format(0) }} % MwSt</span>
+        </div>
+        <div class="dsx-tile-actions">
+            <a href="/kurse/neu?kursart={{ c.id }}" class="btn btn-sm btn-primary">{{ ui.icon('plus') }} Kurs anlegen</a>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modal-cat" data-mode="edit"
+                data-id="{{ c.id }}" data-name="{{ c.name }}" data-icon="{{ c.icon }}" data-desc="{{ c.description }}" data-color="{{ c.color|default('#60a5fa') }}"
+                data-dur="{{ c.default_duration_min }}" data-max="{{ c.default_max_participants }}" data-price="{{ (c.default_price_cents / 100)|number_format(2, '.', '') }}"
+                data-tax="{{ c.default_tax_rate + 0 }}" data-sort="{{ c.sort_order }}" data-active="{{ c.is_active ? 1 : 0 }}">Bearbeiten</button>
+        </div>
+    </article>
+{% endfor %}
+</div>
+{% endif %}
 </div>
 
-{# New Modal #}
-<div class="modal fade" id="modal-new-cat" tabindex="-1" aria-hidden="true">
+{# ── Ein Modal für Neu & Bearbeiten ── #}
+<div class="modal fade" id="modal-cat" tabindex="-1" aria-hidden="true" aria-labelledby="mc-l">
     <div class="modal-dialog"><div class="modal-content">
-        <form action="/kursarten" method="POST">
+        <form action="/kursarten" method="POST" id="mc-form">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <div class="modal-header"><h5 class="modal-title">Neue Kursart</h5><button type="button" class="modal-close" data-bs-dismiss="modal">×</button></div>
+            <div class="modal-header"><h5 class="modal-title" id="mc-l">Neue Kursart</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
             <div class="modal-body">
                 <div class="row g-2">
-                    <div class="col-6"><label class="form-label small">Slug (eindeutig)</label><input type="text" name="slug" placeholder="z.b. rallye_obedience" required class="form-control form-control-sm"></div>
-                    <div class="col-6"><label class="form-label small">Icon (Emoji)</label><input type="text" name="icon" placeholder="🏆" class="form-control form-control-sm"></div>
-                    <div class="col-12"><label class="form-label small">Name</label><input type="text" name="name" required class="form-control form-control-sm"></div>
-                    <div class="col-12"><label class="form-label small">Beschreibung</label><textarea name="description" rows="2" class="form-control form-control-sm"></textarea></div>
-                    <div class="col-4"><label class="form-label small">Farbe</label><input type="color" name="color" value="#60a5fa" class="form-control form-control-sm form-control-color"></div>
-                    <div class="col-4"><label class="form-label small">Dauer (Min)</label><input type="number" name="default_duration_min" value="60" class="form-control form-control-sm"></div>
-                    <div class="col-4"><label class="form-label small">Max. Teilnehmer</label><input type="number" name="default_max_participants" value="8" class="form-control form-control-sm"></div>
-                    <div class="col-4"><label class="form-label small">Preis (€)</label><input type="number" step="0.01" name="default_price_eur" value="0" class="form-control form-control-sm"></div>
-                    <div class="col-4"><label class="form-label small">MwSt %</label><input type="number" step="0.01" name="default_tax_rate" value="19" class="form-control form-control-sm"></div>
-                    <div class="col-4 d-flex align-items-end"><div class="form-check"><input type="checkbox" name="is_active" value="1" checked id="new_active" class="form-check-input"><label for="new_active" class="form-check-label">Aktiv</label></div></div>
+                    <div class="col-9"><label class="form-label small">Name</label><input type="text" name="name" required class="form-control" placeholder="z. B. Rally Obedience"></div>
+                    <div class="col-3"><label class="form-label small">Symbol</label><input type="text" name="icon" maxlength="4" class="form-control" placeholder="🏆"></div>
+                    <div class="col-12" data-only="new"><label class="form-label small">Kurzname <span class="dsp-muted">(optional, wird sonst aus dem Namen gebildet)</span></label><input type="text" name="slug" class="form-control" placeholder="rally_obedience"></div>
+                    <div class="col-12"><label class="form-label small">Beschreibung</label><textarea name="description" rows="2" class="form-control"></textarea></div>
+                    <div class="col-4"><label class="form-label small">Farbe</label><input type="color" name="color" value="#60a5fa" class="form-control form-control-color w-100"></div>
+                    <div class="col-4"><label class="form-label small">Dauer (Min)</label><input type="number" name="default_duration_min" value="60" min="5" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">Max. Plätze</label><input type="number" name="default_max_participants" value="8" min="1" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">Preis (€)</label><input type="number" step="0.01" min="0" name="default_price_eur" value="0" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">MwSt %</label><input type="number" step="0.01" min="0" name="default_tax_rate" value="19" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">Reihenfolge</label><input type="number" name="sort_order" value="0" class="form-control"></div>
+                    <div class="col-12"><div class="form-check form-switch"><input type="checkbox" name="is_active" value="1" checked id="mc-active" class="form-check-input"><label for="mc-active" class="form-check-label">Aktiv (bei neuen Kursen auswählbar)</label></div></div>
                 </div>
             </div>
-            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Anlegen</button></div>
+            <div class="modal-footer">
+                <button type="submit" form="mc-del" class="btn btn-link text-danger me-auto" data-only="edit">Löschen</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                <button type="submit" class="btn btn-primary" id="mc-submit">Anlegen</button>
+            </div>
+        </form>
+        <form method="POST" id="mc-del" onsubmit="return confirm('Kursart löschen? Bestehende Kurse bleiben erhalten.');">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
         </form>
     </div></div>
 </div>
+<script>
+(function(){
+var m=document.getElementById('modal-cat'),f=document.getElementById('mc-form'),d=document.getElementById('mc-del');
+m.addEventListener('show.bs.modal',function(ev){var b=ev.relatedTarget||{dataset:{mode:'new'}},ed=b.dataset.mode==='edit',x=b.dataset;
+  f.reset();f.action=ed?'/kursarten/'+x.id:'/kursarten';d.action=ed?'/kursarten/'+x.id+'/loeschen':'';
+  document.getElementById('mc-l').textContent=ed?x.name+' bearbeiten':'Neue Kursart';document.getElementById('mc-submit').textContent=ed?'Speichern':'Anlegen';
+  m.querySelectorAll('[data-only]').forEach(function(el){el.hidden=el.dataset.only!==(ed?'edit':'new');});
+  if(ed){f.name.value=x.name;f.icon.value=x.icon||'';f.description.value=x.desc||'';f.color.value=x.color;f.default_duration_min.value=x.dur;
+    f.default_max_participants.value=x.max;f.default_price_eur.value=x.price;f.default_tax_rate.value=x.tax;f.sort_order.value=x.sort;f.is_active.checked=x.active==='1';}
+});
+var nav=document.querySelector('[data-cat-filter]');if(nav)nav.addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;e.preventDefault();
+  nav.querySelectorAll('a').forEach(function(x){x.classList.toggle('is-active',x===a);});
+  document.querySelectorAll('.dsx-tile[data-on]').forEach(function(t){t.hidden=a.dataset.f!=='all'&&(a.dataset.f==='on')!==(t.dataset.on==='1');});});
+})();
+</script>
 {% endblock %}

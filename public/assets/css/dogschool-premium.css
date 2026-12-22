@@ -577,3 +577,88 @@ body.dsx-noscroll { overflow: hidden; }
     .dsp-card-h .dsx-card-right:has(.dsx-seg) { width: 100%; }
     .dsx-seg-sm { flex-wrap: wrap; flex-direction: row; }
 }
+
+/* Trainingsplan: Wochen-Ablauf */
+.dsx-weeks { list-style: none; margin: 0; padding: .6rem 1.2rem 1rem; }
+.dsx-weeks > li { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: .9rem; position: relative; padding-bottom: .9rem; }
+.dsx-weeks > li::before { content: ""; position: absolute; left: 26px; top: 54px; bottom: 0; width: 2px; background: var(--ds-line-2); }
+.dsx-weeks > li:last-child::before { display: none; }
+.dsx-week-n { width: 54px; height: 54px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: color-mix(in srgb, var(--ds-accent) 12%, transparent); color: var(--ds-accent); position: relative; z-index: 1; }
+.dsx-week-n span { font-size: .56rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.dsx-week-n b { font-size: 1.3rem; font-weight: 850; }
+.dsx-week-b { display: flex; flex-direction: column; gap: .4rem; padding-top: .2rem; }
+.dsx-week-s { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-tx-2); margin-top: .2rem; }
+.dsx-ex { display: flex; align-items: center; gap: .6rem; padding: .55rem .75rem; border-radius: 12px; background: var(--ds-surface-2); border-left: 3px solid var(--c, var(--ds-accent)); }
+.dsx-ex-t { font-weight: 700; color: var(--ds-tx) !important; text-decoration: none; font-size: .9rem; }
+.dsx-ex small { display: block; color: var(--ds-tx-2); font-size: .75rem; }
+
+/* Fortschritt: Stufen-Tasten */
+.dsx-ex-prog { flex-wrap: wrap; }
+.dsx-lvl { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; min-width: 250px; }
+.dsx-lvl button { border: 1px solid var(--ds-line-2); background: var(--ds-surface); color: var(--ds-tx-2); font-size: .68rem; font-weight: 750; padding: .38rem .2rem; border-radius: 8px; cursor: pointer; transition: background .15s, color .15s, transform .1s; }
+.dsx-lvl button:hover { border-color: var(--lc); color: var(--lc); }
+.dsx-lvl button:active { transform: scale(.95); }
+.dsx-lvl button.is-on { background: color-mix(in srgb, var(--lc) 22%, transparent); border-color: color-mix(in srgb, var(--lc) 55%, transparent); color: var(--ds-tx); }
+.dsx-lvl button.is-cur { background: var(--lc); border-color: var(--lc); color: #fff; }
+.dsp-list li.is-done { opacity: .75; }
+@media (max-width: 575.98px) { .dsx-lvl { min-width: 0; width: 100%; order: 3; } }
+
+/* Übung: Schritt-Liste */
+.dsx-steps { margin: 0; padding: .9rem 1.2rem 1.1rem 1.2rem; list-style: none; counter-reset: st; display: flex; flex-direction: column; gap: .55rem; }
+.dsx-steps li { counter-increment: st; display: grid; grid-template-columns: 28px 1fr; gap: .65rem; font-size: .9rem; line-height: 1.5; }
+.dsx-steps li::before { content: counter(st); width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: .78rem; background: color-mix(in srgb, var(--ds-accent) 14%, transparent); color: var(--ds-accent); }
+.dsx-hint { font-size: .8rem; font-weight: 650; color: var(--ds-accent); min-height: 1em; }
+
+/* Kachel mit Aktionen (Kursarten, Trainer) */
+.dsx-tile-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: auto; padding-top: .8rem; border-top: 1px solid var(--ds-line); }
+.dsx-tile .dsx-i-tile { background: color-mix(in srgb, var(--tile, var(--ds-accent)) 16%, transparent); color: var(--tile, var(--ds-accent)); }
+.dsx [hidden], .modal [hidden] { display: none !important; }
+
+/* Events: Liste mit Kalenderblatt */
+.dsx-evlist { display: flex; flex-direction: column; gap: .7rem; }
+.dsx-ev { display: grid; grid-template-columns: 74px minmax(0, 1fr) 120px; gap: 1rem; align-items: center; padding: .85rem 1rem; background: var(--ds-surface); border: 1px solid var(--ds-line); border-left: 4px solid var(--tile); border-radius: var(--ds-r); box-shadow: var(--ds-shadow); color: var(--ds-tx) !important; text-decoration: none !important; transition: transform .2s var(--ds-ease), box-shadow .2s var(--ds-ease); }
+.dsx-ev:hover { transform: translateY(-2px); }
+.dsx-ev.is-past { opacity: .62; }
+.dsx-ev-date { display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.05; padding: .45rem 0; border-radius: 14px; background: color-mix(in srgb, var(--tile) 12%, transparent); color: var(--tile); }
+.dsx-ev-date span { font-size: .64rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; }
+.dsx-ev-date b { font-size: 1.55rem; font-weight: 850; }
+.dsx-ev-body { min-width: 0; display: flex; flex-direction: column; gap: .3rem; }
+.dsx-ev-top { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.dsx-ev-type { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--tile); display: inline-flex; gap: .3rem; align-items: center; }
+.dsx-ev-type svg { width: 13px; height: 13px; }
+.dsx-ev-seats { display: flex; flex-direction: column; gap: .25rem; text-align: right; }
+.dsx-ev-seats b { font-size: 1.2rem; font-weight: 850; }
+.dsx-ev-seats b small, .dsx-ev-seats > small { color: var(--ds-tx-2); font-weight: 600; font-size: .75rem; }
+@media (max-width: 575.98px) {
+  .dsx-ev { grid-template-columns: 62px minmax(0, 1fr); }
+  .dsx-ev-seats { grid-column: 1 / -1; flex-direction: row; align-items: center; text-align: left; gap: .6rem; }
+  .dsx-ev-seats .dsp-fill-bar { flex: 1; }
+}
+
+/* Trainer */
+.dsx-chips { display: flex; flex-wrap: wrap; gap: .3rem; }
+.dsx-chips span { font-size: .72rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; background: color-mix(in srgb, var(--tile, var(--ds-accent)) 13%, transparent); color: var(--tile, var(--ds-accent)); }
+.dsx-wk { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.dsx-wk span { text-align: center; font-size: .66rem; font-weight: 800; padding: .3rem 0; border-radius: 7px; background: var(--ds-surface-2); color: var(--ds-tx-2); opacity: .55; }
+.dsx-wk span.is-on { background: color-mix(in srgb, var(--tile, var(--ds-accent)) 20%, transparent); color: var(--tile, var(--ds-accent)); opacity: 1; }
+.dsx-av-lg { width: 56px !important; height: 56px !important; font-size: 1.1rem !important; overflow: hidden; }
+.dsx-av-lg img { width: 100%; height: 100%; object-fit: cover; }
+.dsx-prof-prev { display: flex; align-items: center; gap: .8rem; padding: .7rem; border-radius: 14px; background: var(--ds-surface-2); }
+.dsx-avail { list-style: none; margin: 0; padding: .5rem 1.1rem; }
+.dsx-avail li { display: grid; grid-template-columns: 38px 1fr; gap: .6rem; align-items: center; padding: .38rem 0; border-bottom: 1px dashed var(--ds-line); }
+.dsx-avail li:last-child { border-bottom: 0; }
+.dsx-avail-d { font-size: .74rem; font-weight: 800; text-align: center; padding: .25rem 0; border-radius: 8px; background: var(--ds-surface-2); color: var(--ds-tx-2); }
+.dsx-avail li.is-on .dsx-avail-d { background: color-mix(in srgb, var(--tile) 18%, transparent); color: var(--tile); }
+.dsx-avail-s { display: flex; flex-wrap: wrap; gap: .3rem; font-size: .82rem; }
+.dsx-slot { display: inline-flex; align-items: center; gap: .2rem; padding: .15rem .25rem .15rem .55rem; border-radius: 8px; background: var(--ds-surface-2); font-weight: 650; }
+.dsx-slot button { border: 0; background: none; color: var(--ds-tx-2); font-size: 1rem; line-height: 1; padding: 0 .25rem; cursor: pointer; }
+.dsx-slot button:hover { color: var(--ds-rose); }
+.dsx-avail-add { border-top: 1px solid var(--ds-line); }
+.dsx-daypick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.dsx-daypick label { margin: 0; cursor: pointer; }
+.dsx-daypick input { position: absolute; opacity: 0; pointer-events: none; }
+.dsx-daypick span { display: block; text-align: center; padding: .42rem 0; border-radius: 9px; font-size: .76rem; font-weight: 800; border: 1px solid var(--ds-line-2); color: var(--ds-tx-2); transition: all .15s; }
+.dsx-daypick input:checked + span { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; }
+.dsx-daypick input:focus-visible + span { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
+.dsx-avail-add .d-flex > input { flex: 1 1 0; min-width: 0; }
+.dsx-avail-add .d-flex > .btn { flex: none; }

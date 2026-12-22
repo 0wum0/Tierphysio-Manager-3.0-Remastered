@@ -2,171 +2,187 @@
 {% set active_nav = 'training_plans' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/trainingsplaene" class="btn btn-link btn-sm mb-2">← Pläne</a>
-        <h1 class="page-title">{{ assignment.patient_name }}: {{ assignment.plan_name }}</h1>
-        <p class="page-subtitle">
-            Start {{ assignment.start_date|date('d.m.Y') }}
-            {% if assignment.target_end_date %} · Ziel {{ assignment.target_end_date|date('d.m.Y') }}{% endif %}
-            · {{ assignment.owner_first_name }} {{ assignment.owner_last_name }}
-        </p>
-    </div>
-    <div class="d-flex gap-2 align-items-center">
-        {% set status_color = {'active':'#22c55e','paused':'#fbbf24','completed':'#60a5fa','cancelled':'#ef4444'}[assignment.status] ?? '#64748b' %}
-        <span class="badge" style="background:{{ status_color }}22;color:{{ status_color }};border:1px solid {{ status_color }}44;font-size:0.85rem;">{{ assignment.status }}</span>
-        <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/status" method="POST" style="margin:0;">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <select name="status" onchange="this.form.submit()" class="form-select form-select-sm" style="width:auto;">
-                <option value="active"    {% if assignment.status == 'active' %}selected{% endif %}>Aktiv</option>
-                <option value="paused"    {% if assignment.status == 'paused' %}selected{% endif %}>Pausiert</option>
-                <option value="completed" {% if assignment.status == 'completed' %}selected{% endif %}>Abgeschlossen</option>
-                <option value="cancelled" {% if assignment.status == 'cancelled' %}selected{% endif %}>Abgebrochen</option>
-            </select>
-        </form>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _st = {'active':['Aktiv','green'],'paused':['Pausiert','amber'],'completed':['Abgeschlossen','blue'],'cancelled':['Abgebrochen','red']} %}
+{% set st = _st[assignment.status] ?? [assignment.status,'gray'] %}
+{% set _total = plan.exercises|map(e => e.exercise_id)|reduce((c, v) => v in c ? c : c|merge([v]), [])|length %}
+{% set _mastered = 0 %}{% for k, m in mastery_map %}{% if m.mastery_level >= 3 %}{% set _mastered = _mastered + 1 %}{% endif %}{% endfor %}
+{% set _pct = _total > 0 ? (_mastered * 100 / _total)|round : 0 %}
+{% set _today = 'now'|date('Y-m-d') %}
+{% set _daysLeft = assignment.target_end_date ? ((assignment.target_end_date|date('U') - _today|date('U')) / 86400)|round : null %}
+{% set _hwOpen = (homework ?? [])|filter(h => h.status == 'open') %}
+{% set _lvlShort = {0:'–',1:'Neu',2:'Geübt',3:'Sicher',4:'Top',5:'Fertig'} %}
+<div class="dsx">
+
+{% set _sub %}{{ assignment.plan_name|replace({' (Instanz)': ''}) }} · {{ assignment.owner_first_name }} {{ assignment.owner_last_name }} &nbsp;{{ ui.badge(st[0], st[1]) }}{% endset %}
+{% set _act %}
+    <a href="/patienten/{{ assignment.patient_id }}" class="btn btn-outline-secondary btn-sm">{{ ui.icon('heart') }} Hund</a>
+    <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/status" method="POST" class="m-0">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <select name="status" onchange="this.form.submit()" class="form-select form-select-sm dsx-inline-sel" aria-label="Status des Plans">
+            {% for k, v in _st %}<option value="{{ k }}" {% if assignment.status == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+        </select>
+    </form>
+{% endset %}
+{{ ui.head(assignment.patient_name ~ (assignment.patient_breed ? ' · ' ~ assignment.patient_breed : ''), _sub, 'activity', _act, [{label:'Trainingspläne', href:'/trainingsplaene'}]) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Sicher beherrscht', _mastered ~ ' / ' ~ _total, '<b>' ~ _pct ~ ' %</b> des Plans', 'award', '#22c55e') }}
+    {{ ui.stat('Einträge', progress|length, progress|length > 0 ? 'zuletzt ' ~ (progress|first).recorded_at|date('d.m.') : 'noch nichts erfasst', 'edit-3', 'var(--ds-accent)') }}
+    {{ ui.stat('Zeitraum', assignment.start_date|date('d.m.') ~ ' – ' ~ (assignment.target_end_date ? assignment.target_end_date|date('d.m.') : '…'), _daysLeft is null ? '' : (_daysLeft >= 0 ? 'noch ' ~ _daysLeft ~ ' Tage' : '<b class="down">' ~ (-_daysLeft) ~ ' Tage drüber</b>'), 'calendar', 'var(--ds-sky)') }}
+    {{ ui.stat('Hausaufgaben offen', _hwOpen|length, (homework ?? [])|length ~ ' insgesamt', 'home', 'var(--ds-warm)') }}
 </div>
 
 {% if (features.ki_assistance ?? false) and progress|length > 0 %}
-<div class="card mb-3" id="tp-ai-reco-card">
-    <div class="card-header px-4 py-3 d-flex align-items-center gap-2">
-        <i class="bi bi-cpu"></i>
-        <span class="fw-semibold">KI-Trainingsempfehlung</span>
-        <button type="button" class="btn btn-sm btn-outline-primary ms-auto" id="tp-ai-reco-btn">Empfehlung erstellen</button>
-    </div>
-    <div class="card-body">
-        <div id="tp-ai-reco-result" class="text-muted" style="white-space:pre-line;">
-            Klicke auf „Empfehlung erstellen", um aus dem Übungsfortschritt eine kurze KI-Einschätzung zu erhalten.
-        </div>
-    </div>
-</div>
+<section class="dsp-card" id="tp-ai-reco-card">
+    {{ ui.cardhead('KI-Trainingsempfehlung', 'cpu', null, '<button type="button" class="btn btn-sm btn-outline-primary" id="tp-ai-reco-btn">Empfehlung erstellen</button>') }}
+    <div class="dsx-pad dsp-muted" id="tp-ai-reco-result" style="white-space:pre-line;font-size:.88rem">Klicke auf „Empfehlung erstellen“, um aus dem Übungsfortschritt eine kurze Einschätzung zu erhalten.</div>
+</section>
 {% endif %}
 
-{# ── Fortschritt je Übung ── #}
-<div class="card mb-3">
-    <div class="card-header px-4 py-3"><span class="fw-semibold">Curriculum-Fortschritt</span></div>
-    <div class="card-body px-0 py-0">
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Übungen abhaken', 'check-square', _total) }}
+        <div class="dsx-pad dsp-muted" style="font-size:.8rem;padding-bottom:0">Tippe auf den aktuellen Stand – wird sofort gespeichert. Für Wiederholungen, Dauer oder Notiz: <b>Details</b>.</div>
         {% if plan.curriculum is empty %}
-            <div class="text-center py-4" style="color:var(--bs-secondary-color);">Keine Übungen im Plan.</div>
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Dieser Plan enthält keine Übungen.</div></div>
         {% else %}
-            <table class="table table-sm mb-0">
-                <thead><tr><th>Woche</th><th>Einheit</th><th>Übung</th><th>Stand</th><th>Erfassen</th></tr></thead>
-                <tbody>
-                {% for week, sessions in plan.curriculum %}
-                    {% for session, exs in sessions %}
-                        {% for ex in exs %}
-                            {% set cat_color = categories[ex.category][1]|default('#60a5fa') %}
-                            {% set current = mastery_map[ex.exercise_id] ?? null %}
-                            {% set level = current ? current.mastery_level : 0 %}
-                            {% set level_info = mastery_levels[level] %}
-                            <tr>
-                                <td>{{ week }}</td>
-                                <td>{{ session }}</td>
-                                <td>
-                                    <span style="display:inline-block;width:4px;height:14px;background:{{ cat_color }};margin-right:6px;vertical-align:middle;"></span>
-                                    {{ ex.exercise_name }}
-                                </td>
-                                <td style="min-width:180px;">
-                                    <div class="d-flex align-items-center gap-2">
-                                        <div style="flex:1;height:6px;background:rgba(255,255,255,0.1);border-radius:3px;overflow:hidden;">
-                                            <div style="width:{{ (level / 5 * 100)|round }}%;height:100%;background:{{ level_info.color }};"></div>
-                                        </div>
-                                        <span class="small" style="color:{{ level_info.color }};min-width:90px;">{{ level_info.label }}</span>
-                                    </div>
-                                    {% if current %}<div class="small" style="color:var(--bs-secondary-color);">Zuletzt: {{ current.last_recorded|date('d.m.') }}</div>{% endif %}
-                                </td>
-                                <td class="text-end">
-                                    <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-progress-{{ ex.exercise_id }}">Erfassen</button>
-                                </td>
-                            </tr>
-                            <div class="modal fade" id="modal-progress-{{ ex.exercise_id }}" tabindex="-1" aria-hidden="true">
-                                <div class="modal-dialog"><div class="modal-content">
-                                    <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/fortschritt" method="POST">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                        <input type="hidden" name="exercise_id" value="{{ ex.exercise_id }}">
-                                        <div class="modal-header"><h5 class="modal-title">Fortschritt: {{ ex.exercise_name }}</h5><button type="button" class="modal-close" data-bs-dismiss="modal">×</button></div>
-                                        <div class="modal-body">
-                                            <div class="mb-3"><label class="form-label">Mastery-Level</label>
-                                                <select name="mastery_level" class="form-select">
-                                                    {% for lv, info in mastery_levels %}<option value="{{ lv }}" {% if level == lv %}selected{% endif %}>{{ lv }} — {{ info.label }}</option>{% endfor %}
-                                                </select></div>
-                                            <div class="row g-2">
-                                                <div class="col-4"><label class="form-label small">Wiederholungen</label><input type="number" name="repetitions" class="form-control form-control-sm"></div>
-                                                <div class="col-4"><label class="form-label small">Dauer (Min)</label><input type="number" name="duration_minutes" class="form-control form-control-sm"></div>
-                                                <div class="col-4"><label class="form-label small">Erfolg %</label><input type="number" name="success_rate_pct" min="0" max="100" class="form-control form-control-sm"></div>
-                                            </div>
-                                            <div class="mt-2"><label class="form-label small">Notizen</label><textarea name="notes" rows="2" class="form-control form-control-sm"></textarea></div>
-                                        </div>
-                                        <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
-                                    </form>
-                                </div></div>
+        <ol class="dsx-weeks">
+        {% for week, sessions in plan.curriculum %}
+            <li>
+                <div class="dsx-week-n"><span>Woche</span><b>{{ week }}</b></div>
+                <div class="dsx-week-b">
+                {% for session, exs in sessions %}
+                    {% for ex in exs %}
+                        {% set cur = mastery_map[ex.exercise_id] ?? null %}
+                        {% set level = cur ? cur.mastery_level : 0 %}
+                        <div class="dsx-ex dsx-ex-prog" style="--c: {{ categories[ex.category][1]|default('#60a5fa') }}">
+                            <div style="min-width:0;flex:1">
+                                <a href="/uebungen/{{ ex.exercise_id }}" class="dsx-ex-t">{{ ex.exercise_name }}</a>
+                                <small>{{ categories[ex.category][0]|default(ex.category) }}{% if cur %} · zuletzt {{ cur.last_recorded|date('d.m.') }}{% endif %}</small>
                             </div>
-                        {% endfor %}
+                            <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/fortschritt" method="POST" class="dsx-lvl m-0" aria-label="Stand {{ ex.exercise_name }}">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                <input type="hidden" name="exercise_id" value="{{ ex.exercise_id }}">
+                                {% for lv in 1..5 %}
+                                <button type="submit" name="mastery_level" value="{{ lv }}" class="{{ lv <= level ? 'is-on' : '' }}{{ lv == level ? ' is-cur' : '' }}" style="--lc: {{ mastery_levels[lv].color }}" title="{{ mastery_levels[lv].label }}">{{ _lvlShort[lv] }}</button>
+                                {% endfor %}
+                            </form>
+                            <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#modal-progress" data-ex="{{ ex.exercise_id }}" data-name="{{ ex.exercise_name }}" data-level="{{ level }}">Details</button>
+                        </div>
                     {% endfor %}
                 {% endfor %}
-                </tbody>
-            </table>
+                </div>
+            </li>
+        {% endfor %}
+        </ol>
         {% endif %}
-    </div>
+    </section>
 </div>
 
-{# ── Verlauf ── #}
-<div class="row g-3">
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Fortschritts-Verlauf</span></div>
-            <div class="card-body px-0 py-0">
-                {% if progress|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);">Noch keine Einträge.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Datum</th><th>Übung</th><th>Level</th><th>Dauer</th><th>Notiz</th></tr></thead>
-                        <tbody>
-                        {% for p in progress|slice(0, 20) %}
-                            {% set lvl = mastery_levels[p.mastery_level] %}
-                            <tr>
-                                <td class="small">{{ p.recorded_at|date('d.m. H:i') }}</td>
-                                <td>{{ p.exercise_name }}</td>
-                                <td><span class="badge" style="background:{{ lvl.color }}22;color:{{ lvl.color }};border:1px solid {{ lvl.color }}44;">{{ lvl.label }}</span></td>
-                                <td class="small">{{ p.duration_minutes ? p.duration_minutes ~ ' Min' : '—' }}</td>
-                                <td class="small" style="color:var(--bs-secondary-color);">{{ p.notes|default('') }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Hausaufgaben', 'home', _hwOpen|length, '<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-homework">+ Neu</button>') }}
+        {% if (homework ?? [])|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch keine Hausaufgaben. Der Halter sieht sie im Besitzerportal.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for h in homework %}
+            <li class="{{ h.status != 'open' ? 'is-done' : '' }}">
+                <div style="min-width:0">
+                    <b{% if h.status == 'done' %} style="text-decoration:line-through;opacity:.7"{% endif %}>{{ h.title }}</b>
+                    <small>{% if h.exercise_name %}{{ h.exercise_name }} · {% endif %}{% if h.due_date %}fällig {{ h.due_date|date('d.m.') }}{% else %}ohne Termin{% endif %}{% if h.owner_feedback %} · „{{ h.owner_feedback }}“{% endif %}</small>
+                </div>
+                <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/hausaufgabe/{{ h.id }}" method="POST" class="m-0">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    {% if h.status == 'open' %}
+                        <button type="submit" name="status" value="done" class="btn btn-sm btn-outline-success" title="Als erledigt markieren">{{ ui.icon('check') }}</button>
+                    {% else %}
+                        <button type="submit" name="status" value="open" class="btn btn-sm btn-link" title="Wieder öffnen">{{ h.status == 'done' ? 'erledigt' : 'übersprungen' }} ↺</button>
+                    {% endif %}
+                </form>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+
+    <section class="dsp-card">
+        {{ ui.cardhead('Verlauf', 'clock', progress|length) }}
+        {% if progress|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch keine Einträge.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for p in progress|slice(0, 15) %}
+            {% set lvl = mastery_levels[p.mastery_level] %}
+            <li>
+                <div style="min-width:0"><b>{{ p.exercise_name }}</b><small>{{ p.recorded_at|date('d.m.Y, H:i') }}{% if p.duration_minutes %} · {{ p.duration_minutes }} Min{% endif %}{% if p.repetitions %} · {{ p.repetitions }} Wdh.{% endif %}{% if p.success_rate_pct is not null and p.success_rate_pct != '' %} · {{ p.success_rate_pct }} %{% endif %}{% if p.notes %} · {{ p.notes }}{% endif %}</small></div>
+                <span class="dsx-badge" style="background:color-mix(in srgb, {{ lvl.color }} 16%, transparent);color:{{ lvl.color }}">{{ lvl.label }}</span>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+    {% if assignment.notes %}
+    <section class="dsp-card">{{ ui.cardhead('Notiz', 'file-text') }}<div class="dsx-pad" style="font-size:.86rem">{{ assignment.notes|nl2br }}</div></section>
+    {% endif %}
+</div>
+</div>
+</div>
+
+{# ── Modal: Fortschritt mit Details ── #}
+<div class="modal fade" id="modal-progress" tabindex="-1" aria-hidden="true" aria-labelledby="mp-l">
+    <div class="modal-dialog"><div class="modal-content">
+        <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/fortschritt" method="POST" id="mp-form">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="exercise_id" value="">
+            <div class="modal-header"><h5 class="modal-title" id="mp-l">Fortschritt</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><label class="form-label">Stand</label>
+                    <select name="mastery_level" class="form-select">
+                        {% for lv, info in mastery_levels %}<option value="{{ lv }}">{{ info.label }}</option>{% endfor %}
+                    </select></div>
+                <div class="row g-2">
+                    <div class="col-4"><label class="form-label small">Wiederholungen</label><input type="number" name="repetitions" min="0" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">Dauer (Min)</label><input type="number" name="duration_minutes" min="0" class="form-control"></div>
+                    <div class="col-4"><label class="form-label small">Erfolg %</label><input type="number" name="success_rate_pct" min="0" max="100" class="form-control"></div>
+                </div>
+                <div class="mt-2"><label class="form-label small">Notiz</label><textarea name="notes" rows="2" class="form-control"></textarea></div>
             </div>
-        </div>
-    </div>
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header px-4 py-3 d-flex justify-content-between">
-                <span class="fw-semibold">Hausaufgaben</span>
-                <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-homework">+ Neu</button>
-            </div>
-            <div class="card-body px-4 py-3">
-                <div class="small" style="color:var(--bs-secondary-color);">Hausaufgaben zur Übung zuhause — Halter bekommt sie im Portal.</div>
-            </div>
-        </div>
-    </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Speichern</button></div>
+        </form>
+    </div></div>
 </div>
 
 {# ── Modal: Hausaufgabe ── #}
-<div class="modal fade" id="modal-homework" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modal-homework" tabindex="-1" aria-hidden="true" aria-labelledby="mh-l">
     <div class="modal-dialog"><div class="modal-content">
         <form action="/trainingsplaene/zuweisung/{{ assignment.id }}/hausaufgabe" method="POST">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <div class="modal-header"><h5 class="modal-title">Neue Hausaufgabe</h5><button type="button" class="modal-close" data-bs-dismiss="modal">×</button></div>
+            <div class="modal-header"><h5 class="modal-title" id="mh-l">Neue Hausaufgabe</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
             <div class="modal-body">
-                <div class="mb-2"><label class="form-label small">Titel</label><input type="text" name="title" required class="form-control form-control-sm"></div>
-                <div class="mb-2"><label class="form-label small">Übungs-ID (optional)</label><input type="number" name="exercise_id" class="form-control form-control-sm"></div>
-                <div class="mb-2"><label class="form-label small">Fällig am</label><input type="date" name="due_date" class="form-control form-control-sm"></div>
-                <div class="mb-2"><label class="form-label small">Beschreibung</label><textarea name="description" rows="4" class="form-control form-control-sm"></textarea></div>
+                <div class="mb-2"><label class="form-label small">Titel</label><input type="text" name="title" required class="form-control" placeholder="z. B. 3× täglich Rückruf im Garten"></div>
+                <div class="mb-2"><label class="form-label small">Zur Übung (optional)</label>
+                    <select name="exercise_id" class="form-select">
+                        <option value="">— keine —</option>
+                        {% set _seen = [] %}
+                        {% for ex in plan.exercises %}{% if ex.exercise_id not in _seen %}{% set _seen = _seen|merge([ex.exercise_id]) %}<option value="{{ ex.exercise_id }}">{{ ex.exercise_name }}</option>{% endif %}{% endfor %}
+                    </select></div>
+                <div class="mb-2"><label class="form-label small">Fällig am</label><input type="date" name="due_date" value="{{ 'now'|date_modify('+7 days')|date('Y-m-d') }}" class="form-control"></div>
+                <div class="mb-2"><label class="form-label small">Beschreibung</label><textarea name="description" rows="4" class="form-control"></textarea></div>
             </div>
             <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Anlegen</button></div>
         </form>
     </div></div>
 </div>
+<script>
+document.getElementById('modal-progress').addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget; if (!b) return; var f = document.getElementById('mp-form');
+    f.exercise_id.value = b.dataset.ex; f.mastery_level.value = Math.max(1, +b.dataset.level || 1);
+    document.getElementById('mp-l').textContent = 'Fortschritt: ' + b.dataset.name;
+});
+</script>
 {% endblock %}
 
 {% block scripts %}

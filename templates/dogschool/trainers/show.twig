@@ -2,90 +2,143 @@
 {% set active_nav = 'trainers' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/trainer" class="btn btn-link btn-sm mb-2">← Team</a>
-        <h1 class="page-title">{{ profile.display_name ?? user.name }}</h1>
-        <p class="page-subtitle">{{ user.email }} · {{ user.role }}</p>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _wdLong = {1:'Montag',2:'Dienstag',3:'Mittwoch',4:'Donnerstag',5:'Freitag',6:'Samstag',0:'Sonntag'} %}
+{% set _wdShort = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}
+{% set col = profile.color|default('#60a5fa') %}
+{% set nm = profile.display_name|default('') ?: user.name %}
+{% set _st = {'draft':['Entwurf','gray'],'active':['läuft','green'],'full':['voll','amber'],'paused':['pausiert','gray']} %}
+<div class="dsx">
+{% set _sub %}{{ user.email }}{% if profile.qualifications|default('') %} · {{ profile.qualifications|split("\n")|first }}{% endif %}{% endset %}
+{{ ui.head(nm, _sub, 'user', '', [{label:'Trainer-Team', href:'/trainer'}]) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Kurse', courses|length, 'aktiv oder geplant', 'book-open', 'var(--ds-accent)') }}
+    {{ ui.stat('Nächster Termin', upcoming|length > 0 ? (upcoming|first).session_date|date('d.m.') : '—', upcoming|length > 0 ? (upcoming|first).course_name : 'keine Termine geplant', 'calendar', 'var(--ds-warm)') }}
+    {% set _nd = availability|map(a => a.weekday)|reduce((c, v) => v in c ? c : c|merge([v]), [])|length %}
+    {{ ui.stat('Wochenzeiten', availability|length, _nd == 1 ? 'an 1 Tag pro Woche' : 'an ' ~ _nd ~ ' Tagen pro Woche', 'clock', 'var(--ds-teal)') }}
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-8">
-        <form action="/trainer/{{ user.id }}" method="POST">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <div class="card mb-3">
-                <div class="card-header px-4 py-3"><span class="fw-semibold">Profil</span></div>
-                <div class="card-body px-4 py-3">
-                    <div class="row g-3">
-                        <div class="col-md-8"><label class="form-label">Anzeigename (optional)</label>
-                            <input type="text" name="display_name" value="{{ profile.display_name|default('') }}" class="form-control" placeholder="{{ user.name }}"></div>
-                        <div class="col-md-4"><label class="form-label">Farbe</label>
-                            <input type="color" name="color" value="{{ profile.color|default('#60a5fa') }}" class="form-control form-control-color"></div>
-                        <div class="col-12"><label class="form-label">Kurzbeschreibung / Bio</label>
-                            <textarea name="bio" rows="3" class="form-control">{{ profile.bio|default('') }}</textarea></div>
-                        <div class="col-12"><label class="form-label">Qualifikationen</label>
-                            <textarea name="qualifications" rows="2" class="form-control" placeholder="z.B. IHK-Hundetrainer, Dogs Point Ausbildung…">{{ profile.qualifications|default('') }}</textarea></div>
-                        <div class="col-12"><label class="form-label">Spezialisierungen (kommagetrennt)</label>
-                            <input type="text" name="specializations" value="{{ profile.specializations|default('') }}" class="form-control" placeholder="welpen, problem, agility"></div>
-                        <div class="col-md-6"><label class="form-label">Telefon</label>
-                            <input type="text" name="phone" value="{{ profile.phone|default('') }}" class="form-control"></div>
-                        <div class="col-md-6"><label class="form-label">Öffentliche E-Mail</label>
-                            <input type="email" name="email_public" value="{{ profile.email_public|default('') }}" class="form-control"></div>
-                        <div class="col-12"><label class="form-label">Avatar-URL</label>
-                            <input type="url" name="avatar_url" value="{{ profile.avatar_url|default('') }}" class="form-control"></div>
-                        <div class="col-md-6"><div class="form-check">
-                            <input type="checkbox" name="public_profile" value="1" {% if profile.public_profile %}checked{% endif %} id="pub" class="form-check-input">
-                            <label for="pub" class="form-check-label">Auf öffentlicher Website zeigen</label>
-                        </div></div>
-                        <div class="col-md-6"><div class="form-check">
-                            <input type="checkbox" name="is_active" value="1" {% if profile.is_active %}checked{% endif %} id="act" class="form-check-input">
-                            <label for="act" class="form-check-label">Aktiv im Team</label>
-                        </div></div>
-                    </div>
+<div class="dsx-split">
+<div class="dsx-stack">
+    <form action="/trainer/{{ user.id }}" method="POST">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <section class="dsp-card">
+            {{ ui.cardhead('Profil', 'user') }}
+            <div class="dsx-pad">
+                <div class="dsx-prof-prev">
+                    <span class="dsx-av dsx-av-lg" id="tp-av" style="background:color-mix(in srgb, {{ col }} 22%, transparent);color:{{ col }}">{% if profile.avatar_url|default('') %}<img src="{{ profile.avatar_url }}" alt="">{% else %}{{ nm|slice(0,2)|upper }}{% endif %}</span>
+                    <div style="min-width:0"><b id="tp-name">{{ nm }}</b><small class="dsp-muted d-block">So erscheinst du in Kursen{{ profile.public_profile|default(0) ? ' und auf der Buchungsseite' : '' }}.</small></div>
                 </div>
-                <div class="card-footer text-end"><button type="submit" class="btn btn-primary">Profil speichern</button></div>
+                <div class="row g-3 mt-1">
+                    <div class="col-md-8"><label class="form-label">Anzeigename</label>
+                        <input type="text" name="display_name" value="{{ profile.display_name|default('') }}" class="form-control" placeholder="{{ user.name }}" data-tp="name"></div>
+                    <div class="col-md-4"><label class="form-label">Farbe</label>
+                        <input type="color" name="color" value="{{ col }}" class="form-control form-control-color w-100" data-tp="color"></div>
+                    <div class="col-12"><label class="form-label">Über mich</label>
+                        <textarea name="bio" rows="3" class="form-control" placeholder="Ein, zwei Sätze für Kunden">{{ profile.bio|default('') }}</textarea></div>
+                    <div class="col-12"><label class="form-label">Qualifikationen</label>
+                        <textarea name="qualifications" rows="2" class="form-control" placeholder="z. B. Hundetrainer nach §11 TierSchG, Weiterbildungen …">{{ profile.qualifications|default('') }}</textarea></div>
+                    <div class="col-12"><label class="form-label">Spezialgebiete <span class="dsp-muted">(mit Komma trennen)</span></label>
+                        <input type="text" name="specializations" value="{{ profile.specializations|default('') }}" class="form-control" placeholder="Welpen, Rückruf, Agility" data-tp="spec">
+                        <div class="dsx-chips mt-2" id="tp-chips"></div></div>
+                    <div class="col-md-6"><label class="form-label">Telefon</label>
+                        <input type="tel" name="phone" value="{{ profile.phone|default('') }}" class="form-control"></div>
+                    <div class="col-md-6"><label class="form-label">E-Mail für Kunden</label>
+                        <input type="email" name="email_public" value="{{ profile.email_public|default('') }}" class="form-control" placeholder="{{ user.email }}"></div>
+                    <div class="col-12"><label class="form-label">Profilbild (Link)</label>
+                        <input type="url" name="avatar_url" value="{{ profile.avatar_url|default('') }}" class="form-control" placeholder="https://…"></div>
+                    <div class="col-md-6"><div class="form-check form-switch">
+                        <input type="checkbox" name="public_profile" value="1" {% if profile.public_profile|default(0) %}checked{% endif %} id="pub" class="form-check-input">
+                        <label for="pub" class="form-check-label">Öffentlich zeigen</label></div></div>
+                    <div class="col-md-6"><div class="form-check form-switch">
+                        <input type="checkbox" name="is_active" value="1" {% if profile.is_active ?? 1 %}checked{% endif %} id="act" class="form-check-input">
+                        <label for="act" class="form-check-label">Aktiv im Team</label></div></div>
+                </div>
+            </div>
+            <div class="dsx-pad" style="border-top:1px solid var(--ds-line);text-align:right"><button type="submit" class="btn btn-primary">Profil speichern</button></div>
+        </section>
+    </form>
+
+    <section class="dsp-card">
+        {{ ui.cardhead('Kurse', 'book-open', courses|length) }}
+        {% if courses|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch keinem Kurs als Trainer zugeordnet.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for c in courses %}
+            {% set s = _st[c.status] ?? [c.status,'gray'] %}
+            <li>
+                <div style="min-width:0"><a href="/kurse/{{ c.id }}"><b>{{ c.name }}</b></a>
+                    <small>{% if c.weekday is not null and c.weekday != '' %}{{ _wdShort[c.weekday] ?? '' }} {% endif %}{{ c.start_time ? c.start_time|slice(0,5) ~ ' Uhr · ' : '' }}{{ c.enrolled_count }}/{{ c.max_participants }} Hunde{% if c.next_date %} · nächster {{ c.next_date|date('d.m.') }}{% endif %}</small></div>
+                {{ ui.badge(s[0], s[1]) }}
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
+
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Feste Zeiten', 'clock', availability|length) }}
+        <ul class="dsx-avail">
+        {% for w, l in _wdLong %}
+            {% set slots = availability|filter(a => a.weekday == w) %}
+            <li class="{{ slots|length ? 'is-on' : '' }}" style="--tile: {{ col }}">
+                <span class="dsx-avail-d">{{ l|slice(0,2) }}</span>
+                <span class="dsx-avail-s">
+                {% for a in slots %}
+                    <span class="dsx-slot">{{ a.start_time|slice(0,5) }}–{{ a.end_time|slice(0,5) }}
+                        <form action="/trainer/{{ user.id }}/verfuegbarkeit/{{ a.id }}/loeschen" method="POST" class="d-inline m-0">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" aria-label="Zeit {{ l }} {{ a.start_time|slice(0,5) }} entfernen" title="Entfernen">×</button>
+                        </form>
+                    </span>
+                {% else %}<span class="dsp-muted">—</span>{% endfor %}
+                </span>
+            </li>
+        {% endfor %}
+        </ul>
+        <form action="/trainer/{{ user.id }}/verfuegbarkeit" method="POST" class="dsx-pad dsx-avail-add">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+            <div class="form-label small mb-1">Zeit hinzufügen – für mehrere Tage auf einmal</div>
+            <div class="dsx-daypick" role="group" aria-label="Wochentage">
+                {% for w, l in _wdLong %}<label><input type="checkbox" name="weekdays[]" value="{{ w }}"><span>{{ l|slice(0,2) }}</span></label>{% endfor %}
+            </div>
+            <div class="d-flex gap-2 align-items-center mt-2">
+                <input type="time" name="start_time" value="09:00" class="form-control" aria-label="Beginn" required>
+                <span class="dsp-muted">bis</span>
+                <input type="time" name="end_time" value="18:00" class="form-control" aria-label="Ende" required>
+                <button type="submit" class="btn btn-primary">{{ ui.icon('plus') }}</button>
             </div>
         </form>
-    </div>
+    </section>
 
-    <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Verfügbarkeiten</span></div>
-            <div class="card-body px-0 py-0">
-                {% if availability|length == 0 %}
-                    <div class="text-center py-3 px-3" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine Verfügbarkeiten definiert.</div>
-                {% else %}
-                <table class="table table-sm mb-0">
-                    <tbody>
-                    {% for a in availability %}
-                        <tr>
-                            <td class="fw-semibold">{{ weekdays[a.weekday] ?? '?' }}</td>
-                            <td>{{ a.start_time|slice(0, 5) }} – {{ a.end_time|slice(0, 5) }}</td>
-                            <td class="text-end">
-                                <form action="/trainer/{{ user.id }}/verfuegbarkeit/{{ a.id }}/loeschen" method="POST" style="margin:0;">
-                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                    <button type="submit" class="btn btn-sm btn-link" style="color:#ef4444;">×</button>
-                                </form>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                {% endif %}
-            </div>
-            <div class="card-footer">
-                <form action="/trainer/{{ user.id }}/verfuegbarkeit" method="POST" class="row g-2">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <div class="col-4"><select name="weekday" class="form-select form-select-sm">
-                        {% for w, l in weekdays %}<option value="{{ w }}">{{ l }}</option>{% endfor %}
-                    </select></div>
-                    <div class="col-3"><input type="time" name="start_time" value="09:00" class="form-control form-control-sm"></div>
-                    <div class="col-3"><input type="time" name="end_time" value="18:00" class="form-control form-control-sm"></div>
-                    <div class="col-2"><button type="submit" class="btn btn-primary btn-sm w-100">+</button></div>
-                </form>
-            </div>
-        </div>
-    </div>
+    <section class="dsp-card">
+        {{ ui.cardhead('Nächste Termine', 'calendar', upcoming|length) }}
+        {% if upcoming|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Keine geplanten Termine.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for s in upcoming %}
+            <li><div style="min-width:0"><a href="/kurse/{{ s.course_id }}"><b>{{ s.course_name }}</b></a><small>{{ _wdShort[s.session_date|date('w')] }}, {{ s.session_date|date('d.m.') }}{{ s.start_time ? ' · ' ~ s.start_time|slice(0,5) ~ ' Uhr' : '' }}{{ s.location ? ' · ' ~ s.location : '' }}</small></div></li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
 </div>
+</div>
+</div>
+<script>
+(function(){
+var n=document.querySelector('[data-tp=name]'),c=document.querySelector('[data-tp=color]'),sp=document.querySelector('[data-tp=spec]'),av=document.getElementById('tp-av'),tn=document.getElementById('tp-name'),ch=document.getElementById('tp-chips'),def={{ user.name|json_encode|raw }};
+function u(){tn.textContent=n.value.trim()||def;av.style.color=c.value;av.style.background='color-mix(in srgb, '+c.value+' 22%, transparent)';
+ if(!av.querySelector('img'))av.textContent=(n.value.trim()||def).slice(0,2).toUpperCase();
+ ch.innerHTML='';sp.value.split(',').map(function(x){return x.trim();}).filter(Boolean).forEach(function(x){var s=document.createElement('span');s.textContent=x;ch.appendChild(s);});}
+[n,c,sp].forEach(function(e){e.addEventListener('input',u);});u();
+var f=document.querySelector('.dsx-avail-add');f.addEventListener('submit',function(e){if(!f.querySelector('input[type=checkbox]:checked')){e.preventDefault();alert('Bitte mindestens einen Wochentag wählen.');return;}
+ if(f.end_time.value<=f.start_time.value){e.preventDefault();alert('Das Ende muss nach dem Beginn liegen.');}});
+})();
+</script>
 {% endblock %}

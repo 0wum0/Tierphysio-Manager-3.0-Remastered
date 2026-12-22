@@ -129,3 +129,28 @@ Getestet lokal (Playwright): alle Aktionen inkl. DB-Prüfung, Dark/Light, Handy 
 - Neu: `POST /einwilligungen/{id}/signaturen/{sig_id}/widerrufen`; `ConsentRepository::listWithCounts()`, `signedLast30()`, `ownerOfPatient()`, `dogOptions()`.
 
 Getestet lokal (Playwright, alle Aktionen mit DB-Prüfung, Handy ohne Überlauf, CI 10/10).
+
+## Premium-Update Paket 3 – Training (Dez. 2026)
+
+**Trainingspläne** (`/trainingsplaene`)
+- Übersicht „Laufende Pläne“: Hund, Plan, Fortschritt (x/y Übungen sicher), Zeitraum (Warnung bei Überschreitung) → `TrainingPlanRepository::listAssignments()`, `assignmentCounts()`
+- „Plan zuweisen“ direkt aus der Übersicht und auf der Plan-Seite mit Hundesuche (`ui.dogpicker`) statt Patient-ID
+- Plan-Detail: Wochen-Zeitleiste, Schwerpunkte je Bereich, Gesamt-Übungszeit
+- **Neu:** `POST /trainingsplaene/{id}/kopieren` → `TrainingPlanController::copy` / `copyPlan()` – eigene Kopie auch von System-Vorlagen
+- Übung hinzufügen: durchsuchbare Liste statt Übungs-ID
+- Formular: Live-Hinweis „= N Trainingseinheiten“
+
+**Zuweisung / Fortschritt** (`/trainingsplaene/zuweisung/{id}`)
+- Stufen-Tasten (Neu/Geübt/Sicher/Top/Fertig) speichern per Klick über die bestehende Route `…/fortschritt`; „Details“-Modal für Wdh./Dauer/Erfolg/Notiz
+- Hausaufgaben werden jetzt **angezeigt** (vorher nur anlegbar): Liste, erledigt/wieder öffnen; Auswahl der Übung statt ID; Fälligkeit +7 Tage vorbelegt
+- Bugfix: leeres Feld „Erfolg %“ wurde als 0 % gespeichert (`recordProgress`)
+
+**Übungen** (`/uebungen`): Bereich-Tabs, Live-Suche, Kachel zeigt „in N Plänen“ (`exerciseUsage()`); Detail mit nummerierten Schritten (Anleitung zeilenweise) und eingebettetem YouTube-Video (youtube-nocookie).
+
+**Kursarten** (`/kursarten`): Kacheln mit Kursanzahl je Art, ein Modal für Neu/Bearbeiten/Löschen, Filter aktiv/ausgeblendet. Kurzname (Slug) optional – wird aus dem Namen gebildet. **„Kurs anlegen“** → `/kurse/neu?kursart={id}` belegt Typ, Beschreibung, Dauer, Plätze, Preis vor (`CourseController::create`, auch `?typ=workshop`).
+
+**Events** (`/events`): Kalenderblatt-Liste, Kennzahlen (kommend, nächste 30 Tage, freie Plätze, vergangen), Filter nach Art, „Event anlegen“ mit Typ-Auswahl.
+
+**Trainer** (`/trainer`): Team-Kacheln mit Wochentag-Leiste, Spezialgebieten, Terminen der Woche. Detail: Live-Vorschau des Profils, Kursliste, nächste Termine, Wochenansicht der festen Zeiten; Zeiten für **mehrere Wochentage auf einmal** (`weekdays[]`), Ende muss nach Beginn liegen (Server + Browser).
+
+**Technik:** gemeinsamer Trait `App\Repositories\Concerns\DogOptions` (Package-, Consent-, TrainingPlanRepository). CSS-Version `20261222d`.

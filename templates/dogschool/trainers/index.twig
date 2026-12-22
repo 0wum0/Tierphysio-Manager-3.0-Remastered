@@ -2,45 +2,53 @@
 {% set active_nav = 'trainers' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Trainer-Team</h1>
-        <p class="page-subtitle">{{ trainers|length }} Team-Mitglieder</p>
-    </div>
-    <a href="/einstellungen/benutzer" class="btn btn-secondary">+ Neuen Benutzer anlegen</a>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _wd = weekdays ?? {1:'Mo',2:'Di',3:'Mi',4:'Do',5:'Fr',6:'Sa',0:'So'} %}
+{% set _roles = {'admin':'Inhaber/Admin','trainer':'Trainer','mitarbeiter':'Mitarbeiter'} %}
+{% set _activeN = trainers|filter(t => t.is_active)|length %}
+{% set _courses = trainers|reduce((c, t) => c + t.active_courses, 0) %}
+{% set _weekN = trainers|reduce((c, t) => c + t.sessions_week, 0) %}
+<div class="dsx">
+{% set _act %}<a href="/einstellungen/benutzer" class="btn btn-outline-secondary btn-sm">{{ ui.icon('user-plus') }} Benutzer anlegen</a>{% endset %}
+{{ ui.head('Trainer-Team', 'Wer trainiert wann? Profile, Spezialgebiete und feste Zeiten deines Teams.', 'users', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Im Team', trainers|length, _activeN ~ ' mit aktivem Trainerprofil', 'users', 'var(--ds-accent)') }}
+    {{ ui.stat('Laufende Kurse', _courses, 'mit festem Trainer', 'book-open', 'var(--ds-teal)') }}
+    {{ ui.stat('Termine (7 Tage)', _weekN, 'zugeordnete Kurstermine', 'calendar', 'var(--ds-warm)') }}
 </div>
 
-<div class="row g-3">
-{% for t in trainers %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100" style="border-left:4px solid {{ t.color|default('#60a5fa') }};">
-            <div class="card-body">
-                <div class="d-flex align-items-center mb-3">
-                    <div style="width:48px;height:48px;border-radius:50%;background:{{ t.color|default('#60a5fa') }}22;border:2px solid {{ t.color|default('#60a5fa') }};display:flex;align-items:center;justify-content:center;font-weight:600;font-size:1.2rem;">
-                        {{ (t.display_name ?? t.user_name)|slice(0, 1)|upper }}
-                    </div>
-                    <div class="ms-3" style="flex:1;">
-                        <div class="fw-semibold">{{ t.display_name ?? t.user_name }}</div>
-                        <div class="small" style="color:var(--bs-secondary-color);">{{ t.role }} · {{ t.email }}</div>
-                    </div>
-                    {% if t.is_active %}<span class="badge" style="background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;">aktiv</span>{% endif %}
-                </div>
-                {% if t.specializations %}
-                <div class="mb-2">
-                    {% for spec in t.specializations|split(',') %}
-                        <span class="badge bg-secondary">{{ spec|trim }}</span>
-                    {% endfor %}
-                </div>
-                {% endif %}
-                <div class="small mb-2" style="color:var(--bs-secondary-color);">
-                    <strong>{{ t.active_courses }}</strong> aktive Kurse
-                </div>
-                <a href="/trainer/{{ t.user_id }}" class="btn btn-sm btn-outline-primary w-100">Profil bearbeiten</a>
-            </div>
-        </div>
-    </div>
+{% if trainers|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Noch kein Team', 'Lege unter Einstellungen → Benutzer weitere Personen an – sie erscheinen dann hier.', 'users', '<a href="/einstellungen/benutzer" class="btn btn-sm btn-primary">Benutzer anlegen</a>') }}</section>
 {% else %}
-    <div class="col-12"><div class="card"><div class="card-body text-center py-5" style="color:var(--bs-secondary-color);">Keine Team-Mitglieder gefunden.</div></div></div>
+<div class="dsx-cards">
+{% for t in trainers %}
+    {% set col = t.color|default('#60a5fa') %}
+    {% set nm = t.display_name ?: t.user_name %}
+    {% set days = t.availability|map(a => a.weekday) %}
+    <a href="/trainer/{{ t.user_id }}" class="dsx-tile{{ t.profile_id and not t.is_active ? ' is-off' : '' }}" style="--tile: {{ col }}">
+        <div class="dsx-tile-top">
+            <div class="dsx-who">
+                {% if t.avatar_url %}<img src="{{ t.avatar_url }}" alt="" class="dsx-av" style="object-fit:cover">{% else %}<span class="dsx-av" style="background:color-mix(in srgb, {{ col }} 22%, transparent);color:{{ col }}">{{ nm|slice(0,2)|upper }}</span>{% endif %}
+                <span style="min-width:0"><b class="dsx-tile-title">{{ nm }}</b><small>{{ _roles[t.role] ?? t.role|capitalize }}</small></span>
+            </div>
+            {% if not t.profile_id %}{{ ui.badge('ohne Profil', 'gray') }}{% elseif not t.is_active %}{{ ui.badge('inaktiv', 'gray') }}{% elseif t.public_profile %}{{ ui.badge('öffentlich', 'green') }}{% endif %}
+        </div>
+        {% if t.bio %}<p class="dsx-tile-text">{{ t.bio }}</p>{% endif %}
+        {% if t.specializations %}
+        <div class="dsx-chips">{% for spec in t.specializations|split(',') %}{% if spec|trim %}<span>{{ spec|trim }}</span>{% endif %}{% endfor %}</div>
+        {% endif %}
+        <div class="dsx-wk" aria-label="Verfügbare Wochentage">
+            {% for w, l in _wd %}<span class="{{ w in days ? 'is-on' : '' }}" title="{{ w in days ? l ~ ': ' ~ (t.availability|filter(a => a.weekday == w)|map(a => a.start_time|slice(0,5) ~ '–' ~ a.end_time|slice(0,5))|join(', ')) : l ~ ': nicht eingetragen' }}">{{ l }}</span>{% endfor %}
+        </div>
+        <div class="dsx-meta">
+            <span>{{ ui.icon('book-open') }} {{ t.active_courses }} Kurs{{ t.active_courses == 1 ? '' : 'e' }}</span>
+            <span>{{ ui.icon('calendar') }} {{ t.sessions_week }} Termin{{ t.sessions_week == 1 ? '' : 'e' }} diese Woche</span>
+        </div>
+        <div class="dsx-tile-foot"><span>{{ t.profile_id ? 'Profil & Zeiten' : 'Profil anlegen' }}</span>{{ ui.icon('chevron-right') }}</div>
+    </a>
 {% endfor %}
+</div>
+{% endif %}
 </div>
 {% endblock %}

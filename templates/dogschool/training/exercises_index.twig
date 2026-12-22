@@ -2,54 +2,53 @@
 {% set active_nav = 'exercises' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Übungen-Katalog</h1>
-        <p class="page-subtitle">{{ exercises|length }} Übungen verfügbar</p>
-    </div>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-exercise">+ Eigene Übung</button>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _diff = difficulties ?? {'easy':'Leicht','medium':'Mittel','hard':'Schwer','expert':'Profi'} %}
+{% set _diffTone = {'easy':'green','medium':'blue','hard':'amber','expert':'red'} %}
+<div class="dsx">
+{% set _act %}<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-new-exercise">{{ ui.icon('plus') }} Eigene Übung</button>{% endset %}
+{{ ui.head('Übungen', exercises|length ~ ' Übungen' ~ (filter_category or filter_q ? ' gefunden' : ' im Katalog') ~ ' – Bausteine für deine Trainingspläne.', 'target', _act) }}
+
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Bereich">
+        <a href="/uebungen{{ filter_q ? '?q=' ~ filter_q|url_encode : '' }}" class="{{ filter_category == '' ? 'is-active' : '' }}">Alle</a>
+        {% for key, info in categories %}
+            <a href="/uebungen?category={{ key }}{{ filter_q ? '&q=' ~ filter_q|url_encode : '' }}" class="{{ filter_category == key ? 'is-active' : '' }}">{{ info[0] }}</a>
+        {% endfor %}
+    </nav>
+    <form method="GET" action="/uebungen" class="dsx-search" role="search">
+        {% if filter_category %}<input type="hidden" name="category" value="{{ filter_category }}">{% endif %}
+        {{ ui.icon('search') }}
+        <input type="search" name="q" value="{{ filter_q }}" placeholder="Übung suchen…" class="form-control" aria-label="Übung suchen" data-live-filter=".dsx-cards > .dsx-tile">
+    </form>
 </div>
 
-<div class="card mb-3">
-    <div class="card-body py-2">
-        <form method="GET" action="/uebungen" class="d-flex gap-2 align-items-end flex-wrap">
-            <input type="text" name="q" value="{{ filter_q }}" placeholder="Suche…" class="form-control form-control-sm" style="flex:1 1 240px;">
-            <select name="category" class="form-select form-select-sm" style="width:auto;">
-                <option value="">Alle Kategorien</option>
-                {% for key, info in categories %}
-                <option value="{{ key }}" {% if filter_category == key %}selected{% endif %}>{{ info[0] }}</option>
-                {% endfor %}
-            </select>
-            <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-        </form>
-    </div>
-</div>
-
-<div class="row g-3">
-{% for ex in exercises %}
-    {% set cat_color = categories[ex.category][1]|default('#60a5fa') %}
-    {% set diff_color = {'easy':'#22c55e','medium':'#60a5fa','hard':'#f97316','expert':'#ef4444'}[ex.difficulty] ?? '#64748b' %}
-    <div class="col-md-6 col-lg-4">
-        <div class="card h-100" style="border-left:3px solid {{ cat_color }};">
-            <div class="card-body">
-                <div class="d-flex justify-content-between align-items-start mb-1">
-                    <h6 style="font-size:0.95rem;margin-bottom:0.25rem;">
-                        <a href="/uebungen/{{ ex.id }}" style="color:var(--bs-body-color);text-decoration:none;">{{ ex.name }}</a>
-                    </h6>
-                    <code class="small" style="font-size:0.7rem;color:var(--bs-secondary-color);">#{{ ex.id }}</code>
-                </div>
-                <div class="d-flex gap-1 mb-2 flex-wrap">
-                    <span class="badge" style="background:{{ cat_color }}22;color:{{ cat_color }};border:1px solid {{ cat_color }}44;">{{ categories[ex.category][0]|default(ex.category) }}</span>
-                    <span class="badge" style="background:{{ diff_color }}22;color:{{ diff_color }};border:1px solid {{ diff_color }}44;">{{ ex.difficulty }}</span>
-                    <span class="badge bg-secondary">{{ ex.duration_minutes }} Min</span>
-                </div>
-                <p class="small mb-0" style="color:var(--bs-secondary-color);">{{ ex.description|slice(0, 140) }}{% if ex.description|length > 140 %}…{% endif %}</p>
-            </div>
-        </div>
-    </div>
+{% if exercises|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Keine Übung gefunden', filter_q ? 'Zu „' ~ filter_q ~ '“ gibt es nichts – versuche einen anderen Begriff.' : 'Lege deine erste eigene Übung an.', 'target', '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-new-exercise">Eigene Übung anlegen</button>') }}</section>
 {% else %}
-    <div class="col-12"><div class="card"><div class="card-body text-center py-5" style="color:var(--bs-secondary-color);">Keine Übungen gefunden.</div></div></div>
+<div class="dsx-cards">
+{% for ex in exercises %}
+    {% set cc = categories[ex.category][1]|default('#60a5fa') %}
+    {% set n = usage[ex.id] ?? 0 %}
+    <a href="/uebungen/{{ ex.id }}" class="dsx-tile" style="--tile: {{ cc }}" data-s="{{ (ex.name ~ ' ' ~ ex.description ~ ' ' ~ (categories[ex.category][0]|default('')))|lower }}">
+        <div class="dsx-tile-top">
+            <div style="min-width:0">
+                <div class="dsx-tile-title">{{ ex.name }}</div>
+                <div class="dsx-tile-sub" style="color:{{ cc }}">{{ categories[ex.category][0]|default(ex.category) }}{% if not ex.is_system %} · eigene{% endif %}</div>
+            </div>
+            {{ ui.badge(_diff[ex.difficulty] ?? ex.difficulty, _diffTone[ex.difficulty] ?? 'gray') }}
+        </div>
+        {% if ex.description %}<p class="dsx-tile-text">{{ ex.description }}</p>{% endif %}
+        <div class="dsx-meta">
+            <span>{{ ui.icon('clock') }} {{ ex.duration_minutes }} Min</span>
+            {% if ex.min_age_months %}<span>{{ ui.icon('calendar') }} ab {{ ex.min_age_months }} Mon.</span>{% endif %}
+            {% if ex.video_url %}<span>{{ ui.icon('play-circle') }} Video</span>{% endif %}
+            <span>{{ ui.icon('layers') }} {{ n > 0 ? 'in ' ~ n ~ ' Plan' ~ (n > 1 ? 'en' : '') : 'in keinem Plan' }}</span>
+        </div>
+    </a>
 {% endfor %}
+</div>
+{% endif %}
 </div>
 
 <div class="modal fade" id="modal-new-exercise" tabindex="-1" aria-hidden="true">
@@ -57,20 +56,20 @@
         <div class="modal-content">
             <form action="/uebungen" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <div class="modal-header"><h5 class="modal-title">Neue Übung anlegen</h5><button type="button" class="modal-close" data-bs-dismiss="modal">×</button></div>
+                <div class="modal-header"><h5 class="modal-title">Neue Übung anlegen</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
                 <div class="modal-body">
                     <div class="row g-3">
                         <div class="col-md-8"><label class="form-label">Name</label><input type="text" name="name" required class="form-control"></div>
                         <div class="col-md-4"><label class="form-label">Kategorie</label>
                             <select name="category" class="form-select">
-                                {% for key, info in categories %}<option value="{{ key }}">{{ info[0] }}</option>{% endfor %}
+                                {% for key, info in categories %}<option value="{{ key }}" {% if filter_category == key %}selected{% endif %}>{{ info[0] }}</option>{% endfor %}
                             </select></div>
                         <div class="col-md-4"><label class="form-label">Schwierigkeit</label>
                             <select name="difficulty" class="form-select">
-                                <option value="easy">Einfach</option><option value="medium" selected>Mittel</option>
-                                <option value="hard">Schwer</option><option value="expert">Experte</option>
+                                <option value="easy">Leicht</option><option value="medium" selected>Mittel</option>
+                                <option value="hard">Schwer</option><option value="expert">Profi</option>
                             </select></div>
-                        <div class="col-md-4"><label class="form-label">Dauer (Min)</label><input type="number" name="duration_minutes" value="10" class="form-control"></div>
+                        <div class="col-md-4"><label class="form-label">Dauer (Min)</label><input type="number" name="duration_minutes" value="10" min="1" class="form-control"></div>
                         <div class="col-md-4"><label class="form-label">Min. Alter (Monate)</label><input type="number" name="min_age_months" class="form-control"></div>
                         <div class="col-12"><label class="form-label">Kurzbeschreibung</label><textarea name="description" rows="2" class="form-control"></textarea></div>
                         <div class="col-12"><label class="form-label">Anleitung / Aufbau</label><textarea name="instructions" rows="5" class="form-control"></textarea></div>
@@ -83,4 +82,8 @@
         </div>
     </div>
 </div>
+<script>
+(function(){var q=document.querySelector('[data-live-filter]');if(!q)return;var tiles=document.querySelectorAll(q.dataset.liveFilter);
+q.addEventListener('input',function(){var t=q.value.toLowerCase().trim();tiles.forEach(function(el){el.hidden=t&&el.dataset.s.indexOf(t)<0;});});})();
+</script>
 {% endblock %}

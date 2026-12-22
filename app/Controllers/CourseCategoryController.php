@@ -36,10 +36,19 @@ class CourseCategoryController extends Controller
             "SELECT * FROM `{$this->db->prefix('dogschool_course_categories')}`
               ORDER BY sort_order ASC, name ASC"
         );
+        $usage = [];
+        foreach ($this->db->safeFetchAll(
+            "SELECT type, COUNT(*) AS n,
+                    SUM(status IN ('draft','active','full','paused')) AS running
+               FROM `{$this->db->prefix('dogschool_courses')}` GROUP BY type"
+        ) as $r) {
+            $usage[(string)$r['type']] = ['n' => (int)$r['n'], 'running' => (int)$r['running']];
+        }
         $this->render('dogschool/categories/index.twig', [
             'page_title' => 'Kursarten',
             'active_nav' => 'categories',
             'categories' => $rows,
+            'usage'      => $usage,
         ]);
     }
 
@@ -71,7 +80,7 @@ class CourseCategoryController extends Controller
             );
             $this->flash('success', 'Kursart angelegt.');
         } catch (\Throwable $e) {
-            $this->flash('error', 'Slug bereits vergeben: ' . $data['slug']);
+            $this->flash('error', 'Diese Kursart gibt es schon (Kurzname „' . $data['slug'] . '“). Bitte einen anderen Namen oder Kurznamen wählen.');
         }
         $this->redirect('/kursarten');
     }
@@ -118,7 +127,13 @@ class CourseCategoryController extends Controller
     private function collect(): array
     {
         $slug = trim((string)$this->post('slug', ''));
-        $slug = strtolower(preg_replace('/[^a-z0-9_-]/', '_', $slug));
+        if ($slug === '') {
+            /* Kurzname automatisch aus dem Namen ableiten (Umlaute → ae/oe/ue/ss) */
+            $slug = strtr(mb_strtolower(trim((string)$this->post('name', ''))),
+                ['ä' => 'ae', 'ö' => 'oe', 'ü' => 'ue', 'ß' => 'ss', ' ' => '_']);
+        }
+        $slug = strtolower(preg_replace('/[^a-z0-9_-]/', '_', mb_strtolower($slug)));
+        $slug = trim(preg_replace('/_+/', '_', $slug), '_');
         return [
             'slug'                      => $slug,
             'name'                      => trim((string)$this->post('name', '')),

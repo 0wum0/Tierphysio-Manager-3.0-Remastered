@@ -248,13 +248,40 @@ class CourseController extends Controller
     {
         $this->requireFeature('dogschool_courses');
 
+        /* Vorbelegung aus Kursart (/kurse/neu?kursart=ID) oder Typ (?typ=event) */
+        $types   = $this->courseTypes();
+        $preType = (string)$this->get('typ', '');
+        $preset  = [];
+        $catId   = (int)$this->get('kursart', 0);
+        if ($catId > 0) {
+            $cat = $this->db->safeFetch(
+                "SELECT * FROM `{$this->db->prefix('dogschool_course_categories')}` WHERE id = ? LIMIT 1",
+                [$catId]
+            );
+            if ($cat) {
+                $preType = (string)$cat['slug'];
+                $preset  = [
+                    'description'      => (string)($cat['description'] ?? ''),
+                    'duration_minutes' => (int)$cat['default_duration_min'],
+                    'max_participants' => (int)$cat['default_max_participants'],
+                    'price_cents'      => (int)$cat['default_price_cents'],
+                ];
+                if (!isset($types[$preType])) {
+                    $preType = 'group';
+                }
+            }
+        }
+        if (!isset($types[$preType])) {
+            $preType = 'group';
+        }
+
         $this->render('dogschool/courses/form.twig', [
             'page_title' => 'Neuer Kurs',
             'active_nav' => 'courses',
-            'course'     => [
+            'course'     => $preset + [
                 'id'               => 0,
                 'name'             => '',
-                'type'             => 'group',
+                'type'             => $preType,
                 'description'      => '',
                 'location'         => '',
                 'start_date'       => '',

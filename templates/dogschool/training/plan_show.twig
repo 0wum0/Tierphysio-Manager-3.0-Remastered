@@ -2,138 +2,161 @@
 {% set active_nav = 'training_plans' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/trainingsplaene" class="btn btn-link btn-sm mb-2">← Alle Pläne</a>
-        <h1 class="page-title">{{ plan.name }}</h1>
-        <p class="page-subtitle">
-            {{ plan.duration_weeks }} Wochen · {{ plan.sessions_per_week }}×/Woche ·
-            {{ plan.difficulty }}{% if plan.target_audience %} · {{ plan.target_audience }}{% endif %}
-        </p>
-    </div>
-    <div class="d-flex gap-2">
-        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modal-assign">Hund zuweisen</button>
-        {% if not plan.is_system %}
-            <a href="/trainingsplaene/{{ plan.id }}/bearbeiten" class="btn btn-secondary">Bearbeiten</a>
-        {% endif %}
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _diff = difficulties ?? {'easy':'Leicht','medium':'Mittel','hard':'Schwer','expert':'Profi'} %}
+{% set _diffTone = {'easy':'green','medium':'blue','hard':'amber','expert':'red'} %}
+{% set _mins = 0 %}{% for ex in plan.exercises %}{% set _mins = _mins + (ex.target_duration_minutes ?: ex.duration_minutes)|default(0) %}{% endfor %}
+{% set _cats = {} %}{% for ex in plan.exercises %}{% set _cats = _cats|merge({(ex.category): (_cats[ex.category] ?? 0) + 1}) %}{% endfor %}
+{% set _editable = not plan.is_system %}
+<div class="dsx">
+
+{% set _sub %}{{ plan.duration_weeks }} Wochen · {{ plan.sessions_per_week }}× pro Woche{% if plan.target_audience %} · {{ plan.target_audience|capitalize }}{% endif %} &nbsp;{{ ui.badge(_diff[plan.difficulty] ?? plan.difficulty, _diffTone[plan.difficulty] ?? 'gray') }}{% if plan.is_system %} {{ ui.badge('fertige Vorlage', 'violet') }}{% endif %}{% endset %}
+{% set _act %}
+    <form action="/trainingsplaene/{{ plan.id }}/kopieren" method="POST" class="m-0">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-outline-secondary btn-sm" title="Eigene, anpassbare Kopie anlegen">{{ ui.icon('copy') }} {{ plan.is_system ? 'Kopieren & anpassen' : 'Kopieren' }}</button>
+    </form>
+    {% if _editable %}<a href="/trainingsplaene/{{ plan.id }}/bearbeiten" class="btn btn-outline-secondary btn-sm">{{ ui.icon('edit-2') }} Bearbeiten</a>{% endif %}
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-assign">{{ ui.icon('user-plus') }} Hund zuweisen</button>
+{% endset %}
+{{ ui.head(plan.name|replace({' (Instanz)': ''}), _sub, 'clipboard', _act, [{label:'Trainingspläne', href:'/trainingsplaene'}]) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Übungen', plan.exercises|length, _cats|length ~ ' Bereiche', 'list', 'var(--ds-accent)') }}
+    {{ ui.stat('Einheiten', plan.duration_weeks * plan.sessions_per_week, plan.duration_weeks ~ ' × ' ~ plan.sessions_per_week ~ ' pro Woche', 'calendar', 'var(--ds-sky)') }}
+    {{ ui.stat('Übungszeit', _mins ~ ' Min', 'gesamt laut Plan', 'clock', 'var(--ds-teal)') }}
 </div>
 
-{% if plan.description %}
-<div class="card mb-3"><div class="card-body">{{ plan.description|nl2br }}</div></div>
-{% endif %}
-
-<div class="card mb-3">
-    <div class="card-header px-4 py-3 d-flex justify-content-between align-items-center">
-        <span class="fw-semibold">Curriculum ({{ plan.exercises|length }} Übungen)</span>
-        {% if not plan.is_system %}
-        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-add-exercise">+ Übung</button>
-        {% endif %}
-    </div>
-    <div class="card-body px-0 py-0">
-    {% if plan.curriculum is empty %}
-        <div class="text-center py-4" style="color:var(--bs-secondary-color);">Noch keine Übungen zugeordnet.</div>
-    {% else %}
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Ablauf', 'list', plan.exercises|length, _editable ? '<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-add-exercise">+ Übung</button>' : '') }}
+        {% if plan.curriculum is empty %}
+            {{ ui.empty('Noch keine Übungen', _editable ? 'Füge Übungen aus dem Katalog hinzu und verteile sie auf Wochen und Einheiten.' : 'Diese Vorlage enthält keine Übungen.', 'list', _editable ? '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-add-exercise">Erste Übung hinzufügen</button>' : '') }}
+        {% else %}
+        <ol class="dsx-weeks">
         {% for week, sessions in plan.curriculum %}
-            <div class="px-4 py-3" style="border-top:1px solid var(--bs-border-color);">
-                <h6 style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--bs-secondary-color);">Woche {{ week }}</h6>
+            <li>
+                <div class="dsx-week-n"><span>Woche</span><b>{{ week }}</b></div>
+                <div class="dsx-week-b">
                 {% for session, exs in sessions %}
-                <div class="mb-2">
-                    <div class="small mb-1" style="color:var(--bs-secondary-color);">Einheit {{ session }}</div>
+                    {% if sessions|length > 1 %}<div class="dsx-week-s">Einheit {{ session }}</div>{% endif %}
                     {% for ex in exs %}
-                        {% set cat_color = categories[ex.category][1]|default('#60a5fa') %}
-                        <div class="d-flex align-items-center gap-2 p-2 mb-1 rounded" style="background:rgba(255,255,255,0.02);border:1px solid {{ cat_color }}22;">
-                            <div style="width:4px;height:28px;background:{{ cat_color }};border-radius:2px;"></div>
-                            <div style="flex:1;">
-                                <div class="fw-semibold">{{ ex.exercise_name }}</div>
-                                <div class="small" style="color:var(--bs-secondary-color);">
-                                    {{ categories[ex.category][0]|default(ex.category) }} · {{ ex.difficulty }} · {{ ex.duration_minutes }} Min
-                                </div>
+                        {% set cc = categories[ex.category][1]|default('#60a5fa') %}
+                        <div class="dsx-ex" style="--c: {{ cc }}">
+                            <div style="min-width:0;flex:1">
+                                <a href="/uebungen/{{ ex.exercise_id }}" class="dsx-ex-t">{{ ex.exercise_name }}</a>
+                                <small>{{ categories[ex.category][0]|default(ex.category) }} · {{ _diff[ex.difficulty] ?? ex.difficulty }} · {{ ex.target_duration_minutes ?: ex.duration_minutes }} Min{% if ex.target_repetitions %} · {{ ex.target_repetitions }} Wdh.{% endif %}</small>
                             </div>
-                            {% if not plan.is_system %}
-                            <form action="/trainingsplaene/{{ plan.id }}/uebungen/{{ ex.id }}/entfernen" method="POST" style="margin:0;">
+                            {% if _editable %}
+                            <form action="/trainingsplaene/{{ plan.id }}/uebungen/{{ ex.id }}/entfernen" method="POST" class="m-0" onsubmit="return confirm('Übung aus dem Plan entfernen?');">
                                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                <button type="submit" class="btn btn-sm btn-link" style="color:#ef4444;" onclick="return confirm('Entfernen?');">×</button>
+                                <button type="submit" class="btn btn-sm btn-link text-danger" aria-label="Entfernen" title="Entfernen">{{ ui.icon('x') }}</button>
                             </form>
                             {% endif %}
                         </div>
                     {% endfor %}
-                </div>
                 {% endfor %}
-            </div>
+                </div>
+            </li>
         {% endfor %}
+        </ol>
+        {% endif %}
+    </section>
+</div>
+
+<div class="dsx-stack">
+    {% if plan.description %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Beschreibung', 'info') }}
+        <div class="dsx-pad" style="font-size:.88rem;line-height:1.55">{{ plan.description|nl2br }}</div>
+    </section>
     {% endif %}
-    </div>
+    {% if _cats|length > 0 %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Schwerpunkte', 'pie-chart') }}
+        <ul class="dsp-fill">
+        {% for cat, n in _cats %}
+            <li>
+                <span class="dsp-fill-name" style="color:{{ categories[cat][1]|default('#60a5fa') }} !important">{{ categories[cat][0]|default(cat) }}</span>
+                <span class="dsp-fill-num">{{ n }}</span>
+                <span class="dsp-fill-bar"><i style="width:{{ (n * 100 / plan.exercises|length)|round }}%;background:{{ categories[cat][1]|default('#60a5fa') }}"></i></span>
+            </li>
+        {% endfor %}
+        </ul>
+    </section>
+    {% endif %}
+    {% if plan.is_system %}
+    <section class="dsp-card"><div class="dsx-pad dsp-muted" style="font-size:.84rem">Fertige Vorlagen kannst du nicht direkt ändern. Mit <b>„Kopieren &amp; anpassen“</b> bekommst du eine eigene Version, die du frei bearbeiten kannst.</div></section>
+    {% endif %}
+</div>
+</div>
 </div>
 
 {# ── Modal: Zuweisen ── #}
-<div class="modal fade" id="modal-assign" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modal-assign" tabindex="-1" aria-hidden="true" aria-labelledby="ma-l">
     <div class="modal-dialog">
         <div class="modal-content">
             <form action="/trainingsplaene/{{ plan.id }}/zuweisen" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <div class="modal-header">
-                    <h5 class="modal-title">Plan einem Hund zuweisen</h5>
-                    <button type="button" class="modal-close" data-bs-dismiss="modal">×</button>
-                </div>
+                <div class="modal-header"><h5 class="modal-title" id="ma-l">Plan einem Hund zuweisen</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
                 <div class="modal-body">
-                    {% if plan.is_template %}
-                    <div class="alert alert-info" style="font-size:0.85rem;">
-                        Dies ist eine Vorlage — eine individuelle Kopie wird für den Hund angelegt.
-                    </div>
-                    {% endif %}
-                    <div class="mb-3">
-                        <label class="form-label">Hund (Patient-ID)</label>
-                        <input type="number" name="patient_id" required class="form-control">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Startdatum</label>
-                        <input type="date" name="start_date" value="{{ 'now'|date('Y-m-d') }}" class="form-control">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Notizen (optional)</label>
-                        <textarea name="notes" rows="2" class="form-control"></textarea>
+                    {% if plan.is_template %}<div class="alert alert-info small py-2">Der Hund bekommt eine eigene Kopie – Änderungen an der Vorlage wirken sich nicht auf laufende Pläne aus.</div>{% endif %}
+                    <label class="form-label">Hund</label>
+                    {{ ui.dogpicker('patient_id', dog_options ?? [], [], true) }}
+                    <div class="row g-2 mt-2">
+                        <div class="col-6"><label class="form-label small">Start</label><input type="date" name="start_date" value="{{ 'now'|date('Y-m-d') }}" class="form-control"></div>
+                        <div class="col-6 d-flex align-items-end"><small class="dsp-muted">Ende automatisch nach {{ plan.duration_weeks }} Wochen</small></div>
+                        <div class="col-12"><label class="form-label small">Notiz (optional)</label><textarea name="notes" rows="2" class="form-control"></textarea></div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
-                    <button type="submit" class="btn btn-primary">Zuweisen</button>
-                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Zuweisen</button></div>
             </form>
         </div>
     </div>
 </div>
 
 {# ── Modal: Übung hinzufügen ── #}
-{% if not plan.is_system %}
-<div class="modal fade" id="modal-add-exercise" tabindex="-1" aria-hidden="true">
+{% if _editable %}
+<div class="modal fade" id="modal-add-exercise" tabindex="-1" aria-hidden="true" aria-labelledby="mae-l">
     <div class="modal-dialog">
         <div class="modal-content">
             <form action="/trainingsplaene/{{ plan.id }}/uebungen" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                <div class="modal-header">
-                    <h5 class="modal-title">Übung hinzufügen</h5>
-                    <button type="button" class="modal-close" data-bs-dismiss="modal">×</button>
-                </div>
+                <div class="modal-header"><h5 class="modal-title" id="mae-l">Übung hinzufügen</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button></div>
                 <div class="modal-body">
-                    <div class="mb-2"><label class="form-label small">Übungs-ID</label>
-                        <input type="number" name="exercise_id" required class="form-control form-control-sm">
-                        <div class="form-text"><a href="/uebungen" target="_blank">→ Übungen-Katalog öffnen</a></div>
+                    <div class="dsx-dogpick" data-expick>
+                        <input type="search" class="form-control mb-2" placeholder="Übung suchen…" data-ex-q aria-label="Übung suchen" autocomplete="off">
+                        <select name="exercise_id" required class="form-select" size="8" data-ex-sel>
+                        {% for key, info in categories %}
+                            {% set list = (exercise_catalog ?? [])|filter(e => e.category == key) %}
+                            {% if list|length > 0 %}
+                            <optgroup label="{{ info[0] }}">
+                                {% for e in list %}<option value="{{ e.id }}" data-s="{{ (e.name ~ ' ' ~ info[0])|lower }}" data-min="{{ e.duration_minutes }}">{{ e.name }} · {{ _diff[e.difficulty] ?? e.difficulty }} · {{ e.duration_minutes }} Min</option>{% endfor %}
+                            </optgroup>
+                            {% endif %}
+                        {% endfor %}
+                        </select>
+                        <div class="form-text"><a href="/uebungen" target="_blank" rel="noopener">Katalog öffnen / eigene Übung anlegen →</a></div>
                     </div>
-                    <div class="row g-2">
-                        <div class="col-6"><label class="form-label small">Woche</label><input type="number" name="week_number" value="1" min="1" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Einheit</label><input type="number" name="session_number" value="1" min="1" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Wiederholungen</label><input type="number" name="target_repetitions" class="form-control form-control-sm"></div>
-                        <div class="col-6"><label class="form-label small">Dauer (Min)</label><input type="number" name="target_duration_minutes" class="form-control form-control-sm"></div>
+                    <div class="row g-2 mt-1">
+                        {% set _lastWeek = plan.curriculum|keys|last|default(1) %}
+                        <div class="col-6"><label class="form-label small">Woche</label><input type="number" name="week_number" value="{{ _lastWeek }}" min="1" max="{{ plan.duration_weeks }}" class="form-control"></div>
+                        <div class="col-6"><label class="form-label small">Einheit</label><input type="number" name="session_number" value="1" min="1" max="{{ plan.sessions_per_week }}" class="form-control"></div>
+                        <div class="col-6"><label class="form-label small">Wiederholungen</label><input type="number" name="target_repetitions" class="form-control" placeholder="optional"></div>
+                        <div class="col-6"><label class="form-label small">Dauer (Min)</label><input type="number" name="target_duration_minutes" class="form-control" placeholder="Standard"></div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
-                    <button type="submit" class="btn btn-primary">Hinzufügen</button>
-                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button><button type="submit" class="btn btn-primary">Hinzufügen</button></div>
             </form>
         </div>
     </div>
 </div>
+<script>
+(function(){var w=document.querySelector('[data-expick]');if(!w)return;var q=w.querySelector('[data-ex-q]'),s=w.querySelector('[data-ex-sel]');
+q.addEventListener('input',function(){var t=q.value.toLowerCase().trim(),first=null;s.querySelectorAll('option').forEach(function(o){var ok=!t||o.dataset.s.indexOf(t)>-1;o.hidden=!ok;if(ok&&!first)first=o;});
+s.querySelectorAll('optgroup').forEach(function(g){g.hidden=!g.querySelector('option:not([hidden])');});if(first&&(!s.value||s.selectedOptions[0].hidden))first.selected=true;});
+q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();s.focus();}});})();
+</script>
 {% endif %}
 {% endblock %}

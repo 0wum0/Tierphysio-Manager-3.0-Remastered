@@ -55,11 +55,30 @@ class EventController extends Controller
             $types
         );
 
+        $counts = $this->db->safeFetch(
+            "SELECT SUM(start_date IS NULL OR start_date >= CURDATE()) AS upcoming,
+                    SUM(start_date < CURDATE()) AS past,
+                    COUNT(*) AS total,
+                    SUM(start_date BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)) AS next30
+               FROM `{$this->db->prefix('dogschool_courses')}`
+              WHERE type IN ({$in}) AND status <> 'cancelled'",
+            $types
+        ) ?: [];
+        $seats = 0;
+        foreach ($events as $ev) {
+            $isPast = !empty($ev['start_date']) && $ev['start_date'] < date('Y-m-d');
+            if (($ev['status'] ?? '') !== 'cancelled' && !$isPast) {
+                $seats += max(0, (int)$ev['max_participants'] - (int)$ev['enrolled_count']);
+            }
+        }
+
         $this->render('dogschool/events/index.twig', [
             'page_title' => 'Events & Workshops',
             'active_nav' => 'events',
             'events'     => $events,
             'filter'     => $filter,
+            'counts'     => array_map('intval', $counts),
+            'free_seats' => $seats,
             'type_labels' => [
                 'event'       => 'Event',
                 'workshop'    => 'Workshop',

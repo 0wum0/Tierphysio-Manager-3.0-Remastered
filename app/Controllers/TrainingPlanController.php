@@ -55,6 +55,10 @@ class TrainingPlanController extends Controller
             'page_title'   => 'Trainingspläne',
             'active_nav'   => 'training_plans',
             'templates'    => $templates,
+            'assignments'  => $this->plans->listAssignments('active', 60),
+            'assignment_counts' => $this->plans->assignmentCounts(),
+            'dog_options'  => $this->plans->dogOptions(),
+            'difficulties' => ['easy' => 'Leicht', 'medium' => 'Mittel', 'hard' => 'Schwer', 'expert' => 'Profi'],
             'filter_audience' => $audience,
             'audiences'    => [
                 ''         => 'Alle',
@@ -85,7 +89,25 @@ class TrainingPlanController extends Controller
             'plan'             => $plan,
             'categories'       => $this->plans->exerciseCategories(),
             'mastery_levels'   => $this->plans->masteryLevels(),
+            'dog_options'      => $this->plans->dogOptions(),
+            'exercise_catalog' => $this->plans->listExercises('', ''),
+            'difficulties'     => ['easy' => 'Leicht', 'medium' => 'Mittel', 'hard' => 'Schwer', 'expert' => 'Profi'],
         ]);
+    }
+
+    /** Eigene Kopie eines Plans anlegen (z. B. von einer System-Vorlage, um sie anzupassen). */
+    public function copy(array $params = []): void
+    {
+        $this->requireFeature('dogschool_training_plans');
+        $this->validateCsrf();
+        $newId = $this->plans->copyPlan((int)($params['id'] ?? 0));
+        if ($newId <= 0) {
+            $this->flash('error', 'Plan nicht gefunden.');
+            $this->redirect('/trainingsplaene');
+            return;
+        }
+        $this->flash('success', 'Eigene Kopie angelegt – du kannst sie jetzt anpassen.');
+        $this->redirect('/trainingsplaene/' . $newId);
     }
 
     public function create(array $params = []): void
@@ -215,6 +237,8 @@ class TrainingPlanController extends Controller
             'active_nav'  => 'exercises',
             'exercises'   => $this->plans->listExercises($category, $search),
             'categories'  => $this->plans->exerciseCategories(),
+            'usage'       => $this->plans->exerciseUsage(),
+            'difficulties' => ['easy' => 'Leicht', 'medium' => 'Mittel', 'hard' => 'Schwer', 'expert' => 'Profi'],
             'filter_category' => $category,
             'filter_q'    => $search,
         ]);
@@ -235,6 +259,8 @@ class TrainingPlanController extends Controller
             'active_nav'  => 'exercises',
             'exercise'    => $ex,
             'categories'  => $this->plans->exerciseCategories(),
+            'usage'       => $this->plans->exerciseUsage()[$id] ?? 0,
+            'difficulties' => ['easy' => 'Leicht', 'medium' => 'Mittel', 'hard' => 'Schwer', 'expert' => 'Profi'],
         ]);
     }
 
@@ -321,6 +347,10 @@ class TrainingPlanController extends Controller
             'plan'           => $plan,
             'progress'       => $progress,
             'mastery_map'    => $mastery,
+            'homework'       => array_values(array_filter(
+                $this->plans->homeworkForPatient((int)$a['patient_id']),
+                fn($h) => empty($h['assignment_id']) || (int)$h['assignment_id'] === $id
+            )),
             'mastery_levels' => $this->plans->masteryLevels(),
             'categories'     => $this->plans->exerciseCategories(),
         ]);
