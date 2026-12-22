@@ -230,3 +230,25 @@ Nur bei `practice_type = trainer`, das Therapeuten-Portal bleibt unverändert (g
 - **Hinweis Flash**: `View` liest Flash-Meldungen beim Start global aus (`flash`) → in Portal-Vorlagen `flash.success` nutzen, `getFlash()` im Controller ist dann schon leer.
 - Rückmeldungen der Halter sieht der Trainer in `dogschool/training/assignment_show.twig`.
 - **Offen/Ideen**: Handschrift-Unterschrift (signature_data) im Portal, Hausaufgaben in der Portal-App (Flutter-API) nachziehen.
+
+## Paket 8 – Halter-App: Hundeschul-Bereich (Stand 22.12.2026)
+
+Nur bei Hundeschulen (`practice_type` trainer/dogschool/hundeschule), Therapie-Praxen unverändert.
+
+**Server**
+- Gemeinsamer Dienst `plugins/owner-portal/DogschoolPortalService.php` (Web-Portal **und** App): `overview()` (= `DogProfileService::forOwner`), `planExercises()`, `homework()`, `updateHomework()` (Besitzprüfung über `patients.owner_id`), `consents()`, `signConsent()` (pending-Anfrage nutzen oder anlegen, `sign()` mit IP/User-Agent, Notiz „Digital bestätigt (Besitzerportal|Halter-App).“). `OwnerPortalDogschoolController` nutzt ihn jetzt ebenfalls.
+- Neue App-Schnittstellen (`OwnerPortalMobileController`, Bearer-Token, sonst 404 bei Nicht-Hundeschulen):
+  - `GET /api/portal/mobile/hundeschule` – Überblick + `plans[].weeks[].exercises[]` + `homework_all`; interne Felder (`stats.unbilled`, `courses[].invoice_id/price_cents`) werden entfernt
+  - `POST /api/portal/mobile/hundeschule/aufgaben/{id}` – `{action: done|reopen, feedback}`; fremde Aufgabe → 404
+  - `GET /api/portal/mobile/hundeschule/einwilligungen` – alle aktiven inkl. Status + `owner_name`
+  - `POST /api/portal/mobile/hundeschule/einwilligungen/{id}` – `{name, confirm: true}`; ohne Bestätigung 422
+- Bestehende App-Schnittstellen (u. a. `/api/portal/mobile/einwilligungen`, `/dashboard`) unverändert.
+
+**App (portal_app 2.0.4+11)**
+- `PortalData` lädt `dogschool` nach dem Dashboard nur bei `is_trainer`; Getter `ds*`, `reloadDogschool()`, `setDogHomework()` (sofort sichtbar, bei Fehler zurück).
+- Neu `screens/training_screen.dart` „Training & Kurse“: nächster Kurstermin, Hinweis offene Einwilligungen, Kennzahlen, Hausaufgaben (Erledigt + Rückmeldung im Bottom-Sheet, wieder öffnen per Kreis, „So geht's“, Video), Trainingspläne mit Wochen/Übungen (Details im Sheet), Kurse mit Anwesenheit, Warteliste, Karten.
+- Neu `screens/dog_consents_screen.dart`: lesen + „Lesen & zustimmen“ (Häkchen + Name).
+- Startseite: Abschnitt „Hundeschule“ + Kachel „Training & Kurse“; Mehr-Menü: „Training & Kurse“, „Einwilligungen“; Profil → Einwilligungen öffnet bei Hundeschulen die neue Seite. Alte Portal-Hausaufgabenpläne heißen bei Trainern „Hausaufgaben“.
+- Tests: `test/widget_test.dart` Gruppe „Hundeschule“ (7 Tests, inkl. 320 px + Schrift 1,8), gesamt 25/25.
+- Build: `/opt/flutter` (3.50) verlangt Gradle ≥ 9.3 → APK mit `/opt/flutter-3.47.6/flutter/bin` bauen.
+- Offen: Handschrift-Unterschrift, Kursbuchung direkt in der App.

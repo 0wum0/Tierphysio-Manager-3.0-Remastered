@@ -925,6 +925,98 @@ class OwnerPortalMobileController extends Controller
     }
 
     /* ──────────────────────────────────────────
+     *  Hundeschule (nur Trainer-Tenants, sonst 404)
+     *  GET  /api/portal/mobile/hundeschule
+     *  POST /api/portal/mobile/hundeschule/aufgaben/{id}           {action: done|reopen, feedback}
+     *  GET  /api/portal/mobile/hundeschule/einwilligungen
+     *  POST /api/portal/mobile/hundeschule/einwilligungen/{id}     {name, confirm: true}
+     * ────────────────────────────────────────── */
+    private function dogschoolGuard(): array
+    {
+        $r = $this->guard();
+        if (!DogschoolPortalService::isTrainerType((string)$this->settings()->get('practice_type', 'therapeut'))) {
+            $this->json(['error' => 'Nicht verfügbar'], 404);
+        }
+        return $r;
+    }
+
+    public function dogschool(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $ownerId = (int)$user['owner_id'];
+        try {
+            $svc = new DogschoolPortalService($this->db);
+            $ds  = $svc->overview($ownerId);
+            $ex  = $svc->planExercises($ds['plans'] ?? []);
+            foreach ($ds['plans'] as &$p) {
+                $weeks = [];
+                foreach ($ex[(int)$p['id']] ?? [] as $w => $list) {
+                    $weeks[] = ['week' => (int)$w, 'exercises' => array_values($list)];
+                }
+                $p['weeks'] = $weeks;
+            }
+            unset($p);
+            $ds['homework_all'] = $svc->homework($ownerId);
+            /* interne Trainer-Kennzahl nicht an Halter geben */
+            unset($ds['stats']['unbilled']);
+            foreach ($ds['courses'] as &$c) { unset($c['invoice_id'], $c['price_cents']); }
+            unset($c);
+            $this->json($ds);
+        } catch (\Throwable $e) {
+            error_log('[OwnerPortal] mobile dogschool: ' . $e->getMessage());
+            $this->json(['error' => 'Daten konnten nicht geladen werden'], 500);
+        }
+    }
+
+    public function dogschoolHomework(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $b = $this->body();
+        $action = ($b['action'] ?? 'done') === 'reopen' ? 'reopen' : 'done';
+        $ok = (new DogschoolPortalService($this->db))->updateHomework(
+            (int)($params['id'] ?? 0), (int)$user['owner_id'], $action, (string)($b['feedback'] ?? '')
+        );
+        if (!$ok) {
+            $this->json(['error' => 'Aufgabe nicht gefunden'], 404);
+        }
+        $this->json(['ok' => true, 'status' => $action === 'reopen' ? 'open' : 'done']);
+    }
+
+    public function dogschoolConsents(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $owner = $this->db->safeFetch(
+            "SELECT first_name, last_name FROM `{$this->db->prefix('owners')}` WHERE id = ?",
+            [(int)$user['owner_id']]
+        ) ?: [];
+        $this->json([
+            'items'      => (new DogschoolPortalService($this->db))->consents((int)$user['owner_id']),
+            'owner_name' => trim(($owner['first_name'] ?? '') . ' ' . ($owner['last_name'] ?? '')),
+        ]);
+    }
+
+    public function dogschoolConsentSign(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $b = $this->body();
+        $res = (new DogschoolPortalService($this->db))->signConsent(
+            (int)($params['id'] ?? 0),
+            (int)$user['owner_id'],
+            (string)($b['name'] ?? ''),
+            filter_var($b['confirm'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'Halter-App',
+            (string)($_SERVER['REMOTE_ADDR'] ?? ''),
+            (string)($_SERVER['HTTP_USER_AGENT'] ?? '')
+        );
+        match ($res) {
+            'ok'        => $this->json(['ok' => true]),
+            'not_found' => $this->json(['error' => 'Einwilligung nicht gefunden'], 404),
+            'invalid'   => $this->json(['error' => 'Bitte Namen eingeben und bestätigen.'], 422),
+            default     => $this->json(['error' => 'Konnte nicht gespeichert werden'], 500),
+        };
+    }
+
+    /* ──────────────────────────────────────────
      *  GET /api/portal/mobile/einwilligungen
      * ────────────────────────────────────────── */
     public function consents(array $params = []): void

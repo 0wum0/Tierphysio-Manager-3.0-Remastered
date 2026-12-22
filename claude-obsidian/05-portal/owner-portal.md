@@ -105,3 +105,4 @@ Details: `claude-obsidian/10-bugs/known-bugs.md`
 
 ## Hundeschul-Kunden (Trainer-Tenants)
 Seit 22.12.2026 eigener Bereich: `/portal/training` (Pläne + Hausaufgaben abhaken) und `/portal/einwilligungen` (online zustimmen), Hunde-Dashboard. Details: [[hundeschule-erweiterte-funktionen]] → Paket 7.
+Halter-App (ab 2.0.4): gleicher Bereich als „Training & Kurse“ + „Einwilligungen“, Schnittstellen `/api/portal/mobile/hundeschule*` → Paket 8.

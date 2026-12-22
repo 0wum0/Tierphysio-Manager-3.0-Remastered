@@ -7,8 +7,10 @@ import '../services/portal_auth_service.dart';
 import '../services/portal_data.dart';
 import '../ui/kit.dart';
 import 'befunde_screen.dart';
+import 'dog_consents_screen.dart';
 import 'homework_screen.dart';
 import 'invoices_screen.dart';
+import 'training_screen.dart';
 import 'profile_screen.dart';
 
 /// „Ich“: Profil, Unterlagen, Abmelden.
@@ -100,10 +102,26 @@ class MoreScreen extends StatelessWidget {
             sub: d.openInvoices.isEmpty ? 'Alles bezahlt' : '${d.openInvoices.length} offen · ${Fmt.euro(d.openTotal)}',
             onTap: () => _push(context, const InvoicesScreen()),
           ),
+          if (trainer && d.hasDogschool) ...[
+            _Item(
+              icon: Icons.flag_rounded,
+              color: AppTheme.violet,
+              title: 'Training & Kurse',
+              sub: d.dsHomeworkOpen > 0 ? '${d.dsHomeworkOpen} Hausaufgaben offen' : 'Kurse, Trainingspläne, Karten',
+              onTap: () => _push(context, const TrainingScreen()),
+            ),
+            _Item(
+              icon: Icons.draw_rounded,
+              color: d.dsConsentsMissing > 0 ? AppTheme.warning : AppTheme.success,
+              title: 'Einwilligungen',
+              sub: d.dsConsentsMissing > 0 ? '${d.dsConsentsMissing} warten auf Ihre Zustimmung' : 'Alles bestätigt',
+              onTap: () => _push(context, const DogConsentsScreen()),
+            ),
+          ],
           _Item(
             icon: Icons.self_improvement_rounded,
             color: AppTheme.rose,
-            title: trainer ? 'Trainingspläne' : 'Übungspläne',
+            title: trainer ? 'Hausaufgaben' : 'Übungspläne',
             sub: 'Zum Abhaken und als PDF',
             onTap: () => _push(context, const HomeworkScreen()),
           ),

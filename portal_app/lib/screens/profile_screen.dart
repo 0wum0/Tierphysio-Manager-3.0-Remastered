@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 
 import '../core/theme.dart';
+import '../services/portal_data.dart';
 import '../ui/kit.dart';
 import 'consents_screen.dart';
+import 'dog_consents_screen.dart';
 import 'profile_edit_screen.dart';
 
 /// Profil: eigene Daten ansehen/ändern, Einwilligungen, Passwort ändern.
@@ -109,7 +112,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             const SectionTitle('Datenschutz'),
             PCard(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ConsentsScreen())),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => context.read<PortalData>().hasDogschool ? const DogConsentsScreen() : const ConsentsScreen())),
               child: Row(children: [
                 const IconBadge(Icons.verified_user_rounded, color: AppTheme.violet, size: 44),
                 const SizedBox(width: 14),

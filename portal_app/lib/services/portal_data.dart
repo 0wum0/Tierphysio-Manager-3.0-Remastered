@@ -18,6 +18,7 @@ class PortalData extends ChangeNotifier {
     homework = [];
     invoices = [];
     threads = [];
+    dogschool = {};
     loading = false;
     loaded = false;
     error = null;
@@ -40,6 +41,9 @@ class PortalData extends ChangeNotifier {
   List<Map<String, dynamic>> homework = [];
   List<Map<String, dynamic>> invoices = [];
   List<Map<String, dynamic>> threads = [];
+
+  /// Hundeschul-Daten (nur bei Hundeschulen geladen, sonst leer).
+  Map<String, dynamic> dogschool = {};
 
   bool loading = false;
   bool loaded = false;
@@ -82,6 +86,17 @@ class PortalData extends ChangeNotifier {
     if (r[3] != null) homework = _maps(r[3]);
     if (r[4] != null) invoices = _maps(r[4]);
     if (r[5] != null) threads = _maps(r[5]);
+
+    // Hundeschule: erst nach dem Dashboard bekannt; Fehler hier stören den Rest nicht.
+    if (isTrainer) {
+      try {
+        final ds = await api.getDogschool();
+        if (!identical(session, api)) return;
+        dogschool = ds;
+      } catch (_) {}
+    } else {
+      dogschool = {};
+    }
 
     // Nur als Fehler werten, wenn gar nichts geladen werden konnte.
     error = failures == r.length ? lastError : null;
@@ -176,6 +191,60 @@ class PortalData extends ChangeNotifier {
       c['$taskId'] = before;
       plan['checks'] = c;
       notifyListeners();
+      rethrow;
+    }
+  }
+
+  /* ── Hundeschule ───────────────────────────────────────────────── */
+
+  bool get hasDogschool => dogschool.isNotEmpty;
+  Map<String, dynamic> get dsStats => dogschool['stats'] is Map ? Map<String, dynamic>.from(dogschool['stats']) : {};
+  Map<String, dynamic>? get dsNext => dogschool['next'] is Map ? Map<String, dynamic>.from(dogschool['next']) : null;
+  List<Map<String, dynamic>> get dsCourses => _maps(dogschool['courses']);
+  List<Map<String, dynamic>> get dsWaitlist => _maps(dogschool['waitlist']);
+  List<Map<String, dynamic>> get dsPlans => _maps(dogschool['plans']);
+  List<Map<String, dynamic>> get dsPackages => _maps(dogschool['packages']);
+  List<Map<String, dynamic>> get dsHomework => _maps(dogschool['homework_all']);
+  int get dsHomeworkOpen => dsHomework.where((h) => '${h['status']}' == 'open').length;
+  int get dsConsentsMissing => int.tryParse('${dsStats['consents_missing'] ?? 0}') ?? 0;
+
+  /// Nur die Hundeschul-Daten neu laden (nach Abhaken/Zustimmen).
+  Future<void> reloadDogschool() async {
+    if (!isTrainer) return;
+    final session = api;
+    try {
+      final ds = await api.getDogschool();
+      if (!identical(session, api)) return;
+      dogschool = ds;
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  /// Hausaufgabe abhaken – sofort sichtbar, bei Fehler zurückgenommen.
+  Future<void> setDogHomework(int id, {required bool done, String feedback = ''}) async {
+    final list = dogschool['homework_all'];
+    Map? h;
+    if (list is List) {
+      for (final e in list) {
+        if (e is Map && '${e['id']}' == '$id') h = e;
+      }
+    }
+    final before = h == null ? null : Map.of(h);
+    if (h != null) {
+      h['status'] = done ? 'done' : 'open';
+      h['owner_feedback'] = done && feedback.trim().isNotEmpty ? feedback.trim() : (done ? null : h['owner_feedback']);
+      h['completed_at'] = done ? DateTime.now().toIso8601String() : null;
+      h['late'] = false;
+      notifyListeners();
+    }
+    try {
+      await api.setDogHomework(id, done: done, feedback: feedback);
+      await reloadDogschool();
+    } catch (e) {
+      if (h != null && before != null) {
+        h..clear()..addAll(before);
+        notifyListeners();
+      }
       rethrow;
     }
   }

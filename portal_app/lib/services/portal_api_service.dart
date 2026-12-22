@@ -201,4 +201,29 @@ class PortalApiService {
         'password': newPw,
         'confirm_password': newPwConfirm,
       });
+
+  /* ── Hundeschule (nur bei Hundeschulen; sonst 404) ─────────────── */
+
+  /// Kurse, nächster Termin, Trainingspläne (mit Wochen/Übungen), Hausaufgaben, Karten, Kennzahlen.
+  Future<Map<String, dynamic>> getDogschool() async {
+    final data = await get('/api/portal/mobile/hundeschule');
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Hausaufgabe erledigt (mit optionaler Rückmeldung) oder wieder offen.
+  Future<void> setDogHomework(int id, {required bool done, String feedback = ''}) async =>
+      await post('/api/portal/mobile/hundeschule/aufgaben/$id', {
+        'action': done ? 'done' : 'reopen',
+        if (done) 'feedback': feedback,
+      });
+
+  /// Alle aktiven Einwilligungen der Hundeschule mit Status + Name des Halters.
+  Future<Map<String, dynamic>> getDogConsents() async {
+    final data = await get('/api/portal/mobile/hundeschule/einwilligungen');
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  /// Einwilligung digital bestätigen (Name + Bestätigung).
+  Future<void> signDogConsent(int id, String name) async =>
+      await post('/api/portal/mobile/hundeschule/einwilligungen/$id', {'name': name, 'confirm': true});
 }

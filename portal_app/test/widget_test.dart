@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:therapano_portal/core/theme.dart';
 import 'package:therapano_portal/screens/consents_screen.dart';
+import 'package:therapano_portal/screens/dog_consents_screen.dart';
+import 'package:therapano_portal/screens/training_screen.dart';
 import 'package:therapano_portal/screens/home_screen.dart';
 import 'package:therapano_portal/screens/invoices_screen.dart';
 import 'package:therapano_portal/screens/login_screen.dart';
@@ -148,6 +150,60 @@ class FakeApi extends PortalApiService {
   Future<void> toggleHomeworkTask(int planId, int taskId, {required bool checked}) async => toggled.add('$planId/$taskId/$checked');
 }
 
+/// Hundeschul-Kunde: Trainer-Praxis mit Kursen, Plan, Hausaufgaben, Karten, Einwilligungen.
+class TrainerApi extends FakeApi {
+  final hw = <String>[];
+  final signed = <String>[];
+  String _d(int days, [int h = 10]) {
+    final d = DateTime.now().add(Duration(days: days));
+    return DateTime(d.year, d.month, d.day, h).toIso8601String().substring(0, 19).replaceFirst('T', ' ');
+  }
+
+  @override
+  Future<Map<String, dynamic>> getDashboard() async =>
+      {'owner_name': 'Alex Beispiel', 'practice_name': 'Hundeschule Pfote', 'practice_type': 'trainer', 'is_trainer': true, 'unread_messages': 0};
+
+  @override
+  Future<Map<String, dynamic>> getDogschool() async => {
+        'next': {'at': _d(1, 18), 'course': 'Welpenkurs Gruppe A', 'course_id': 1, 'location': 'Platz 1', 'patient': 'Luna'},
+        'stats': {'courses_active': 2, 'attendance_rate': 75, 'attended': 3, 'marked': 4, 'homework_open': 1, 'units_left': 7, 'consents_missing': 1},
+        'courses': [
+          {'course_id': 1, 'course_name': 'Welpenkurs Gruppe A', 'status': 'active', 'patient_name': 'Luna', 'location': 'Platz 1', 'next_session': _d(1, 18), 'rate': 75, 'attended': 3, 'marked': 4},
+          {'course_id': 2, 'course_name': 'Junghunde Fortgeschritten mit sehr langem Kursnamen', 'status': 'active', 'patient_name': 'Bello von der langen Wiese', 'location': 'Wiese Nord', 'next_session': null, 'rate': null, 'attended': 0, 'marked': 0},
+        ],
+        'waitlist': [{'course_name': 'Agility Einsteiger', 'status': 'waiting', 'position': 2}],
+        'plans': [
+          {'id': 5, 'plan_name': 'Welpen-Grundkurs (8 Wochen)', 'status': 'active', 'patient_name': 'Luna', 'pct': 25, 'mastered': 2, 'total_exercises': 8,
+            'weeks': [
+              {'week': 1, 'exercises': [
+                {'name': 'Sitz', 'instructions': 'Leckerli über die Nase führen.', 'mastery': 4, 'target_repetitions': 5},
+                {'name': 'Platz', 'mastery': null},
+              ]},
+            ]},
+        ],
+        'packages': [{'package_name': '10er-Karte', 'units_total': 10, 'left': 7, 'status': 'active', 'patient_name': null, 'expires_at': '2027-04-01', 'expiring': false}],
+        'homework_all': [
+          {'id': 91, 'title': 'Sitz an der Bordsteinkante', 'status': 'open', 'patient_name': 'Luna', 'due_date': _d(-1).substring(0, 10), 'late': true, 'description': 'Vor jedem Überqueren kurz absitzen lassen.'},
+          {'id': 92, 'title': 'Rückruf im Park', 'status': 'done', 'patient_name': 'Luna', 'completed_at': _d(-2), 'owner_feedback': 'Klappt gut!'},
+        ],
+      };
+
+  @override
+  Future<void> setDogHomework(int id, {required bool done, String feedback = ''}) async => hw.add('$id/$done/$feedback');
+
+  @override
+  Future<Map<String, dynamic>> getDogConsents() async => {
+        'owner_name': 'Alex Beispiel',
+        'items': [
+          {'id': 5, 'name': 'Haftungsausschluss', 'content': 'Die Teilnahme erfolgt auf eigene Gefahr.', 'version': '1.0', 'type': 'liability', 'is_required': true, 'sig_status': null, 'signed_at': null},
+          {'id': 6, 'name': 'Foto und Video', 'content': 'Fotos dürfen gemacht werden.', 'version': '1.1', 'type': 'photo_video', 'is_required': false, 'sig_status': 'signed', 'signed_at': '2026-03-01 10:00:00'},
+        ],
+      };
+
+  @override
+  Future<void> signDogConsent(int id, String name) async => signed.add('$id/$name');
+}
+
 /// Gültiges 1×1-PNG für den Foto-Test.
 const _png1x1 = <int>[137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,2,0,0,0,144,119,83,222,0,0,0,12,73,68,65,84,120,156,99,248,223,224,0,0,4,65,1,192,12,209,237,145,0,0,0,0,73,69,78,68,174,66,96,130];
 
@@ -237,6 +293,98 @@ void main() {
     test('checksOf versteht Liste und Map', () {
       expect(PortalData.checksOf({'checks': []}), isEmpty);
       expect(PortalData.checksOf({'checks': {'3': 1, '4': false}}), {'3': true, '4': false});
+    });
+  });
+
+  group('Hundeschule', () {
+    test('Hundeschul-Daten nur bei Hundeschulen', () async {
+      final t = PortalData(TrainerApi());
+      await t.load();
+      expect(t.hasDogschool, isTrue);
+      expect(t.dsHomeworkOpen, 1);
+      expect(t.dsConsentsMissing, 1);
+      final p = await loaded();
+      expect(p.hasDogschool, isFalse);
+    });
+
+    test('Hausaufgabe abhaken wird gesendet', () async {
+      final api = TrainerApi();
+      final d = PortalData(api);
+      await d.load();
+      await d.setDogHomework(91, done: true, feedback: 'Super');
+      expect(api.hw, ['91/true/Super']);
+    });
+
+    for (final (w, scale) in [(320.0, 1.8), (412.0, 1.0)]) {
+      testWidgets('Training & Kurse ohne Überlauf (Breite $w, Schrift $scale)', (tester) async {
+        setSize(tester, Size(w, 2600));
+        final d = PortalData(TrainerApi());
+        await d.load();
+        await pumpApp(tester, const TrainingScreen(), data: d, textScale: scale);
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.text('Welpenkurs Gruppe A'), findsWidgets);
+        expect(find.text('Sitz an der Bordsteinkante'), findsOneWidget);
+        expect(find.text('überfällig'), findsOneWidget);
+        expect(find.textContaining('Klappt gut'), findsOneWidget);
+        await tester.ensureVisible(find.text('Übungen ansehen'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Übungen ansehen'));
+        await tester.pumpAndSettle();
+        expect(find.text('Sitz'), findsOneWidget);
+      });
+    }
+
+    testWidgets('Erledigt mit Rückmeldung', (tester) async {
+      setSize(tester, const Size(412, 2400));
+      final api = TrainerApi();
+      final d = PortalData(api);
+      await d.load();
+      await pumpApp(tester, const TrainingScreen(), data: d);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Erledigt'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'Lief prima');
+      await tester.tap(find.text('Als erledigt markieren'));
+      await tester.pumpAndSettle();
+      expect(api.hw, ['91/true/Lief prima']);
+    });
+
+    testWidgets('Einwilligung zustimmen', (tester) async {
+      setSize(tester, const Size(412, 1600));
+      final api = TrainerApi();
+      final d = PortalData(api);
+      await d.load();
+      await pumpApp(tester, const DogConsentsScreen(), data: d);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Zugestimmt am'), findsOneWidget);
+      await tester.tap(find.text('Lesen & zustimmen'));
+      await tester.pumpAndSettle();
+      // ohne Häkchen: Hinweis, nichts gesendet
+      await tester.tap(find.text('Verbindlich zustimmen'));
+      await tester.pumpAndSettle();
+      expect(api.signed, isEmpty);
+      expect(find.textContaining('Bitte Namen eingeben'), findsOneWidget);
+      await tester.tap(find.byType(Checkbox));
+      await tester.tap(find.text('Verbindlich zustimmen'));
+      await tester.pumpAndSettle();
+      expect(api.signed, ['5/Alex Beispiel']);
+    });
+
+    testWidgets('Startseite zeigt Hundeschule, Therapie-Praxis nicht', (tester) async {
+      setSize(tester, const Size(412, 2400));
+      final d = PortalData(TrainerApi());
+      await d.load();
+      await pumpApp(tester, const HomeScreen(), data: d);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Hundeschule'), findsOneWidget);
+      expect(find.textContaining('Dokument wartet'), findsOneWidget);
+      expect(find.text('Training & Kurse'), findsOneWidget);
+
+      final p = await loaded();
+      await pumpApp(tester, const HomeScreen(), data: p);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Hundeschule'), findsNothing);
+      expect(find.text('Training & Kurse'), findsNothing);
     });
   });
 

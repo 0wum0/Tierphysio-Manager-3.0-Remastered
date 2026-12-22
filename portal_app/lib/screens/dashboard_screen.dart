@@ -13,6 +13,7 @@ import 'home_screen.dart';
 import 'homework_screen.dart';
 import 'invoices_screen.dart';
 import 'pet_detail_screen.dart';
+import 'training_screen.dart';
 
 /// Startseite „Heute“.
 class DashboardScreen extends StatelessWidget {
@@ -78,6 +79,7 @@ class DashboardScreen extends StatelessWidget {
             SliverToBoxAdapter(child: ErrorState(message: ErrorState.friendly(d.error!), onRetry: d.load))
           else ...[
             if (d.pets.isNotEmpty) SliverToBoxAdapter(child: _PetCarousel(pets: d.pets)),
+            if (d.hasDogschool) const SliverToBoxAdapter(child: _DogschoolToday()),
             SliverToBoxAdapter(child: _NextAppointment(apt: d.nextAppointment, count: d.upcoming.length)),
             if (d.homework.isNotEmpty) const SliverToBoxAdapter(child: _HomeworkToday()),
             SliverToBoxAdapter(child: _Tiles(data: d, isTrainer: d.isTrainer || auth.isTrainer)),
@@ -292,6 +294,39 @@ class _NextAppointment extends StatelessWidget {
   }
 }
 
+/* ── Hundeschule ───────────────────────────────────────────────────── */
+
+class _DogschoolToday extends StatelessWidget {
+  const _DogschoolToday();
+
+  @override
+  Widget build(BuildContext context) {
+    final d = context.watch<PortalData>();
+    final open = d.dsHomeworkOpen;
+    void go() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrainingScreen()));
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SectionTitle('Hundeschule', action: 'Alles', onAction: go),
+      GestureDetector(onTap: go, child: NextSessionCard(next: d.dsNext, hasCourses: d.dsCourses.isNotEmpty)),
+      if (d.dsConsentsMissing > 0) ConsentsHint(count: d.dsConsentsMissing),
+      if (open > 0)
+        PCard(
+          onTap: go,
+          child: Row(children: [
+            const IconBadge(Icons.checklist_rounded, color: AppTheme.mint, size: 42),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(open == 1 ? '1 Hausaufgabe offen' : '$open Hausaufgaben offen', style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('Abhaken und Rückmeldung geben', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12.5)),
+              ]),
+            ),
+            const Icon(Icons.chevron_right_rounded),
+          ]),
+        ),
+    ]);
+  }
+}
+
 /* ── Hausaufgaben ──────────────────────────────────────────────────── */
 
 class _HomeworkToday extends StatelessWidget {
@@ -383,6 +418,15 @@ class _Tiles extends StatelessWidget {
         hint: unread > 0 ? 'Antwort wartet' : 'an die Praxis',
         onTap: () => HomeScreen.goTab(context, 3),
       ),
+      if (isTrainer && data.hasDogschool)
+        _Tile(
+          icon: Icons.flag_rounded,
+          color: AppTheme.violet,
+          title: 'Training & Kurse',
+          value: data.dsHomeworkOpen > 0 ? '${data.dsHomeworkOpen} offen' : '${data.dsCourses.length} ${data.dsCourses.length == 1 ? 'Kurs' : 'Kurse'}',
+          hint: data.dsHomeworkOpen > 0 ? 'Hausaufgaben' : 'Pläne & Karten',
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrainingScreen())),
+        ),
       if (!isTrainer)
         _Tile(
           icon: Icons.description_rounded,
@@ -395,7 +439,7 @@ class _Tiles extends StatelessWidget {
       _Tile(
         icon: Icons.self_improvement_rounded,
         color: AppTheme.rose,
-        title: isTrainer ? 'Trainingspläne' : 'Übungspläne',
+        title: isTrainer ? 'Hausaufgaben' : 'Übungspläne',
         value: '${data.homework.length}',
         hint: data.homework.length == 1 ? 'aktiver Plan' : 'aktive Pläne',
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HomeworkScreen())),

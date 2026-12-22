@@ -18,7 +18,7 @@ class HomeworkScreen extends StatelessWidget {
     final plans = [...d.homework]..sort((a, b) => '${b['plan_date'] ?? ''}'.compareTo('${a['plan_date'] ?? ''}'));
 
     return Scaffold(
-      appBar: AppBar(title: Text(d.isTrainer ? 'Trainingspläne' : 'Übungspläne')),
+      appBar: AppBar(title: Text(d.isTrainer ? 'Hausaufgaben' : 'Übungspläne')),
       body: RefreshIndicator(
         onRefresh: d.load,
         child: ListView(padding: const EdgeInsets.only(bottom: 40), children: [

@@ -24,6 +24,7 @@ class ServiceProvider
         require_once __DIR__ . '/MessagingAdminController.php';
         require_once __DIR__ . '/MessagingOwnerController.php';
         require_once __DIR__ . '/OwnerPortalBookingController.php';
+        require_once __DIR__ . '/DogschoolPortalService.php';
         require_once __DIR__ . '/OwnerPortalDogschoolController.php';
         require_once __DIR__ . '/OwnerPortalMobileController.php';
         require_once __DIR__ . '/SmartReminderService.php';
@@ -194,6 +195,10 @@ class ServiceProvider
         $router->get('/api/portal/mobile/profil',                                    [OwnerPortalMobileController::class,   'profile'],           []);
         $router->post('/api/portal/mobile/profil',                                   [OwnerPortalMobileController::class,   'profileSave'],       []);
         $router->get('/api/portal/mobile/einwilligungen',                            [OwnerPortalMobileController::class,   'consents'],          []);
+        $router->get('/api/portal/mobile/hundeschule',                               [OwnerPortalMobileController::class,   'dogschool'],            []);
+        $router->post('/api/portal/mobile/hundeschule/aufgaben/{id}',                [OwnerPortalMobileController::class,   'dogschoolHomework'],    []);
+        $router->get('/api/portal/mobile/hundeschule/einwilligungen',                [OwnerPortalMobileController::class,   'dogschoolConsents'],    []);
+        $router->post('/api/portal/mobile/hundeschule/einwilligungen/{id}',          [OwnerPortalMobileController::class,   'dogschoolConsentSign'], []);
         $router->post('/api/portal/mobile/tiere/{id}',                               [OwnerPortalMobileController::class,   'petSave'],           []);
         $router->post('/api/portal/mobile/tiere/{id}/foto',                          [OwnerPortalMobileController::class,   'petPhotoUpload'],    []);
         $router->post('/api/portal/mobile/tiere/{id}/verstorben',                    [OwnerPortalMobileController::class,   'petDeceased'],       []);
