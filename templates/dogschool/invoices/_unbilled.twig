@@ -1,0 +1,56 @@
+{#
+  Nur Hundeschule (is_trainer): Kurs-Einschreibungen und Paket-Verkäufe ohne Rechnung.
+  Wird in templates/invoices/index.twig eingebunden – Praxis-Ansicht bleibt unverändert.
+#}
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _ub = unbilled ?? {courses: [], packages: [], total_cents: 0} %}
+{% set _n = _ub.courses|length + _ub.packages|length %}
+<div class="dsx mb-3">
+<section class="dsp-card dsx-unbilled{{ _n == 0 ? ' is-clear' : '' }}">
+    {% set _right %}{% if _n > 0 %}<span class="dsx-unbilled-sum">{{ (_ub.total_cents / 100)|number_format(2, ',', '.') }} €</span>{% endif %}{% endset %}
+    {{ ui.cardhead('Noch abzurechnen', 'file-plus', _n, _right) }}
+    {% if _n == 0 %}
+        <div class="dsx-pad dsp-muted" style="font-size:.86rem">{{ ui.icon('check-circle') }} Alles abgerechnet – jede kostenpflichtige Kursteilnahme und jeder Paket-Verkauf hat eine Rechnung.</div>
+    {% else %}
+    <form method="POST" action="/hundeschule/rechnungen/sammel" id="ub-form">
+        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        <div class="dsx-scroll">
+        <table class="dsx-table dsx-table-stack">
+            <thead><tr><th style="width:34px"><input type="checkbox" class="form-check-input" id="ub-all" aria-label="Alle auswählen" checked></th><th>Halter · Hund</th><th>Wofür</th><th class="num">Betrag</th><th class="num"></th></tr></thead>
+            <tbody>
+            {% for e in _ub.courses %}
+                <tr>
+                    <td><input type="checkbox" class="form-check-input" name="enrollments[]" value="{{ e.id }}" checked aria-label="Auswählen"></td>
+                    <td><b>{{ e.owner_name ?: '—' }}</b><small>{{ e.patient_name }}</small></td>
+                    <td><span class="dsx-badge is-blue">Kurs</span> <a href="/kurse/{{ e.course_id }}">{{ e.course_name }}</a>{% if e.start_date %}<small>Start {{ e.start_date|date('d.m.Y') }}</small>{% endif %}</td>
+                    <td class="num"><b>{{ (e.price_cents / 100)|number_format(2, ',', '.') }} €</b></td>
+                    <td class="num"><button type="submit" form="ub-one" formaction="/hundeschule/rechnungen/kurs/{{ e.id }}" class="btn btn-sm btn-outline-primary">Rechnung</button></td>
+                </tr>
+            {% endfor %}
+            {% for b in _ub.packages %}
+                <tr>
+                    <td><input type="checkbox" class="form-check-input" name="balances[]" value="{{ b.id }}" checked aria-label="Auswählen"></td>
+                    <td><b>{{ b.owner_name ?: '—' }}</b><small>{{ b.patient_name ?: 'alle Hunde' }}</small></td>
+                    <td><span class="dsx-badge is-violet">Paket</span> <a href="/pakete/balance/{{ b.id }}">{{ b.package_name }}</a><small>{{ b.units_total }} Einheiten · gekauft {{ b.purchased_at|date('d.m.Y') }}</small></td>
+                    <td class="num"><b>{{ (b.price_cents / 100)|number_format(2, ',', '.') }} €</b></td>
+                    <td class="num"><button type="submit" form="ub-one" formaction="/hundeschule/rechnungen/paket/{{ b.id }}" class="btn btn-sm btn-outline-primary">Rechnung</button></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div class="dsx-pad d-flex justify-content-between align-items-center flex-wrap gap-2" style="border-top:1px solid var(--ds-line)">
+            <small class="dsp-muted">Jeder Eintrag bekommt eine eigene Rechnung (offen, Ziel 14 Tage). Der Halter wird wie gewohnt benachrichtigt.</small>
+            <button type="submit" class="btn btn-primary btn-sm" id="ub-bulk" onclick="return confirm('Für alle ausgewählten Einträge jetzt Rechnungen erstellen?');"><span>Ausgewählte abrechnen (<span id="ub-n">{{ _n }}</span>)</span></button>
+        </div>
+    </form>
+    <form method="POST" id="ub-one" class="d-none"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/hundeschule/rechnungen"></form>
+    <script>
+    (function(){var f=document.getElementById('ub-form'),a=document.getElementById('ub-all'),n=document.getElementById('ub-n'),b=document.getElementById('ub-bulk');
+    function u(){var c=f.querySelectorAll('tbody input:checked').length;n.textContent=c;b.disabled=c===0;}
+    a.addEventListener('change',function(){f.querySelectorAll('tbody input[type=checkbox]').forEach(function(x){x.checked=a.checked;});u();});
+    f.addEventListener('change',u);})();
+    </script>
+    {% endif %}
+</section>
+</div>

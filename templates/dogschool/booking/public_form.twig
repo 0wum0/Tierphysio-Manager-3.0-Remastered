@@ -8,98 +8,133 @@
     <script src="/themes/smart-tierphysio/scripts/core/saveloadscript.js"></script>
     <link rel="stylesheet" href="/assets/css/pro-design.css?v=20261201a">
     <link rel="stylesheet" href="/assets/css/portal-pro.css?v=20261201a">
+    <link rel="stylesheet" href="/assets/css/booking-public.css?v=20261222a">
 </head>
 <body>
-    <div class="pf-shell">
+{% set _o = old ?? {} %}
+{% set _wd = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'] %}
+{% set _wdS = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}
+{% set _for = pre_for ?? 'course' %}
+{% set _levels = {'anfaenger':'Anfänger','fortgeschritten':'Fortgeschritten','experte':'Experte'} %}
+    <div class="pf-shell bk-shell">
         <div class="pf-head">
             <div class="pf-logo" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5.5" cy="10" r="2.3"/><circle cx="10" cy="5.6" r="2.3"/><circle cx="16" cy="5.6" r="2.3"/><circle cx="20" cy="10" r="2.3"/><path d="M12.9 11c-3 0-6.2 3.3-6.2 6 0 1.9 1.4 3 3 3 1 0 1.8-.4 3.2-.4s2.2.4 3.2.4c1.6 0 3-1.1 3-3 0-2.7-3.2-6-6.2-6z"/></svg></div>
-            <h1>Buchungsanfrage</h1>
-            {% if company_name ?? false %}<p style="font-weight:600;margin-bottom:.25rem;">{{ company_name }}</p>{% endif %}
-            <p>Gib deine Daten ein &ndash; wir melden uns zeitnah bei dir zurück.</p>
+            {% if company_name ?? false %}<p class="bk-company">{{ company_name }}</p>{% endif %}
+            <h1>Training anfragen</h1>
+            <p>In drei kurzen Schritten – wir melden uns innerhalb von 2 Werktagen bei dir.</p>
         </div>
 
-        {% if session_flash.error %}
-        <div class="alert alert-danger">{{ session_flash.error }}</div>
+        {% set _err = (flash ?? {}).error ?? null %}
+        {% if _err %}
+        <div class="alert alert-danger bk-alert" role="alert">{{ _err }}</div>
         {% endif %}
 
-        <form action="{{ booking_base ?? '/buchung' }}" method="POST" class="card pf-card">
+        <form action="{{ booking_base ?? '/buchung' }}" method="POST" class="card pf-card" id="bk-form" novalidate>
             <div class="card-body p-4">
                 {# Honeypot — unsichtbar für echte User #}
-                <input type="text" name="website" class="honeypot" tabindex="-1" autocomplete="off">
+                <input type="text" name="website" class="honeypot" tabindex="-1" autocomplete="off" aria-hidden="true">
 
+                <h5><span class="bk-step">1</span> Was möchtest du?</h5>
+                <div class="bk-choice" role="radiogroup" aria-label="Anliegen">
+                    {% for k, c in {
+                        'course': ['Kurs buchen', 'Gruppenkurs mit festen Terminen', 'M4 6h16M4 12h16M4 18h10'],
+                        'trial': ['Probetraining', 'Erst mal kennenlernen und ausprobieren', 'M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z'],
+                        'consultation': ['Beratung', 'Gespräch zu Verhalten oder Einzeltraining', 'M21 12a8 8 0 0 1-11.6 7.1L4 21l1.9-5.4A8 8 0 1 1 21 12z']
+                    } %}
+                    <label class="bk-opt">
+                        <input type="radio" name="requested_for" value="{{ k }}" {{ _for == k ? 'checked' : '' }}>
+                        <span class="bk-opt-in">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ c[2] }}"/></svg>
+                            <b>{{ c[0] }}</b><small>{{ c[1] }}</small>
+                        </span>
+                    </label>
+                    {% endfor %}
+                </div>
+
+                {% if courses|length > 0 %}
+                <div class="bk-courses" id="bk-courses" {{ _for != 'course' ? 'hidden' : '' }}>
+                    <div class="bk-sub">Welcher Kurs? <span>(optional)</span></div>
+                    <label class="bk-course is-none">
+                        <input type="radio" name="course_id" value="" {{ (pre_course ?? 0) == 0 ? 'checked' : '' }}>
+                        <span class="bk-course-in"><b>Noch unsicher</b><small>Wir beraten dich, welcher Kurs passt.</small></span>
+                    </label>
+                    {% for c in courses %}
+                        {% set free = c.max_participants - c.enrolled %}
+                        <label class="bk-course{{ free <= 0 ? ' is-full' : '' }}">
+                            <input type="radio" name="course_id" value="{{ c.id }}" {{ (pre_course ?? 0) == c.id ? 'checked' : '' }}>
+                            <span class="bk-course-in">
+                                <span class="bk-course-top">
+                                    <b>{{ c.name }}</b>
+                                    {% if free <= 0 %}<span class="bk-tag is-full">ausgebucht · Warteliste</span>
+                                    {% elseif free <= 2 %}<span class="bk-tag is-low">nur noch {{ free }} {{ free == 1 ? 'Platz' : 'Plätze' }}</span>
+                                    {% else %}<span class="bk-tag">{{ free }} Plätze frei</span>{% endif %}
+                                </span>
+                                <span class="bk-meta">
+                                    {% if c.start_date %}<span>ab {{ _wdS[c.start_date|date('w')] }}, {{ c.start_date|date('d.m.Y') }}</span>{% elseif c.weekday is not null and c.weekday != '' %}<span>{{ _wd[c.weekday] ?? '' }}s</span>{% endif %}
+                                    {% if c.start_time %}<span>{{ c.start_time|slice(0,5) }} Uhr</span>{% endif %}
+                                    {% if c.num_sessions > 1 %}<span>{{ c.num_sessions }} Termine</span>{% endif %}
+                                    {% if c.level and _levels[c.level] is defined %}<span>{{ _levels[c.level] }}</span>{% endif %}
+                                    {% if c.location %}<span>{{ c.location }}</span>{% endif %}
+                                </span>
+                                {% if c.description %}<small class="bk-desc">{{ c.description|length > 140 ? c.description|slice(0, 140) ~ '…' : c.description }}</small>{% endif %}
+                            </span>
+                            <span class="bk-price">{{ c.price_cents > 0 ? (c.price_cents / 100)|number_format(c.price_cents % 100 == 0 ? 0 : 2, ',', '.') ~ ' €' : 'kostenlos' }}</span>
+                        </label>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <h5 class="mt-4"><span class="bk-step">2</span> Dein Hund</h5>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Vorname *</label>
-                        <input type="text" name="first_name" required class="form-control">
+                        <label class="form-label" for="bk-dog">Name</label>
+                        <input type="text" id="bk-dog" name="dog_name" value="{{ _o.dog_name ?? '' }}" class="form-control" autocomplete="off">
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Nachname *</label>
-                        <input type="text" name="last_name" required class="form-control">
+                    <div class="col-7 col-md-3">
+                        <label class="form-label" for="bk-breed">Rasse</label>
+                        <input type="text" id="bk-breed" name="dog_breed" value="{{ _o.dog_breed ?? '' }}" class="form-control">
                     </div>
-                    <div class="col-md-6">
-                        <label class="form-label">E-Mail *</label>
-                        <input type="email" name="email" required class="form-control">
-                    </div>
-                    <div class="col-md-6">
-                        <label class="form-label">Telefon</label>
-                        <input type="tel" name="phone" class="form-control">
+                    <div class="col-5 col-md-3">
+                        <label class="form-label" for="bk-age">Alter</label>
+                        <div class="input-group">
+                            <input type="number" id="bk-age" name="dog_age_months" min="0" max="300" value="{{ _o.dog_age_months ?? '' }}" class="form-control" inputmode="numeric">
+                            <span class="input-group-text">Mon.</span>
+                        </div>
                     </div>
                 </div>
 
-                <hr class="my-4">
-                <h5 class="mb-3">Dein Hund</h5>
+                <h5 class="mt-4"><span class="bk-step">3</span> Deine Kontaktdaten</h5>
                 <div class="row g-3">
                     <div class="col-md-6">
-                        <label class="form-label">Name des Hundes</label>
-                        <input type="text" name="dog_name" class="form-control">
+                        <label class="form-label" for="bk-fn">Vorname <span class="bk-req">*</span></label>
+                        <input type="text" id="bk-fn" name="first_name" value="{{ _o.first_name ?? '' }}" required class="form-control" autocomplete="given-name">
                     </div>
-                    <div class="col-md-4">
-                        <label class="form-label">Rasse</label>
-                        <input type="text" name="dog_breed" class="form-control">
+                    <div class="col-md-6">
+                        <label class="form-label" for="bk-ln">Nachname <span class="bk-req">*</span></label>
+                        <input type="text" id="bk-ln" name="last_name" value="{{ _o.last_name ?? '' }}" required class="form-control" autocomplete="family-name">
                     </div>
-                    <div class="col-md-2">
-                        <label class="form-label">Alter (Monate)</label>
-                        <input type="number" name="dog_age_months" min="0" class="form-control">
+                    <div class="col-md-6">
+                        <label class="form-label" for="bk-em">E-Mail <span class="bk-req">*</span></label>
+                        <input type="email" id="bk-em" name="email" value="{{ _o.email ?? '' }}" required class="form-control" autocomplete="email" inputmode="email">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="bk-ph">Telefon</label>
+                        <input type="tel" id="bk-ph" name="phone" value="{{ _o.phone ?? '' }}" class="form-control" autocomplete="tel">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label" for="bk-msg">Nachricht <span class="bk-opt-l">(optional)</span></label>
+                        <textarea id="bk-msg" name="message" rows="3" class="form-control" placeholder="Was sollen wir über euch wissen? Z. B. Wünsche, Zeiten, besondere Situationen …">{{ _o.message ?? '' }}</textarea>
                     </div>
                 </div>
 
-                <hr class="my-4">
-                <h5 class="mb-3">Interesse an</h5>
-                <div class="mb-3">
-                    <select name="requested_for" class="form-select mb-3">
-                        <option value="course">Kursbuchung</option>
-                        <option value="trial">Probetraining</option>
-                        <option value="consultation">Beratungsgespräch</option>
-                    </select>
-                    {% if courses|length > 0 %}
-                    <label class="form-label">Konkreter Kurs (optional)</label>
-                    <select name="course_id" class="form-select">
-                        <option value="">— unabhängig vom Kurs —</option>
-                        {% for c in courses %}
-                        <option value="{{ c.id }}">
-                            {{ c.name }}{% if c.start_date %} (ab {{ c.start_date|date('d.m.Y') }}){% endif %}
-                            – {{ c.enrolled }}/{{ c.max_participants }} Plätze
-                        </option>
-                        {% endfor %}
-                    </select>
-                    {% endif %}
-                </div>
+                <div class="bk-summary" id="bk-summary" aria-live="polite"></div>
 
-                <div class="mb-3">
-                    <label class="form-label">Nachricht (optional)</label>
-                    <textarea name="message" rows="3" class="form-control" placeholder="Was wäre dein Anliegen?"></textarea>
-                </div>
-
-                {# DSGVO-Einwilligung — explizite Checkbox inkl. Link zur
-                   Datenschutzerklärung. Pflichtfeld, damit keine Anfrage
-                   ohne aktive Zustimmung zustande kommt. #}
-                <div class="form-check mb-3 mt-2">
-                    <input class="form-check-input" type="checkbox" name="gdpr_consent"
-                           id="gdpr_consent" value="1" required>
+                {# DSGVO-Einwilligung — Pflichtfeld, serverseitig zusätzlich geprüft #}
+                <div class="form-check mb-3 mt-3">
+                    <input class="form-check-input" type="checkbox" name="gdpr_consent" id="gdpr_consent" value="1" required>
                     <label class="form-check-label small text-secondary" for="gdpr_consent">
                         Ich habe die
-                        <a href="{{ privacy_url() }}" target="_blank" rel="noopener"
-                           class="text-info text-decoration-underline">Datenschutzerklärung</a>
+                        <a href="{{ privacy_url() }}" target="_blank" rel="noopener" class="text-info text-decoration-underline">Datenschutzerklärung</a>
                         gelesen und willige in die Verarbeitung meiner Daten zum Zweck der
                         Kontaktaufnahme ein (DSGVO Art. 6 Abs. 1 lit. a). Meine Einwilligung
                         kann ich jederzeit widerrufen.
@@ -107,10 +142,47 @@
                     </label>
                 </div>
 
+                <div class="bk-err" id="bk-err" role="alert" hidden></div>
                 <button type="submit" class="btn btn-primary pf-submit">Anfrage senden</button>
             </div>
         </form>
-        <p class="pf-note">Deine Daten werden vertraulich behandelt und nur zur Bearbeitung deiner Anfrage genutzt.</p>
+        <p class="pf-note">Unverbindlich – deine Daten werden vertraulich behandelt und nur zur Bearbeitung deiner Anfrage genutzt.</p>
     </div>
+<script>
+(function () {
+    var f = document.getElementById('bk-form'), box = document.getElementById('bk-courses'),
+        sum = document.getElementById('bk-summary'), err = document.getElementById('bk-err');
+    var labels = {course: 'Kurs', trial: 'Probetraining', consultation: 'Beratung'};
+    function upd() {
+        var forEl = f.querySelector('[name=requested_for]:checked'), v = forEl ? forEl.value : 'course';
+        if (box) {
+            box.hidden = v !== 'course';
+            if (v !== 'course') { var none = box.querySelector('input[value=""]'); if (none) none.checked = true; }
+        }
+        var c = f.querySelector('[name=course_id]:checked'), cName = '';
+        if (c && c.value) { cName = c.closest('label').querySelector('b').textContent; }
+        var dog = f.dog_name.value.trim();
+        sum.textContent = '';
+        if (v === 'course' && cName || dog) {
+            sum.textContent = 'Deine Anfrage: ' + (v === 'course' && cName ? cName : labels[v]) + (dog ? ' mit ' + dog : '');
+        }
+    }
+    f.addEventListener('change', upd); f.dog_name.addEventListener('input', upd); upd();
+    f.addEventListener('submit', function (e) {
+        var miss = [];
+        if (!f.first_name.value.trim()) miss.push('Vorname');
+        if (!f.last_name.value.trim()) miss.push('Nachname');
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value.trim())) miss.push('gültige E-Mail');
+        if (!f.gdpr_consent.checked) miss.push('Zustimmung zum Datenschutz');
+        if (miss.length) {
+            e.preventDefault();
+            err.textContent = 'Bitte noch ergänzen: ' + miss.join(', ') + '.';
+            err.hidden = false;
+            var first = !f.first_name.value.trim() ? f.first_name : (!f.last_name.value.trim() ? f.last_name : (miss.indexOf('gültige E-Mail') > -1 ? f.email : f.gdpr_consent));
+            first.focus();
+        }
+    });
+})();
+</script>
 </body>
 </html>

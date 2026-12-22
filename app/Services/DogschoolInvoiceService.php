@@ -66,7 +66,8 @@ class DogschoolInvoiceService
         $this->schema->ensure();
 
         $enrollment = $this->db->safeFetch(
-            "SELECT e.*, c.name AS course_name, c.price_cents, c.tax_rate, c.type AS course_type,
+            "SELECT e.*, c.name AS course_name, COALESCE(e.price_cents, c.price_cents) AS price_cents,
+                    c.tax_rate, c.type AS course_type,
                     c.start_date, c.duration_minutes, c.num_sessions,
                     p.name AS patient_name,
                     o.first_name AS owner_first_name, o.last_name AS owner_last_name
@@ -213,6 +214,50 @@ class DogschoolInvoiceService
         $this->notifyOwnerNewInvoice((int)$balance['owner_id'], $invoiceId, 'Paket-Kauf');
 
         return $invoiceId;
+    }
+
+    /**
+     * Noch nicht abgerechnete, kostenpflichtige Kurs-Einschreibungen und Paket-Verkäufe.
+     * @return array{courses: array<int,array>, packages: array<int,array>, total_cents: int}
+     */
+    public function unbilled(int $limit = 100): array
+    {
+        $out = ['courses' => [], 'packages' => [], 'total_cents' => 0];
+        try {
+            $this->schema->ensure();
+            $out['courses'] = $this->db->safeFetchAll(
+                "SELECT e.id, e.enrolled_at, e.status, c.id AS course_id, c.name AS course_name, c.start_date,
+                        COALESCE(e.price_cents, c.price_cents) AS price_cents,
+                        p.name AS patient_name,
+                        TRIM(CONCAT(COALESCE(o.first_name,''), ' ', COALESCE(o.last_name,''))) AS owner_name
+                   FROM `{$this->db->prefix('dogschool_enrollments')}` e
+                   JOIN `{$this->db->prefix('dogschool_courses')}` c ON c.id = e.course_id
+                   LEFT JOIN `{$this->db->prefix('patients')}` p ON p.id = e.patient_id
+                   LEFT JOIN `{$this->db->prefix('owners')}`   o ON o.id = e.owner_id
+                  WHERE e.invoice_id IS NULL AND e.owner_id IS NOT NULL
+                    AND e.status IN ('active','completed')
+                    AND COALESCE(e.price_cents, c.price_cents) > 0
+                  ORDER BY c.start_date DESC, e.id DESC LIMIT ?",
+                [$limit]
+            ) ?: [];
+            $out['packages'] = $this->db->safeFetchAll(
+                "SELECT b.id, b.purchased_at, b.units_total, pk.name AS package_name, pk.price_cents,
+                        pt.name AS patient_name,
+                        TRIM(CONCAT(COALESCE(o.first_name,''), ' ', COALESCE(o.last_name,''))) AS owner_name
+                   FROM `{$this->db->prefix('dogschool_package_balances')}` b
+                   JOIN `{$this->db->prefix('dogschool_packages')}` pk ON pk.id = b.package_id
+                   LEFT JOIN `{$this->db->prefix('patients')}` pt ON pt.id = b.patient_id
+                   LEFT JOIN `{$this->db->prefix('owners')}`   o  ON o.id  = b.owner_id
+                  WHERE b.invoice_id IS NULL AND b.owner_id IS NOT NULL AND pk.price_cents > 0
+                  ORDER BY b.id DESC LIMIT ?",
+                [$limit]
+            ) ?: [];
+        } catch (\Throwable) {
+            return ['courses' => [], 'packages' => [], 'total_cents' => 0];
+        }
+        foreach ($out['courses'] as $r)  { $out['total_cents'] += (int)$r['price_cents']; }
+        foreach ($out['packages'] as $r) { $out['total_cents'] += (int)$r['price_cents']; }
+        return $out;
     }
 
     /**

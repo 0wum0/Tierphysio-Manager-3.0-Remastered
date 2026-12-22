@@ -365,6 +365,29 @@ class DatevExportService
 
     /* ═══════════════════════ Helpers ═══════════════════════ */
 
+    /**
+     * Aufschlüsselung für die Übersicht: Umsatz je Quelle (Kurs/Paket/Sonstige),
+     * Anzahl exportierter Rechnungen sowie Entwürfe im Zeitraum (werden nicht exportiert).
+     */
+    public function breakdown(string $from, string $to): array
+    {
+        $src = ['course' => 0.0, 'package' => 0.0, 'other' => 0.0];
+        $inv = [];
+        $cash = 0.0;
+        foreach ($this->fetchPositionsInRange($from, $to) as $r) {
+            $src[$r['source_type']] = ($src[$r['source_type']] ?? 0.0) + (float)$r['pos_gross'];
+            $inv[(int)$r['invoice_id']] = true;
+            if (($r['payment_method'] ?? '') === 'bar') {
+                $cash += (float)$r['pos_gross'];
+            }
+        }
+        $drafts = (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$this->db->prefix('invoices')}` WHERE status = 'draft' AND issue_date BETWEEN ? AND ?",
+            [$from, $to]
+        );
+        return ['by_source' => $src, 'invoice_count' => count($inv), 'cash_gross' => $cash, 'drafts' => $drafts];
+    }
+
     private function fetchPositionsInRange(string $from, string $to): array
     {
         $invTab = $this->db->prefix('invoices');

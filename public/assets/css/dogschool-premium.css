@@ -662,3 +662,36 @@ body.dsx-noscroll { overflow: hidden; }
 .dsx-daypick input:focus-visible + span { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
 .dsx-avail-add .d-flex > input { flex: 1 1 0; min-width: 0; }
 .dsx-avail-add .d-flex > .btn { flex: none; }
+
+/* Rechnungen: Noch abzurechnen */
+.dsx-unbilled { border-left: 3px solid var(--ds-warm); }
+.dsx-unbilled.is-clear { border-left-color: #22c55e; }
+.dsx-unbilled-sum { font-weight: 850; font-size: 1.05rem; color: var(--ds-warm); }
+.dsx-unbilled .dsx-table td small { display: block; color: var(--ds-tx-2); font-size: .74rem; }
+
+/* Steuerexport: Download-Kacheln */
+.dsx-dl-list { display: flex; flex-direction: column; gap: .55rem; }
+.dsx-dlbtn { width: 100%; display: flex; align-items: center; gap: .75rem; text-align: left; padding: .75rem .85rem; border-radius: 14px; border: 1px solid var(--ds-line-2); background: var(--ds-surface-2); color: var(--ds-tx); cursor: pointer; transition: border-color .15s, transform .15s; }
+.dsx-dlbtn:hover { border-color: var(--ds-accent); transform: translateY(-1px); }
+.dsx-dlbtn b { display: block; font-size: .9rem; }
+.dsx-dlbtn small { display: block; font-size: .75rem; color: var(--ds-tx-2); }
+.dsx-dlbtn > svg { color: var(--ds-tx-2); flex: none; }
+.dsx-dlbtn.is-primary { border-color: color-mix(in srgb, var(--ds-accent) 55%, transparent); background: color-mix(in srgb, var(--ds-accent) 10%, var(--ds-surface-2)); }
+.dsx-table tfoot td { border-top: 2px solid var(--ds-line-2); padding-top: .7rem; }
+.dsx-table td small { display: block; color: var(--ds-tx-2); font-size: .74rem; }
+
+/* Auswertungen: Monats-Balken */
+.dsx-legend { display: inline-flex; flex-wrap: wrap; gap: .8rem; font-size: .74rem; color: var(--ds-tx-2); font-weight: 650; }
+.dsx-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: .3rem; vertical-align: -1px; }
+.dsx-legend i.is-line { width: 10px; height: 10px; border-radius: 50%; background: var(--ds-warm); }
+.dsx-chart { display: flex; align-items: stretch; gap: .45rem; height: 240px; padding: 1.2rem 1.2rem .6rem; }
+.dsx-chart-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: .3rem; }
+.dsx-chart-v { font-size: .66rem; font-weight: 750; color: var(--ds-tx-2); min-height: 1em; white-space: nowrap; }
+.dsx-chart-bar { position: relative; flex: 1; width: 100%; max-width: 46px; display: flex; flex-direction: column-reverse; border-radius: 8px 8px 3px 3px; background: var(--ds-surface-2); overflow: visible; }
+.dsx-chart-bar > i { display: block; width: 100%; }
+.dsx-chart-bar > i:last-of-type { border-radius: 8px 8px 0 0; }
+.dsx-chart-bar > i:first-child { border-radius: 0 0 3px 3px; }
+.dsx-chart-bar > i:only-of-type { border-radius: 8px 8px 3px 3px; }
+.dsx-chart-dot { position: absolute; left: 50%; transform: translate(-50%, 50%); min-width: 20px; height: 20px; padding: 0 4px; border-radius: 999px; background: var(--ds-warm); color: #fff; font-size: .64rem; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px var(--ds-surface); }
+.dsx-chart-l { font-size: .7rem; font-weight: 700; color: var(--ds-tx-2); }
+@media (max-width: 575.98px) { .dsx-chart { gap: .2rem; padding: 1rem .6rem .5rem; height: 200px; } .dsx-chart-v { font-size: .55rem; } .dsx-chart-dot { min-width: 16px; height: 16px; font-size: .56rem; } }

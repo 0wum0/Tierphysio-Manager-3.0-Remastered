@@ -2,155 +2,113 @@
 {% set active_nav = 'datev' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Steuerexport</h1>
-        <p class="page-subtitle">DATEV-kompatible CSV-Exporte für den Steuerberater</p>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _b = breakdown ?? {by_source: {course: 0, package: 0, other: 0}, invoice_count: 0, cash_gross: 0, drafts: 0} %}
+{% set _srcL = {'course': ['Kurse', 'var(--ds-sky)'], 'package': ['Pakete & Karten', 'var(--ds-accent)'], 'other': ['Sonstige Rechnungen', 'var(--ds-teal)']} %}
+<div class="dsx">
+{% set _act %}<a href="/hundeschule/rechnungen" class="btn btn-outline-secondary btn-sm">{{ ui.icon('file-text') }} Rechnungen</a>{% endset %}
+{{ ui.head('Steuerexport', 'Zeitraum wählen, prüfen, herunterladen – fertig für den Steuerberater.', 'download', _act, [{label:'Rechnungen', href:'/hundeschule/rechnungen'}]) }}
+
+<section class="dsp-card">
+    <form method="GET" action="/hundeschule/steuerexport" class="dsx-pad">
+        <div class="dsx-seg dsx-seg-sm mb-3" role="group" aria-label="Schnellauswahl Zeitraum" style="flex-wrap:wrap">
+            {% for p in presets ?? [] %}
+                <a href="/hundeschule/steuerexport?from={{ p.from }}&to={{ p.to }}" class="{{ p.from == from and p.to == to ? 'is-active' : '' }}">{{ p.label }}</a>
+            {% endfor %}
+        </div>
+        <div class="d-flex gap-2 align-items-end flex-wrap">
+            <div><label class="form-label small mb-1" for="dv-from">Von</label><input type="date" id="dv-from" name="from" value="{{ from }}" class="form-control"></div>
+            <div><label class="form-label small mb-1" for="dv-to">Bis</label><input type="date" id="dv-to" name="to" value="{{ to }}" class="form-control"></div>
+            <button type="submit" class="btn btn-secondary">Anzeigen</button>
+            <span class="dsp-muted ms-auto" style="font-size:.82rem">Zeitraum: <b>{{ from|date('d.m.Y') }} – {{ to|date('d.m.Y') }}</b></span>
+        </div>
+    </form>
+</section>
+
+<div class="dsx-stats">
+    {{ ui.stat('Netto', total_net|number_format(2, ',', '.') ~ ' €', 'Erlöse ohne Steuer', 'trending-up', 'var(--ds-accent)') }}
+    {{ ui.stat('Umsatzsteuer', total_tax|number_format(2, ',', '.') ~ ' €', 'für die Voranmeldung', 'percent', 'var(--ds-warm)') }}
+    {{ ui.stat('Brutto', total_gross|number_format(2, ',', '.') ~ ' €', _b.invoice_count ~ ' Rechnung' ~ (_b.invoice_count == 1 ? '' : 'en'), 'credit-card', '#22c55e') }}
+    {{ ui.stat('Davon bar', _b.cash_gross|number_format(2, ',', '.') ~ ' €', 'im Kassenbuch', 'dollar-sign', 'var(--ds-teal)') }}
 </div>
 
-<form method="GET" action="/hundeschule/steuerexport" class="mb-3">
-    <div class="card"><div class="card-body">
-        <div class="row g-3 align-items-end">
-            <div class="col-md-4">
-                <label class="form-label">Zeitraum von</label>
-                <input type="date" name="from" value="{{ from }}" class="form-control">
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">bis</label>
-                <input type="date" name="to" value="{{ to }}" class="form-control">
-            </div>
-            <div class="col-md-4">
-                <button type="submit" class="btn btn-secondary">Aktualisieren</button>
-                <div class="btn-group ms-2">
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRange('month')">Monat</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRange('quarter')">Quartal</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="setQuickRange('year')">Jahr</button>
-                </div>
-            </div>
-        </div>
-    </div></div>
-</form>
+{% if _b.drafts > 0 %}
+<div class="alert alert-warning d-flex align-items-center gap-2" role="status">
+    {{ ui.icon('alert-triangle') }}
+    <span><b>{{ _b.drafts }} Entwurf{{ _b.drafts == 1 ? '' : 'e' }}</b> im Zeitraum {{ _b.drafts == 1 ? 'wird' : 'werden' }} nicht exportiert – nur offene, überfällige und bezahlte Rechnungen zählen. <a href="/hundeschule/rechnungen?status=draft">Entwürfe ansehen</a></span>
+</div>
+{% endif %}
 
-<div class="row g-3 mb-3">
-    <div class="col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Umsatz Netto</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ total_net|number_format(2, ',', '.') }} €</div>
-        </div></div>
-    </div>
-    <div class="col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Umsatzsteuer</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ total_tax|number_format(2, ',', '.') }} €</div>
-        </div></div>
-    </div>
-    <div class="col-md-4">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Brutto</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ total_gross|number_format(2, ',', '.') }} €</div>
-        </div></div>
-    </div>
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Umsatz nach Steuersatz', 'percent', summary|length) }}
+        {% if summary|length == 0 %}
+            {{ ui.empty('Keine Umsätze im Zeitraum', 'Wähle einen anderen Zeitraum – oder es gibt hier noch keine Rechnungen.', 'inbox') }}
+        {% else %}
+        <div class="dsx-scroll">
+        <table class="dsx-table">
+            <thead><tr><th>Steuersatz</th><th class="num">Positionen</th><th class="num">Netto</th><th class="num">USt.</th><th class="num">Brutto</th></tr></thead>
+            <tbody>
+            {% for s in summary %}
+                <tr>
+                    <td><b>{{ s.rate|number_format(0) }} %</b><small>Konto {{ s.rate >= 18.5 ? '8400' : (s.rate >= 6.5 ? '8300' : '8200') }}</small></td>
+                    <td class="num">{{ s.count }}</td>
+                    <td class="num">{{ s.net|number_format(2, ',', '.') }} €</td>
+                    <td class="num">{{ s.tax|number_format(2, ',', '.') }} €</td>
+                    <td class="num"><b>{{ s.gross|number_format(2, ',', '.') }} €</b></td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr><td><b>Summe</b></td><td class="num">{{ summary|reduce((c, s) => c + s.count, 0) }}</td><td class="num"><b>{{ total_net|number_format(2, ',', '.') }} €</b></td><td class="num"><b>{{ total_tax|number_format(2, ',', '.') }} €</b></td><td class="num"><b>{{ total_gross|number_format(2, ',', '.') }} €</b></td></tr></tfoot>
+        </table>
+        </div>
+        {% endif %}
+    </section>
+
+    {% if total_gross > 0 %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Woher kommt der Umsatz?', 'pie-chart') }}
+        <ul class="dsp-fill">
+        {% for k, v in _b.by_source %}{% if v > 0 %}
+            <li>
+                <span class="dsp-fill-name">{{ _srcL[k][0] }}</span>
+                <span class="dsp-fill-num">{{ v|number_format(2, ',', '.') }} € · {{ (v * 100 / total_gross)|round }} %</span>
+                <span class="dsp-fill-bar"><i style="width:{{ (v * 100 / total_gross)|round }}%;background:{{ _srcL[k][1] }}"></i></span>
+            </li>
+        {% endif %}{% endfor %}
+        </ul>
+    </section>
+    {% endif %}
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Umsatz nach Steuersatz</span></div>
-            <div class="card-body px-0 py-0">
-                {% if summary|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);">Keine Umsätze im Zeitraum.</div>
-                {% else %}
-                <table class="table table-sm mb-0">
-                    <thead><tr><th>MwSt-Satz</th><th>Buchungen</th><th>Netto</th><th>USt.</th><th>Brutto</th></tr></thead>
-                    <tbody>
-                    {% for s in summary %}
-                        <tr>
-                            <td><strong>{{ s.rate|number_format(0) }} %</strong></td>
-                            <td>{{ s.count }}</td>
-                            <td>{{ s.net|number_format(2, ',', '.') }} €</td>
-                            <td>{{ s.tax|number_format(2, ',', '.') }} €</td>
-                            <td><strong>{{ s.gross|number_format(2, ',', '.') }} €</strong></td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-                {% endif %}
-            </div>
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Herunterladen', 'download') }}
+        <div class="dsx-pad dsx-dl-list">
+        {% set _modes = [
+            ['zip_receipts', 'archive', 'Komplett-Paket (ZIP)', 'CSV + alle Belege als PDF/Bild – das Rundum-Paket für den Steuerberater', true],
+            ['simple', 'file-text', 'Steuerberater-CSV', 'Eine Zeile pro Position – für Lexware, sevDesk, BuchhaltungsButler', false],
+            ['datev', 'database', 'DATEV-Format (EXTF)', 'Import in DATEV Unternehmen online / Kanzlei-Rewe', false],
+            ['kassenbuch', 'book', 'Kassenbuch', 'Nur Barzahlungen (§ 146/147 AO)', false]
+        ] %}
+        {% for m in _modes %}
+            <form action="/hundeschule/steuerexport/download" method="POST" class="m-0">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="from" value="{{ from }}">
+                <input type="hidden" name="to" value="{{ to }}">
+                <input type="hidden" name="mode" value="{{ m[0] }}">
+                <button type="submit" class="dsx-dlbtn{{ m[4] ? ' is-primary' : '' }}" {% if summary|length == 0 and m[0] != 'zip_receipts' %}title="Im Zeitraum gibt es keine Umsätze"{% endif %}>
+                    <span class="dsx-i-tile" aria-hidden="true">{{ ui.icon(m[1]) }}</span>
+                    <span style="min-width:0;flex:1"><b>{{ m[2] }}</b><small>{{ m[3] }}</small></span>
+                    {{ ui.icon('download') }}
+                </button>
+            </form>
+        {% endfor %}
         </div>
-    </div>
-
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">CSV-Export</span></div>
-            <div class="card-body">
-                <p class="small" style="color:var(--bs-secondary-color);">Drei Formate verfügbar:</p>
-                <form action="/hundeschule/steuerexport/download" method="POST" class="mb-2">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="from" value="{{ from }}">
-                    <input type="hidden" name="to" value="{{ to }}">
-                    <input type="hidden" name="mode" value="simple">
-                    <button type="submit" class="btn btn-primary w-100 text-start">
-                        <div class="fw-semibold">Steuerberater-CSV</div>
-                        <div class="small">Alle Rechnungen, eine Zeile pro Position, für Lexware/BuchhaltungsButler/sevDesk</div>
-                    </button>
-                </form>
-                <form action="/hundeschule/steuerexport/download" method="POST" class="mb-2">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="from" value="{{ from }}">
-                    <input type="hidden" name="to" value="{{ to }}">
-                    <input type="hidden" name="mode" value="datev">
-                    <button type="submit" class="btn btn-outline-primary w-100 text-start">
-                        <div class="fw-semibold">DATEV Format 7</div>
-                        <div class="small">EXTF-Import für DATEV Unternehmen online / Kanzlei-Rewe</div>
-                    </button>
-                </form>
-                <form action="/hundeschule/steuerexport/download" method="POST" class="mb-2">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="from" value="{{ from }}">
-                    <input type="hidden" name="to" value="{{ to }}">
-                    <input type="hidden" name="mode" value="zip_receipts">
-                    <button type="submit" class="btn btn-success w-100 text-start">
-                        <div class="fw-semibold"><i class="bi bi-file-earmark-zip me-1"></i>Komplett-Paket für Steuerberater (ZIP)</div>
-                        <div class="small">CSV + alle hochgeladenen Belege (PDFs & Bilder) in einem ZIP</div>
-                    </button>
-                </form>
-                <form action="/hundeschule/steuerexport/download" method="POST">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="from" value="{{ from }}">
-                    <input type="hidden" name="to" value="{{ to }}">
-                    <input type="hidden" name="mode" value="kassenbuch">
-                    <button type="submit" class="btn btn-outline-secondary w-100 text-start">
-                        <div class="fw-semibold">Kassenbuch</div>
-                        <div class="small">Nur Barzahlungen (§146 AO / §147 AO)</div>
-                    </button>
-                </form>
-                <div class="alert alert-warning mt-3" style="font-size:0.82rem;">
-                    <strong>Hinweis:</strong> Die Exporte sind unverbindliche Hilfen. Für die UStVA
-                    und GoBD-konforme Buchhaltung prüfe bitte mit deinem Steuerberater.
-                </div>
-            </div>
-        </div>
-    </div>
+        <div class="dsx-pad dsp-muted" style="font-size:.78rem;border-top:1px solid var(--ds-line)">Die Exporte sind eine Hilfe. Für Voranmeldung und GoBD-konforme Buchhaltung stimme dich bitte mit deinem Steuerberater ab.</div>
+    </section>
 </div>
-
-<script>
-function setQuickRange(mode) {
-    var from = document.querySelector('input[name="from"]');
-    var to   = document.querySelector('input[name="to"]');
-    var now  = new Date();
-    var y = now.getFullYear(), m = now.getMonth();
-    if (mode === 'month') {
-        from.value = new Date(y, m, 1).toISOString().substring(0, 10);
-        to.value   = now.toISOString().substring(0, 10);
-    } else if (mode === 'quarter') {
-        var qStart = Math.floor(m / 3) * 3;
-        from.value = new Date(y, qStart, 1).toISOString().substring(0, 10);
-        to.value   = now.toISOString().substring(0, 10);
-    } else if (mode === 'year') {
-        from.value = new Date(y, 0, 1).toISOString().substring(0, 10);
-        to.value   = now.toISOString().substring(0, 10);
-    }
-}
-</script>
+</div>
+</div>
 {% endblock %}

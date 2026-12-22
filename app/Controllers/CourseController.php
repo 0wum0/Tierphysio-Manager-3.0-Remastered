@@ -99,8 +99,15 @@ class CourseController extends Controller
         $enrollments = $this->courses->enrollmentsForCourse($id);
         $waitlist    = $this->courses->waitlistForCourse($id);
 
+        /* Direktlink zur öffentlichen Buchungsanfrage mit vorgewähltem Kurs */
+        try {
+            $bookingUrl = (string)preg_replace('#/datenschutz(/|$)#', '/buchung$1', \App\Services\PrivacyLink::currentUrl());
+        } catch (\Throwable) {
+            $bookingUrl = '';
+        }
         $this->render('dogschool/courses/show.twig', [
             'page_title'   => $course['name'] ?? 'Kurs',
+            'booking_url'  => $bookingUrl !== '' ? $bookingUrl . '?kurs=' . (int)$course['id'] : '',
             'active_nav'   => 'courses',
             'course'       => $course,
             'sessions'     => $sessions,

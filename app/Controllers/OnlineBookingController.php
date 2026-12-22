@@ -215,20 +215,30 @@ class OnlineBookingController extends Controller
 
         /* Aktive Kurse anzeigen (falls vorhanden) */
         $courses = $this->db->safeFetchAll(
-            "SELECT c.id, c.name, c.type, c.level, c.start_date, c.start_time,
+            "SELECT c.id, c.name, c.type, c.level, c.start_date, c.start_time, c.weekday,
+                    c.duration_minutes, c.num_sessions, c.description,
                     c.max_participants, c.price_cents, c.location,
                     (SELECT COUNT(*) FROM `{$this->db->prefix('dogschool_enrollments')}` e
                       WHERE e.course_id = c.id AND e.status = 'active') AS enrolled
                FROM `{$this->db->prefix('dogschool_courses')}` c
-              WHERE c.status = 'active'
+              WHERE c.status IN ('active','full')
                 AND (c.start_date IS NULL OR c.start_date >= CURDATE())
               ORDER BY c.start_date ASC
               LIMIT 20"
         );
 
+        /* Eingaben nach Fehler wiederherstellen; Kurs per Link vorwählbar (?kurs=ID) */
+        $old = $this->session->get('booking_old', []);
+        $this->session->remove('booking_old');
+        $preCourse = (int)($old['course_id'] ?? $this->get('kurs', 0));
+        $preFor    = (string)($old['requested_for'] ?? ($preCourse > 0 ? 'course' : ''));
+
         $this->view->render('dogschool/booking/public_form.twig', [
             'page_title'   => 'Buchungsanfrage',
             'courses'      => $courses,
+            'old'          => is_array($old) ? $old : [],
+            'pre_course'   => $preCourse,
+            'pre_for'      => in_array($preFor, ['course', 'trial', 'consultation'], true) ? $preFor : 'course',
             'layout'       => 'layouts/public.twig',
             'booking_base' => '/buchung/' . $slug,
             'company_name' => $this->companyName(),
@@ -269,6 +279,13 @@ class OnlineBookingController extends Controller
             }
         }
 
+        /* Eingaben merken, damit nach einem Fehler nichts neu getippt werden muss */
+        $keep = [];
+        foreach (['first_name','last_name','email','phone','dog_name','dog_breed','dog_age_months','message','requested_for','course_id'] as $k) {
+            $keep[$k] = mb_substr(trim((string)$this->post($k, '')), 0, 2000);
+        }
+        $this->session->set('booking_old', $keep);
+
         /* Pflichtfelder */
         $firstName = trim((string)$this->post('first_name', ''));
         $lastName  = trim((string)$this->post('last_name', ''));
@@ -293,6 +310,25 @@ class OnlineBookingController extends Controller
             return;
         }
 
+        /* Anliegen nur aus der festen Liste; Kurs muss buchbar sein (aktiv, nicht vorbei) */
+        $requestedFor = (string)$this->post('requested_for', 'course');
+        if (!in_array($requestedFor, ['course', 'trial', 'consultation'], true)) {
+            $requestedFor = 'course';
+        }
+        $courseId = (int)$this->post('course_id', 0);
+        if ($courseId > 0) {
+            $ok = (int)$this->db->safeFetchColumn(
+                "SELECT COUNT(*) FROM `{$this->db->prefix('dogschool_courses')}`
+                  WHERE id = ? AND status IN ('active','full')
+                    AND (start_date IS NULL OR start_date >= CURDATE())",
+                [$courseId]
+            );
+            if ($ok === 0) {
+                $courseId = 0;
+            }
+        }
+        $this->session->remove('booking_old');
+
         $token = bin2hex(random_bytes(16));
         $this->db->safeExecute(
             "INSERT INTO `{$this->db->prefix('dogschool_booking_requests')}`
@@ -302,14 +338,14 @@ class OnlineBookingController extends Controller
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
             [
                 $token,
-                ((int)$this->post('course_id', 0)) ?: null,
+                $courseId ?: null,
                 $firstName, $lastName, $email,
                 trim((string)$this->post('phone', '')) ?: null,
                 trim((string)$this->post('dog_name', '')) ?: null,
                 trim((string)$this->post('dog_breed', '')) ?: null,
                 ((int)$this->post('dog_age_months', 0)) ?: null,
                 trim((string)$this->post('message', '')) ?: null,
-                (string)$this->post('requested_for', 'course'),
+                $requestedFor,
                 $ip,
                 substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 500),
             ]
@@ -319,7 +355,6 @@ class OnlineBookingController extends Controller
          * Fehler beim Mail-Versand blockieren NICHT die Weiterleitung zur
          * Danke-Seite — die Anfrage ist in der DB sicher gelandet. */
         try {
-            $requestedFor = (string)$this->post('requested_for', 'course');
             $subjectMap   = [
                 'course'       => 'Kursbuchung',
                 'trial'        => 'Probetraining',
@@ -342,13 +377,16 @@ class OnlineBookingController extends Controller
     {
         $slug = strtolower(trim((string)($params['slug'] ?? '')));
         $company = '';
+        $base    = '';
         if ($slug !== '' && \App\Services\TenantSlugResolver::apply($slug)) {
             $company = $this->companyName();
+            $base    = '/buchung/' . $slug;
         }
         $this->view->render('dogschool/booking/public_thanks.twig', [
             'page_title'   => 'Danke',
             'layout'       => 'layouts/public.twig',
             'company_name' => $company,
+            'booking_base' => $base,
         ]);
     }
 }

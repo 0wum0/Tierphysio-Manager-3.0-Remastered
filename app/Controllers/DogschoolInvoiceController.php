@@ -83,6 +83,7 @@ class DogschoolInvoiceController extends Controller
             'status'             => $status,
             'search'             => $search,
             'is_trainer'         => true,
+            'unbilled'           => $this->service->unbilled(),
             'list_base_url'      => '/hundeschule/rechnungen',
             'create_url'         => '/hundeschule/rechnungen/erstellen',
             /* Zusätzlich für den Hundeschul-Report-Abschnitt verfügbar,
@@ -225,6 +226,34 @@ class DogschoolInvoiceController extends Controller
         return $positions;
     }
 
+    /**
+     * Sammelabrechnung: mehrere Einschreibungen/Paket-Verkäufe auf einmal
+     * (POST enrollments[]=ID, balances[]=ID). Jede bekommt ihre eigene Rechnung.
+     */
+    public function createBulk(array $params = []): void
+    {
+        $this->requireFeature('dogschool_invoicing');
+        $this->validateCsrf();
+
+        $ids = static fn($v) => array_values(array_unique(array_filter(array_map('intval', is_array($v) ? $v : []))));
+        $done = 0;
+        $skipped = 0;
+        foreach ($ids($_POST['enrollments'] ?? []) as $eid) {
+            $this->service->createForEnrollment($eid) !== null ? $done++ : $skipped++;
+        }
+        foreach ($ids($_POST['balances'] ?? []) as $bid) {
+            $this->service->createForPackage($bid) !== null ? $done++ : $skipped++;
+        }
+
+        if ($done === 0) {
+            $this->flash('warning', 'Es wurde keine Rechnung erstellt – bitte mindestens einen Eintrag auswählen.');
+        } else {
+            $this->flash('success', $done === 1 ? '1 Rechnung erstellt.' : $done . ' Rechnungen erstellt.'
+                . ($skipped > 0 ? ' ' . $skipped . ' übersprungen (kostenlos oder Daten fehlen).' : ''));
+        }
+        $this->redirect('/hundeschule/rechnungen');
+    }
+
     public function createForEnrollment(array $params = []): void
     {
         $this->requireFeature('dogschool_invoicing');
@@ -240,6 +269,9 @@ class DogschoolInvoiceController extends Controller
         }
 
         $returnTo = (string)$this->post('return_to', '/hundeschule/rechnungen');
+        if (!str_starts_with($returnTo, '/') || str_starts_with($returnTo, '//')) {
+            $returnTo = '/hundeschule/rechnungen';
+        }
         $this->redirect($returnTo);
     }
 

@@ -2,88 +2,135 @@
 {% set active_nav = 'reports' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Auswertungen</h1>
-        <p class="page-subtitle">Kurse, Anwesenheit, Umsatz, Konversion</p>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _mon = ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'] %}
+{% set _max = 0 %}{% for m in monthly %}{% set _t = m.course + m.package + m.other %}{% if _t > _max %}{% set _max = _t %}{% endif %}{% endfor %}
+{% set _maxE = monthly|reduce((c, m) => m.enrollments > c ? m.enrollments : c, 0) %}
+{% set _seatPct = seats_total > 0 ? (seats_used * 100 / seats_total)|round : 0 %}
+{% set _srcL = {'course': ['Kurse', 'var(--ds-sky)'], 'package': ['Pakete', 'var(--ds-accent)'], 'other': ['Sonstige', 'var(--ds-teal)']} %}
+<div class="dsx">
+{% set _act %}
+    <nav class="dsx-seg dsx-seg-sm" aria-label="Zeitraum">
+        {% for m in [3, 6, 12] %}<a href="/auswertungen?monate={{ m }}" class="{{ months == m ? 'is-active' : '' }}">{{ m }} Monate</a>{% endfor %}
+    </nav>
+{% endset %}
+{{ ui.head('Auswertungen', 'Seit ' ~ _mon[from|date('n') - 1] ~ ' ' ~ from|date('Y') ~ ': Umsatz, Auslastung, Anwesenheit und neue Kunden.', 'bar-chart-2', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Umsatz', revenue_total|number_format(0, ',', '.') ~ ' €', 'brutto, aus Rechnungen', 'trending-up', 'var(--ds-accent)', '/hundeschule/rechnungen') }}
+    {{ ui.stat('Neue Teilnahmen', new_enrollments, 'Kursanmeldungen im Zeitraum', 'user-check', 'var(--ds-sky)') }}
+    {{ ui.stat('Auslastung', seats_total > 0 ? _seatPct ~ ' %' : '—', seats_used ~ ' von ' ~ seats_total ~ ' Plätzen belegt', 'pie-chart', 'var(--ds-teal)') }}
+    {{ ui.stat('Anwesenheit', attendance_pct is null ? '—' : attendance_pct ~ ' %', attendance_pct is null ? 'noch nichts erfasst' : 'da oder später gekommen', 'check-square', '#22c55e') }}
+    {{ ui.stat('Interessenten', lead_total, lead_total > 0 ? lead_converted ~ ' zu Kunden · ' ~ conversion_pct|number_format(0) ~ ' %' : 'im Zeitraum', 'user-plus', 'var(--ds-warm)', '/interessenten') }}
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-3"><div class="card"><div class="card-body">
-        <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Umsatz Kurse</div>
-        <div class="fw-bold" style="font-size:1.75rem;">{{ (revenue_courses / 100)|number_format(2, ',', '.') }} €</div>
-    </div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body">
-        <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Umsatz Pakete</div>
-        <div class="fw-bold" style="font-size:1.75rem;">{{ (revenue_packages / 100)|number_format(2, ',', '.') }} €</div>
-    </div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body">
-        <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Interessenten</div>
-        <div class="fw-bold" style="font-size:1.75rem;">{{ lead_total }}</div>
-        <div class="small" style="color:var(--bs-secondary-color);">davon {{ lead_converted }} konvertiert</div>
-    </div></div></div>
-    <div class="col-md-3"><div class="card"><div class="card-body">
-        <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Konversionsrate</div>
-        <div class="fw-bold" style="font-size:1.75rem;color:#22c55e;">{{ conversion_pct }} %</div>
-    </div></div></div>
+{# ── Umsatz je Monat ── #}
+<section class="dsp-card">
+    {% set _leg %}<span class="dsx-legend">{% for k, l in _srcL %}<span><i style="background:{{ l[1] }}"></i>{{ l[0] }}</span>{% endfor %}<span><i class="is-line"></i>Anmeldungen</span></span>{% endset %}
+    {{ ui.cardhead('Umsatz je Monat', 'bar-chart-2', null, _leg) }}
+    {% if _max == 0 and _maxE == 0 %}
+        {{ ui.empty('Noch keine Zahlen', 'Sobald Rechnungen geschrieben oder Kursanmeldungen erfasst sind, erscheint hier der Verlauf.', 'bar-chart-2') }}
+    {% else %}
+    <div class="dsx-chart" role="img" aria-label="Umsatz je Monat, gestapelt nach Kurse, Pakete und Sonstige">
+        {% for m in monthly %}
+            {% set t = m.course + m.package + m.other %}
+            <div class="dsx-chart-col" title="{{ _mon[(m.month ~ '-01')|date('n') - 1] }} {{ (m.month ~ '-01')|date('Y') }}: {{ t|number_format(2, ',', '.') }} € (Kurse {{ m.course|number_format(0, ',', '.') }} €, Pakete {{ m.package|number_format(0, ',', '.') }} €, Sonstige {{ m.other|number_format(0, ',', '.') }} €) · {{ m.enrollments }} Anmeldungen">
+                <span class="dsx-chart-v">{{ t > 0 ? (t >= 1000 ? (t / 1000)|number_format(1, ',', '.') ~ 'k' : t|number_format(0, ',', '.')) : '' }}</span>
+                <div class="dsx-chart-bar">
+                    {% if _max > 0 %}
+                    {% for k in ['other', 'package', 'course'] %}{% if m[k] > 0 %}<i style="height:{{ (m[k] * 100 / _max)|round(1) }}%;background:{{ _srcL[k][1] }}"></i>{% endif %}{% endfor %}
+                    {% endif %}
+                    {% if _maxE > 0 and m.enrollments > 0 %}<b class="dsx-chart-dot" style="bottom:{{ (m.enrollments * 100 / _maxE)|round(1) }}%">{{ m.enrollments }}</b>{% endif %}
+                </div>
+                <span class="dsx-chart-l">{{ _mon[(m.month ~ '-01')|date('n') - 1] }}</span>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="dsx-pad d-flex gap-3 flex-wrap" style="border-top:1px solid var(--ds-line);font-size:.82rem">
+        {% for k, l in _srcL %}<span><span class="dsp-muted">{{ l[0] }}:</span> <b>{{ revenue[k]|number_format(2, ',', '.') }} €</b></span>{% endfor %}
+    </div>
+    {% endif %}
+</section>
+
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Kurs-Auslastung', 'users', utilization|length, '<a href="/kurse" class="btn btn-sm btn-link">Alle Kurse</a>') }}
+        {% if utilization|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Keine laufenden Kurse.</div></div>
+        {% else %}
+        <ul class="dsp-fill">
+        {% for u in utilization %}
+            <li>
+                <span class="dsp-fill-name"><a href="/kurse/{{ u.id }}">{{ u.name }}</a>{% if u.waiting > 0 %} <span class="dsx-badge is-amber">{{ u.waiting }} warten</span>{% endif %}</span>
+                <span class="dsp-fill-num">{{ u.enrolled }}/{{ u.max_participants }} · {{ u.pct }} %</span>
+                {{ ui.fill(u.enrolled, u.max_participants, 'quota') }}
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+
+    <section class="dsp-card">
+        {{ ui.cardhead('Anwesenheit je Kurs', 'check-square', attendance|length) }}
+        {% if attendance|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Im Zeitraum noch keine Anwesenheit erfasst.</div></div>
+        {% else %}
+        <div class="dsx-scroll">
+        <table class="dsx-table">
+            <thead><tr><th>Kurs</th><th class="num">Da</th><th class="num">Später</th><th class="num">Entsch.</th><th class="num">Fehlt</th><th class="num">Quote</th></tr></thead>
+            <tbody>
+            {% for a in attendance %}
+                <tr>
+                    <td><a href="/kurse/{{ a.id }}">{{ a.name }}</a></td>
+                    <td class="num">{{ a.present }}</td><td class="num">{{ a.late }}</td><td class="num">{{ a.excused }}</td><td class="num">{{ a.absent }}</td>
+                    <td class="num">{{ ui.badge(a.pct_present ~ ' %', a.pct_present >= 80 ? 'green' : (a.pct_present >= 60 ? 'amber' : 'red')) }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        <div class="dsx-pad dsp-muted" style="font-size:.76rem;border-top:1px solid var(--ds-line)">Sortiert von niedrigster Quote – so siehst du zuerst, wo es hakt.</div>
+        {% endif %}
+    </section>
 </div>
 
-<div class="row g-3">
-    <div class="col-lg-6">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Kurs-Auslastung</span></div>
-            <div class="card-body px-0 py-0">
-                {% if utilization|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine Daten.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Kurs</th><th>Teilnehmer</th><th>Auslastung</th></tr></thead>
-                        <tbody>
-                        {% for u in utilization %}
-                            <tr>
-                                <td><a href="/kurse/{{ u.id }}" style="color:var(--bs-body-color);text-decoration:none;">{{ u.name }}</a></td>
-                                <td>{{ u.enrolled }}/{{ u.max_participants }}</td>
-                                <td style="min-width:140px;">
-                                    <div class="progress" style="height:6px;">
-                                        <div class="progress-bar" role="progressbar" style="width:{{ u.pct|default(0) }}%;background:{% if u.pct|default(0) >= 100 %}#fbbf24{% elseif u.pct|default(0) >= 75 %}#22c55e{% else %}#60a5fa{% endif %};"></div>
-                                    </div>
-                                    <div class="small mt-1" style="color:var(--bs-secondary-color);">{{ u.pct|default(0) }} %</div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Beliebteste Kursarten', 'award') }}
+        {% if top_types|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch keine Anmeldungen im Zeitraum.</div></div>
+        {% else %}
+        {% set _tmax = (top_types|first).n %}
+        <ul class="dsp-fill">
+        {% for t in top_types %}
+            {% set tn = type_names[t.type] ?? {name: t.type|capitalize, color: '#60a5fa'} %}
+            <li>
+                <span class="dsp-fill-name">{{ tn.name }}</span>
+                <span class="dsp-fill-num">{{ t.n }}</span>
+                <span class="dsp-fill-bar"><i style="width:{{ (t.n * 100 / _tmax)|round }}%;background:{{ tn.color ?: '#60a5fa' }}"></i></span>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
 
-    <div class="col-lg-6">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Anwesenheits-Quote</span></div>
-            <div class="card-body px-0 py-0">
-                {% if attendance|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Noch keine Anwesenheitsdaten.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Kurs</th><th>Anwesend</th><th>Abwesend</th><th>Quote</th></tr></thead>
-                        <tbody>
-                        {% for a in attendance %}
-                            <tr>
-                                <td><a href="/kurse/{{ a.id }}" style="color:var(--bs-body-color);text-decoration:none;">{{ a.name }}</a></td>
-                                <td>{{ a.present }}</td>
-                                <td>{{ a.absent }}</td>
-                                <td>
-                                    <span class="badge" style="background:{% if a.pct_present >= 80 %}#22c55e22;color:#22c55e{% else %}#fbbf2422;color:#fbbf24{% endif %};">{{ a.pct_present|default(0) }} %</span>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+    <section class="dsp-card">
+        {{ ui.cardhead('Woher kommen Interessenten?', 'compass', lead_total) }}
+        {% if lead_sources|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Keine Interessenten im Zeitraum.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for l in lead_sources %}
+            <li>
+                <div style="min-width:0"><b>{{ l.source|capitalize }}</b><small>{{ l.converted }} von {{ l.n }} wurden Kunden</small></div>
+                <span class="dsp-pill">{{ l.n }}</span>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
+</div>
 </div>
 {% endblock %}

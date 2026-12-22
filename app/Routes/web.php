@@ -848,6 +848,7 @@ $router->post('/trainer/{id}/verfuegbarkeit/{avail_id}/loeschen',    [TrainerCon
 $router->get('/hundeschule/rechnungen',                              [DogschoolInvoiceController::class, 'index'],        ['auth', 'feature:dogschool_invoicing']);
 $router->get('/hundeschule/rechnungen/erstellen',                    [DogschoolInvoiceController::class, 'create'],       ['auth', 'feature:dogschool_invoicing']);
 $router->post('/hundeschule/rechnungen/speichern',                   [DogschoolInvoiceController::class, 'store'],        ['auth', 'feature:dogschool_invoicing']);
+$router->post('/hundeschule/rechnungen/sammel',                      [DogschoolInvoiceController::class, 'createBulk'],   ['auth', 'feature:dogschool_invoicing']);
 $router->post('/hundeschule/rechnungen/kurs/{enrollment_id}',        [DogschoolInvoiceController::class, 'createForEnrollment'], ['auth', 'feature:dogschool_invoicing']);
 $router->post('/hundeschule/rechnungen/paket/{balance_id}',          [DogschoolInvoiceController::class, 'createForPackage'],    ['auth', 'feature:dogschool_invoicing']);
 

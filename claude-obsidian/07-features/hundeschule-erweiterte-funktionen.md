@@ -154,3 +154,29 @@ Getestet lokal (Playwright, alle Aktionen mit DB-Prüfung, Handy ohne Überlauf,
 **Trainer** (`/trainer`): Team-Kacheln mit Wochentag-Leiste, Spezialgebieten, Terminen der Woche. Detail: Live-Vorschau des Profils, Kursliste, nächste Termine, Wochenansicht der festen Zeiten; Zeiten für **mehrere Wochentage auf einmal** (`weekdays[]`), Ende muss nach Beginn liegen (Server + Browser).
 
 **Technik:** gemeinsamer Trait `App\Repositories\Concerns\DogOptions` (Package-, Consent-, TrainingPlanRepository). CSS-Version `20261222d`.
+
+## Premium-Update Paket 4 – Finanzen + öffentliche Buchung (22.12.2026)
+
+**Kurs-Rechnungen (`/hundeschule/rechnungen`)**
+- Neue Karte „Noch abzurechnen“ (`dogschool/invoices/_unbilled.twig`, nur bei `is_trainer_view` in der geteilten `invoices/index.twig` – Praxis-Ansicht unverändert): alle Kursanmeldungen (aktiv/abgeschlossen, Halter gesetzt, Preis > 0) und Paketkäufe ohne Rechnung, mit Summe.
+- Einzeln („Rechnung“) oder als Sammelabrechnung: `POST /hundeschule/rechnungen/sammel` (`enrollments[]`, `balances[]`) → je Eintrag eine eigene Rechnung.
+- `DogschoolInvoiceService::unbilled()`; Bugfix: `createForEnrollment` nutzt jetzt `COALESCE(e.price_cents, c.price_cents)` – individueller Anmeldepreis wurde vorher vom Kurspreis überschrieben.
+- `return_to` bei Einzelrechnung nur noch lokale Pfade. Altes, ungenutztes `dogschool/invoices/index.twig` entfernt.
+
+**DATEV-/Steuerexport (`/hundeschule/steuerexport`)**
+- Server-seitige Schnellauswahl (Dieser Monat, Vormonat, Quartal, Vorquartal, Jahr, Vorjahr). Bugfix: altes JS nutzte `toISOString()` → UTC-Verschiebung, der 1. wurde zum Vortag.
+- Datumsprüfung (von > bis wird getauscht), Kennzahlen Netto/USt/Brutto/bar, Steuersatz-Tabelle mit Erlöskonten 8400/8300/8200, „Woher kommt der Umsatz?“ (Kurse/Pakete/Sonstiges), Warnung bei Entwürfen im Zeitraum. `DatevExportService::breakdown()`.
+
+**Auswertungen (`/auswertungen`)**
+- Zeitraum 3/6/12 Monate, gestapeltes Monatsdiagramm (Kurse/Pakete/Sonstige + Anmeldungen), Anwesenheitsquote je Kurs (später = da), beliebteste Kursarten, Interessenten-Quellen.
+- Bugfix: Auslastungs-Query nutzte `NULLS LAST` (MariaDB-Syntaxfehler) → Liste war immer leer. Jetzt in PHP sortiert, inkl. Warteliste (`waiting`/`offered`).
+
+**Öffentliche Buchungsanfrage (`/buchung/{kennung}`)**
+- Neues 3-Schritte-Formular (Anliegen als Karten, Kurs-Auswahl mit Preis/Plätzen/„ausgebucht · Warteliste“, Hund, Kontakt), Live-Zusammenfassung, Client-Prüfung. Eigenes CSS `public/assets/css/booking-public.css`.
+- Bugfix: Fehlermeldungen wurden nie angezeigt (Template las `session_flash`, global heißt `flash`). Eingaben bleiben nach Fehler erhalten (`booking_old` in der Session).
+- `?kurs=ID` wählt einen Kurs vor; auf der Kursseite gibt es den Button „Buchungslink“ (kopiert den Direktlink, nur mit Feature `dogschool_online_booking` und Kurs aktiv/voll).
+- Server: `requested_for` nur aus fester Liste, `course_id` nur wenn Kurs existiert, aktiv/voll und nicht vorbei; auch volle Kurse (Warteliste) werden angezeigt.
+- Danke-Seite mit „So geht’s weiter“ + „Noch eine Anfrage“; Hinweisseite für unvollständige Links überarbeitet.
+- Unverändert: Honeypot, IP-Rate-Limit, DSGVO-Pflicht, Tiertherapie-Praxen werden auf `/anmeldung/{kennung}` weitergeleitet (getestet).
+
+Tests: Playwright 36/36 (inkl. Therapeuten-Modus: `/rechnungen` ohne Hundeschul-Block, `/buchung` → `/anmeldung`), Mobil 390 px ohne Überlauf, CI 10/10. CSS `dogschool-premium.css?v=20261222e`.

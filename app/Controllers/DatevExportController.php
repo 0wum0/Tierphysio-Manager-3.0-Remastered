@@ -25,8 +25,25 @@ class DatevExportController extends Controller
 
         $from = (string)$this->get('from', date('Y-m-01'));
         $to   = (string)$this->get('to',   date('Y-m-d'));
+        $isDate = static fn(string $d) => (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $d);
+        if (!$isDate($from)) { $from = date('Y-m-01'); }
+        if (!$isDate($to))   { $to   = date('Y-m-d'); }
+        if ($from > $to)     { [$from, $to] = [$to, $from]; }
 
         $summary = $this->service->summaryByTaxRate($from, $to);
+
+        /* Schnellauswahl – serverseitig berechnet (keine Zeitzonen-Verschiebung) */
+        $q      = (int)ceil((int)date('n') / 3);
+        $qStart = date('Y') . '-' . str_pad((string)(($q - 1) * 3 + 1), 2, '0', STR_PAD_LEFT) . '-01';
+        $pqStart = date('Y-m-d', strtotime($qStart . ' -3 months'));
+        $presets = [
+            ['label' => 'Dieser Monat',  'from' => date('Y-m-01'), 'to' => date('Y-m-t')],
+            ['label' => 'Vormonat',      'from' => date('Y-m-01', strtotime('first day of last month')), 'to' => date('Y-m-t', strtotime('first day of last month'))],
+            ['label' => 'Quartal',       'from' => $qStart, 'to' => date('Y-m-t', strtotime($qStart . ' +2 months'))],
+            ['label' => 'Vorquartal',    'from' => $pqStart, 'to' => date('Y-m-t', strtotime($pqStart . ' +2 months'))],
+            ['label' => 'Dieses Jahr',   'from' => date('Y-01-01'), 'to' => date('Y-12-31')],
+            ['label' => 'Vorjahr',       'from' => (date('Y') - 1) . '-01-01', 'to' => (date('Y') - 1) . '-12-31'],
+        ];
 
         $this->render('dogschool/datev/index.twig', [
             'page_title'  => 'Steuerexport',
@@ -37,6 +54,8 @@ class DatevExportController extends Controller
             'total_net'   => array_sum(array_column($summary, 'net')),
             'total_tax'   => array_sum(array_column($summary, 'tax')),
             'total_gross' => array_sum(array_column($summary, 'gross')),
+            'breakdown'   => $this->service->breakdown($from, $to),
+            'presets'     => $presets,
         ]);
     }
 

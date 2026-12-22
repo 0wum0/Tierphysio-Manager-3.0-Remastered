@@ -3,34 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Danke!</title>
+    <meta name="robots" content="noindex">
+    <title>Danke!{% if company_name ?? false %} – {{ company_name }}{% endif %}</title>
     <link rel="stylesheet" href="/themes/smart-tierphysio/css/smartapp.min.css">
     <script src="/themes/smart-tierphysio/scripts/core/saveloadscript.js"></script>
     <link rel="stylesheet" href="/assets/css/pro-design.css?v=20261201a">
     <link rel="stylesheet" href="/assets/css/portal-pro.css?v=20261201a">
+    <link rel="stylesheet" href="/assets/css/booking-public.css?v=20261222a">
     <style>body{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:2rem 1rem}</style>
 </head>
 <body>
-    <div class="pf-shell" style="text-align:center;padding-top:0">
+    <div class="pf-shell bk-thanks">
         <div class="pf-check">
             <svg viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="#2bb8a8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
-        <h1 class="mb-3" style="font-weight:800;letter-spacing:-.03em">Anfrage erfolgreich gesendet</h1>
-        {% if company_name ?? false %}<p style="font-weight:600;">{{ company_name }}</p>{% endif %}
-        <p class="text-secondary mb-4">
-            Vielen Dank! Wir haben deine Buchungsanfrage erhalten und eine
-            <strong class="text-light">Eingangsbestätigung an deine E-Mail-Adresse</strong>
-            geschickt. Sobald wir deine Anfrage geprüft haben, melden wir uns bei dir —
-            spätestens innerhalb von <strong class="text-light">2 Werktagen</strong>.
-        </p>
+        {% if company_name ?? false %}<p class="bk-company">{{ company_name }}</p>{% endif %}
+        <h1>Danke, deine Anfrage ist da!</h1>
+        <p class="bk-lead">Wir freuen uns auf dich und deinen Hund.</p>
 
-        {# Kein „Zur Startseite"-Button: Tierhalter haben hier keine
-           öffentliche Startseite (nur Portal-Login hinter Einladung).
-           Stattdessen nur ein dezenter Hinweis zum Schließen des Tabs. #}
-        <p class="small text-secondary mt-4 mb-0">
-            Du kannst dieses Fenster jetzt schließen. Bei Rückfragen schreib uns
-            einfach eine Nachricht.
-        </p>
+        <ol class="bk-next">
+            <li><b>Bestätigung per E-Mail</b><span>Du bekommst gleich eine Eingangsbestätigung – schau zur Sicherheit auch im Spam-Ordner nach.</span></li>
+            <li><b>Wir melden uns</b><span>Innerhalb von 2 Werktagen – per E-Mail oder Telefon, um alles Weitere abzustimmen.</span></li>
+            <li><b>Los geht’s</b><span>Sobald der Termin steht, bekommst du alle Infos zum Ort und was du mitbringen solltest.</span></li>
+        </ol>
+
+        {% if booking_base ?? false %}
+            <a href="{{ booking_base }}" class="btn btn-outline-secondary mt-2">Noch eine Anfrage stellen</a>
+        {% endif %}
+        <p class="pf-note">Du kannst dieses Fenster jetzt schließen.</p>
     </div>
 </body>
 </html>

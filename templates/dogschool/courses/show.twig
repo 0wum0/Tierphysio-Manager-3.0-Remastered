@@ -28,6 +28,7 @@
 {% endset %}
 {% set _act %}
     {% if _emails %}<a href="mailto:?bcc={{ _emails|url_encode }}&subject={{ ('Kurs: ' ~ course.name)|url_encode }}" class="btn btn-outline-secondary btn-sm" title="E-Mail an alle aktiven Teilnehmer (BCC)">{{ ui.icon('mail') }} Alle anschreiben</a>{% endif %}
+    {% if booking_url ?? false and (features.dogschool_online_booking ?? false) and course.status in ['active','full'] %}<button type="button" class="btn btn-outline-secondary btn-sm" data-copy="{{ booking_url }}" title="Link zur Buchungsanfrage für genau diesen Kurs kopieren – z. B. für Homepage, WhatsApp oder Instagram">{{ ui.icon('link') }} <span>Buchungslink</span></button>{% endif %}
     <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cs-modal-edit-course">{{ ui.icon('edit-2') }} Bearbeiten</button>
     <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-enroll">{{ ui.icon('user-plus') }} Hund einschreiben</button>
 {% endset %}
@@ -482,5 +483,15 @@ document.getElementById('modal-session-edit').addEventListener('show.bs.modal', 
         }
     });
 })();
+</script>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var t = b.dataset.copy, l = b.querySelector('span'), o = l.textContent;
+        var done = function () { l.textContent = 'Kopiert ✓'; setTimeout(function () { l.textContent = o; }, 1800); };
+        if (navigator.clipboard) { navigator.clipboard.writeText(t).then(done, function () { prompt('Link kopieren:', t); }); }
+        else { prompt('Link kopieren:', t); }
+    });
+});
 </script>
 {% endblock %}
