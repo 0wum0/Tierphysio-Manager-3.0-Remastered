@@ -226,93 +226,59 @@ class OwnerPortalBookingController extends Controller
 
     /* ═══════════════════ Pakete ═══════════════════ */
 
-    /** GET /portal/pakete — Katalog buchbarer Pakete. */
+    /** GET /portal/pakete — Karten & Pakete: eigene Karten + Katalog. */
     public function packagesIndex(array $params = []): void
     {
         $this->requireTrainerTenant();
         $user = $this->requireOwnerAuth();
 
-        $packages     = $this->packages->listActive();
-        $ownedBalances = $this->packages->balancesForOwner((int)$user['owner_id']);
+        $data = (new DogschoolBookingService($this->db, $this->courses))->packages((int)$user['owner_id']);
 
         $this->render('@owner-portal/owner_packages.twig', array_merge(
             $this->portalBase($user),
             [
-                'page_title'     => 'Pakete',
-                'active_nav'     => 'pakete',
-                'packages'       => $packages,
-                'owned_balances' => $ownedBalances,
+                'page_title' => 'Karten & Pakete',
+                'active_nav' => 'pakete',
+                'packages'   => $data['packages'],
+                'balances'   => $data['balances'],
+                'dogs'       => $data['dogs'],
             ]
         ));
     }
 
-    /** POST /portal/pakete/{id}/kaufen — ein Paket kaufen (erzeugt Balance + Rechnung). */
+    /** POST /portal/pakete/{id}/kaufen — Paket kaufen (Karte + Rechnung). */
     public function packagePurchase(array $params = []): void
     {
         $this->requireTrainerTenant();
         $user = $this->requireOwnerAuth();
         $this->validateCsrf();
 
-        $packageId = (int)($params['id'] ?? 0);
-        $patientId = (int)$this->post('patient_id', 0) ?: null;
+        $res = (new DogschoolBookingService($this->db, $this->courses, $this->dogschoolInvoices, $this->push))
+            ->buyPackage((int)($params['id'] ?? 0), (int)$user['owner_id'], (int)$this->post('patient_id', 0) ?: null, 'Kundenportal');
 
-        $pkg = $this->packages->findById($packageId);
-        if (!$pkg || (int)$pkg['is_active'] !== 1) {
-            $this->session->flash('error', 'Dieses Paket ist aktuell nicht verfügbar.');
-            $this->redirect('/portal/pakete');
-            return;
-        }
-
-        /* Falls Patient angegeben: er muss dem Halter gehören. */
-        if ($patientId !== null) {
-            $owns = $this->db->safeFetchColumn(
-                "SELECT id FROM `{$this->db->prefix('patients')}`
-                  WHERE id = ? AND owner_id = ? LIMIT 1",
-                [$patientId, (int)$user['owner_id']]
-            );
-            if (!$owns) {
-                $this->session->flash('error', 'Dieser Hund gehört nicht zu deinem Konto.');
-                $this->redirect('/portal/pakete');
-                return;
-            }
-        }
-
-        $balanceId = (int)$this->packages->createBalance(
-            $packageId,
-            (int)$user['owner_id'],
-            $patientId,
-            'Gekauft über Kundenportal am ' . date('d.m.Y H:i')
-        );
-
-        if ($balanceId <= 0) {
-            $this->session->flash('error', 'Paketkauf fehlgeschlagen — bitte kontaktiere die Hundeschule.');
-            $this->redirect('/portal/pakete');
-            return;
-        }
-
-        /* Automatische Rechnung. */
-        try {
-            $this->dogschoolInvoices->createForPackage($balanceId);
-        } catch (\Throwable $e) {
-            error_log('[PortalBooking] auto-invoice (package) failed: ' . $e->getMessage());
-        }
-
-        /* Push an alle Trainer: Paket wurde über das Portal gekauft */
-        try {
-            $this->push->notifyAllTherapists(
-                0,
-                'new_package',
-                sprintf('Paket "%s" wurde über das Portal gekauft.', $pkg['name'] ?? 'Paket'),
-                ['screen' => 'owners'],
-                'package',
-                $packageId
-            );
-        } catch (\Throwable) {}
-
-        $this->session->flash(
-            'success',
-            'Paket erfolgreich gebucht! Die Rechnung findest du unter "Rechnungen".'
-        );
+        match ($res['result']) {
+            'ok'        => $this->session->flash('success', 'Paket erfolgreich gebucht! Die Rechnung findest du unter "Rechnungen".'),
+            'not_found' => $this->session->flash('error', 'Dieses Paket ist aktuell nicht verfügbar.'),
+            'not_owner' => $this->session->flash('error', 'Dieser Hund gehört nicht zu deinem Konto.'),
+            default     => $this->session->flash('error', 'Paketkauf fehlgeschlagen — bitte kontaktiere die Hundeschule.'),
+        };
         $this->redirect('/portal/pakete');
+    }
+
+    /** POST /portal/warteliste/{id}/verlassen — sich selbst von der Warteliste nehmen. */
+    public function waitlistLeave(array $params = []): void
+    {
+        $this->requireTrainerTenant();
+        $user = $this->requireOwnerAuth();
+        $this->validateCsrf();
+
+        $ok = (new DogschoolBookingService($this->db, $this->courses))
+            ->leaveWaitlist((int)($params['id'] ?? 0), (int)$user['owner_id'], 'Kundenportal');
+        $this->session->flash($ok ? 'success' : 'error', $ok
+            ? 'Erledigt – du stehst nicht mehr auf der Warteliste.'
+            : 'Dieser Wartelisten-Eintrag wurde nicht gefunden.');
+
+        $back = (string)$this->post('return_to', '/portal/dashboard');
+        $this->redirect(preg_match('#^/portal/[a-z0-9/_-]*$#i', $back) ? $back : '/portal/dashboard');
     }
 }

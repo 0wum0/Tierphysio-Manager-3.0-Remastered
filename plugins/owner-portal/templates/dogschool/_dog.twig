@@ -1,6 +1,6 @@
 {# Hundeschul-Block auf der Hundeseite im Portal (nur Trainer-Tenants). Erwartet ds_dog = DogProfileService::forDog() #}
 {% import '@owner-portal/dogschool/_macros.twig' as m %}
-<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222c">
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222d">
 {% set d = ds_dog %}
 <div class="pds" id="hundeschule">
     {{ m.hero(d.next, d.courses ? 'Gerade ist kein Termin geplant.' : 'Noch in keinem Kurs – schau dir unsere Kurse an.') }}
@@ -14,7 +14,7 @@
         <section class="pds-card{% if not d.plans %} is-wide{% endif %}">
             <div class="pds-card-h"><span class="pds-ico">🎓</span><h2>Kurse & Events</h2>{% if d.courses %}<span class="pds-count">{{ d.courses|length }}</span>{% endif %}<a class="pds-more" href="/portal/kurse">Kurs buchen →</a></div>
             {% if d.courses %}{{ m.courses(d.courses, false) }}{% else %}<div class="pds-empty">Noch keine Kurse.</div>{% endif %}
-            {% if d.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in d.waitlist %}<li><div class="pds-row"><div class="pds-row-t">{{ w.course_name }}</div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
+            {% if d.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in d.waitlist %}<li><div class="pds-row"><div><div class="pds-row-t">{{ w.course_name }}</div><form method="POST" action="/portal/warteliste/{{ w.id }}/verlassen" class="pds-leave" onsubmit="return confirm('Wirklich von der Warteliste für „{{ w.course_name|e('js') }}“ nehmen?');"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/portal/tiere/{{ pet.id ?? '' }}"><button type="submit">Warteliste verlassen</button></form></div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
         </section>
         {% if d.plans %}
         <section class="pds-card">

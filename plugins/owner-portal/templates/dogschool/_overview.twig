@@ -1,7 +1,9 @@
 {# Hundeschul-Übersicht im Portal-Dashboard (nur Trainer-Tenants). Erwartet ds = DogProfileService::forOwner() #}
 {% import '@owner-portal/dogschool/_macros.twig' as m %}
-<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222c">
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222d">
 <div class="pds">
+    {% if flash.success ?? null %}<div class="pds-flash">{{ flash.success }}</div>{% endif %}
+    {% if flash.error ?? null %}<div class="pds-flash is-error">{{ flash.error }}</div>{% endif %}
     {{ m.hero(ds.next, ds.courses ? 'Gerade ist kein Termin geplant.' : 'Noch kein Kurs gebucht – finde den passenden Kurs für deinen Hund.') }}
 
     {% if ds.stats.consents_missing > 0 %}
@@ -19,7 +21,7 @@
         <section class="pds-card{% if not ds.plans and not ds.packages %} is-wide{% endif %}">
             <div class="pds-card-h"><span class="pds-ico">🎓</span><h2>Meine Kurse</h2>{% if ds.courses %}<span class="pds-count">{{ ds.courses|length }}</span>{% endif %}<a class="pds-more" href="/portal/kurse">Alle Kurse →</a></div>
             {% if ds.courses %}{{ m.courses(ds.courses|slice(0, 5), true) }}{% else %}<div class="pds-empty">Du bist noch in keinem Kurs. Unter „Kurse“ kannst du deinen Hund direkt anmelden.</div>{% endif %}
-            {% if ds.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in ds.waitlist %}<li><div class="pds-row"><div><div class="pds-row-t">{{ w.course_name }}</div><div class="pds-row-s">{% if w.patient_name %}mit {{ w.patient_name }} · {% endif %}auf der Warteliste</div></div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
+            {% if ds.waitlist %}<ul class="pds-list" style="border-top:1px solid var(--pds-line);">{% for w in ds.waitlist %}<li><div class="pds-row"><div><div class="pds-row-t">{{ w.course_name }}</div><div class="pds-row-s">{% if w.patient_name %}mit {{ w.patient_name }} · {% endif %}auf der Warteliste</div><form method="POST" action="/portal/warteliste/{{ w.id }}/verlassen" class="pds-leave" onsubmit="return confirm('Wirklich von der Warteliste für „{{ w.course_name|e('js') }}“ nehmen?');"><input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/portal/dashboard"><button type="submit">Warteliste verlassen</button></form></div><span class="pds-pill a">{{ w.status == 'offered' ? 'Platz frei – melde dich!' : 'Warteliste' ~ (w.position ? ' #' ~ w.position : '') }}</span></div></li>{% endfor %}</ul>{% endif %}
         </section>
         {% if ds.plans %}
         <section class="pds-card">

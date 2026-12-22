@@ -1,103 +1,79 @@
 {% extends '@owner-portal/portal_layout.twig' %}
 {% set active_nav = 'pakete' %}
 {% block content %}
+<link rel="stylesheet" href="/assets/css/portal-dogschool.css?v=20261222d">
+{% set _fs = flash.success ?? null %}{% set _fe = flash.error ?? null %}
+{% set _st = {'active':['aktiv','g'],'used_up':['aufgebraucht','n'],'expired':['abgelaufen','n'],'cancelled':['storniert','n']} %}
 
-<h1 class="portal-page-title">📦 Pakete</h1>
-<p class="text-secondary" style="margin-top:-.4rem;margin-bottom:1rem;">
-    Kaufe ein Trainings-Paket und löse die Einheiten flexibel bei kommenden Terminen ein.
-</p>
+<h1 class="portal-page-title portal-page-title-gradient">Karten &amp; Pakete</h1>
+<p class="pds-lead">Mit einer Mehrfachkarte trainierst du flexibel – die Einheiten werden bei deinen Terminen abgebucht.</p>
 
-{# ── Aktuelle Guthaben des Halters ── #}
-{% if owned_balances %}
-    <div class="card mb-3">
-        <div class="card-body">
-            <h3 style="font-size:.95rem;font-weight:600;margin-bottom:.8rem;">💰 Dein Guthaben</h3>
-            <table class="portal-table" style="width:100%;">
-                <thead>
-                    <tr>
-                        <th>Paket</th>
-                        <th>Verfügbar</th>
-                        <th>Gültig bis</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                {% for b in owned_balances %}
-                    {% set left = b.units_total - b.units_used %}
-                    <tr>
-                        <td>{{ b.package_name|default('—') }}</td>
-                        <td>
-                            <strong>{{ left }}</strong> / {{ b.units_total }} Einheiten
-                        </td>
-                        <td class="text-secondary">
-                            {{ b.expires_at ? b.expires_at|date('d.m.Y') : 'unbegrenzt' }}
-                        </td>
-                        <td>
-                            {% set sc = {'active':'badge-paid','used_up':'badge-draft','expired':'badge-open','cancelled':'badge-draft'} %}
-                            <span class="badge-status {{ sc[b.status]|default('badge-open') }}">{{ b.status }}</span>
-                        </td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
+{% if _fs %}<div class="pds-flash">{{ _fs }}</div>{% endif %}
+{% if _fe %}<div class="pds-flash is-error">{{ _fe }}</div>{% endif %}
+
+<div class="pds">
+{% if balances %}
+    <section class="pds-card">
+        <div class="pds-card-h"><span class="pds-ico" style="--i:#22c55e">🎟</span><h2>Deine Karten</h2><span class="pds-count">{{ balances|length }}</span></div>
+        <ul class="pds-list">
+        {% for b in balances %}
+            {% set st = _st[b.status] ?? [b.status, 'n'] %}
+            {% set pct = b.units_total > 0 ? (b.units_left * 100 / b.units_total)|round : 0 %}
+            <li{% if b.status != 'active' %} style="opacity:.6"{% endif %}>
+                <div class="pds-row">
+                    <div style="min-width:0;flex:1;">
+                        <div class="pds-row-t">{{ b.package_name ?: 'Karte' }}{% if b.patient_name %} · {{ b.patient_name }}{% endif %}</div>
+                        <div class="pds-row-s">Noch <b>{{ b.units_left }}</b> von {{ b.units_total }} {{ b.units_total == 1 ? 'Einheit' : 'Einheiten' }} · {{ b.expires_at ? 'gültig bis ' ~ b.expires_at|date('d.m.Y') : 'unbegrenzt gültig' }}</div>
+                        <div class="pds-bar" style="margin-top:.45rem;max-width:320px;"><i style="width:{{ pct }}%;--b1:#f59e0b;--b2:#fbbf24;"></i></div>
+                    </div>
+                    <span class="pds-pill {{ b.expiring ? 'a' : st[1] }}">{{ b.expiring ? 'läuft bald ab' : st[0] }}</span>
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+    </section>
 {% endif %}
 
-{# ── Verfügbare Pakete zum Kaufen ── #}
-{% if packages %}
-    <h2 style="font-size:1.1rem;font-weight:600;margin:1.5rem 0 .8rem;">Verfügbare Pakete</h2>
-    <div class="pet-grid">
-    {% for pkg in packages %}
-        <div class="pet-card" style="display:flex;flex-direction:column;">
-            <div class="pet-card-body" style="flex:1;display:flex;flex-direction:column;">
-                <div class="pet-card-name">{{ pkg.name }}</div>
-
-                {% if pkg.description %}
-                    <div class="pet-card-meta" style="margin-top:.4rem;flex:1;">
-                        {{ pkg.description }}
-                    </div>
-                {% endif %}
-
-                <div style="margin-top:.8rem;padding:.6rem;background:var(--bs-tertiary-bg);border-radius:8px;">
-                    <div class="text-secondary" style="font-size:.75rem;">Umfang</div>
-                    <div style="font-weight:600;">
-                        {{ pkg.total_units }} Einheit{{ pkg.total_units != 1 ? 'en' : '' }}
-                        {% if pkg.validity_days %}
-                            <span class="text-secondary" style="font-weight:400;font-size:.8rem;">
-                                · gültig {{ pkg.validity_days }} Tage
-                            </span>
-                        {% endif %}
-                    </div>
+    <section class="pds-card">
+        <div class="pds-card-h"><span class="pds-ico">🛒</span><h2>Zum Kaufen</h2>{% if packages %}<span class="pds-count">{{ packages|length }}</span>{% endif %}</div>
+        {% if packages %}
+        <div class="pds-pkgs">
+        {% for p in packages %}
+            <article class="pds-pkg">
+                <div class="pds-pkg-name">{{ p.name }}</div>
+                {% if p.description %}<div class="pds-row-s" style="white-space:pre-line;">{{ p.description }}</div>{% endif %}
+                <div class="pds-pkg-facts">
+                    <span>{{ p.total_units }} {{ p.total_units == 1 ? 'Einheit' : 'Einheiten' }}</span>
+                    <span>{{ p.valid_days ? p.valid_days ~ ' Tage gültig' : 'unbegrenzt gültig' }}</span>
                 </div>
-
-                <div style="margin-top:.8rem;text-align:center;">
-                    <div class="text-secondary" style="font-size:.75rem;">Preis</div>
-                    <div style="font-size:1.4rem;font-weight:700;color:var(--bs-primary);">
-                        {{ (pkg.price_cents / 100)|number_format(2, ',', '.') }} €
-                    </div>
+                <div class="pds-pkg-price">{{ (p.price_cents / 100)|number_format(2, ',', '.') }} €
+                    {% if p.unit_cents and p.total_units > 1 %}<small>{{ (p.unit_cents / 100)|number_format(2, ',', '.') }} € je Einheit</small>{% endif %}
                 </div>
-
-                <form method="POST" action="/portal/pakete/{{ pkg.id }}/kaufen" style="margin-top:.8rem;"
-                      onsubmit="return confirm('Paket „{{ pkg.name|e('js') }}\u00ab für {{ (pkg.price_cents / 100)|number_format(2, ',', '.') }} € jetzt verbindlich kaufen?');">
+                <form method="POST" action="/portal/pakete/{{ p.id }}/kaufen" class="pds-sign"
+                      data-confirm="„{{ p.name }}“ für {{ (p.price_cents / 100)|number_format(2, ',', '.') }} € verbindlich kaufen? Du erhältst eine Rechnung.">
                     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="portal-btn portal-btn-primary" style="width:100%;">
-                        Jetzt kaufen
-                    </button>
+                    {% if dogs|length > 1 %}
+                        <select name="patient_id" class="pds-select" aria-label="Für welchen Hund?">
+                            <option value="">Für alle meine Hunde</option>
+                            {% for d in dogs %}<option value="{{ d.id }}">Nur für {{ d.name }}</option>{% endfor %}
+                        </select>
+                    {% elseif dogs|length == 1 %}
+                        <input type="hidden" name="patient_id" value="{{ dogs[0].id }}">
+                    {% endif %}
+                    <button type="submit" class="portal-btn portal-btn-primary" style="width:100%;justify-content:center;">Kaufen</button>
                 </form>
-            </div>
+            </article>
+        {% endfor %}
         </div>
-    {% endfor %}
-    </div>
-{% else %}
-    <div class="card">
-        <div class="card-body text-center py-5">
-            <svg width="48" height="48" fill="none" viewBox="0 0 24 24" style="opacity:.2;margin-bottom:1rem;">
-                <path stroke="currentColor" stroke-width="1.5" d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
-            </svg>
-            <p class="text-secondary mb-0">Aktuell sind keine Pakete verfügbar.</p>
-        </div>
-    </div>
-{% endif %}
+        {% else %}
+            <div class="pds-empty">Aktuell bietet die Hundeschule keine Karten online an.</div>
+        {% endif %}
+    </section>
+</div>
 
+<script>
+document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { if (!confirm(f.dataset.confirm)) e.preventDefault(); });
+});
+</script>
 {% endblock %}

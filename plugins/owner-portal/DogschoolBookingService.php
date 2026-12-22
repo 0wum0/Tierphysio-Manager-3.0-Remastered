@@ -6,11 +6,12 @@ namespace Plugins\OwnerPortal;
 
 use App\Core\Database;
 use App\Repositories\CourseRepository;
+use App\Repositories\PackageRepository;
 use App\Services\DogschoolInvoiceService;
 use App\Services\PushNotificationService;
 
 /**
- * Kursbuchung durch Halter – gemeinsam genutzt vom Web-Portal
+ * Kursbuchung, Karten/Pakete und Warteliste für Halter – gemeinsam genutzt vom Web-Portal
  * (OwnerPortalBookingController) und der Halter-App (OwnerPortalMobileController).
  *
  * Gibt nur öffentliche Kursangaben heraus (keine Notizen, Trainer-IDs, Steuersätze).
@@ -189,6 +190,134 @@ class DogschoolBookingService
             } catch (\Throwable) {}
         }
         return ['result' => 'enrolled', 'enrollment_id' => $enrollmentId, 'patient' => $patient, 'course' => $course];
+    }
+
+    /* ═══════════════════ Karten & Pakete ═══════════════════ */
+
+    /** Kaufbare Pakete (nur öffentliche Felder) + eigene Karten des Halters. */
+    public function packages(int $ownerId): array
+    {
+        $catalog = $this->db->safeFetchAll(
+            "SELECT id, name, description, type, total_units, valid_days, price_cents
+               FROM `{$this->t('dogschool_packages')}`
+              WHERE is_active = 1
+              ORDER BY price_cents ASC, name ASC"
+        );
+        foreach ($catalog as &$p) {
+            $p['id']          = (int)$p['id'];
+            $p['total_units'] = (int)$p['total_units'];
+            $p['valid_days']  = $p['valid_days'] !== null ? (int)$p['valid_days'] : null;
+            $p['price_cents'] = (int)$p['price_cents'];
+            $p['unit_cents']  = $p['total_units'] > 0 ? (int)round($p['price_cents'] / $p['total_units']) : null;
+        }
+        unset($p);
+
+        $balances = $this->db->safeFetchAll(
+            "SELECT b.id, b.package_id, b.patient_id, b.units_total, b.units_used,
+                    (b.units_total - b.units_used) AS units_left,
+                    b.purchased_at, b.expires_at, b.status,
+                    p.name AS package_name, pt.name AS patient_name
+               FROM `{$this->t('dogschool_package_balances')}` b
+               LEFT JOIN `{$this->t('dogschool_packages')}` p ON p.id = b.package_id
+               LEFT JOIN `{$this->t('patients')}` pt ON pt.id = b.patient_id
+              WHERE b.owner_id = ?
+              ORDER BY b.status = 'active' DESC, b.purchased_at DESC, b.id DESC",
+            [$ownerId]
+        );
+        $today = date('Y-m-d');
+        foreach ($balances as &$b) {
+            foreach (['id', 'package_id', 'units_total', 'units_used', 'units_left'] as $k) {
+                $b[$k] = (int)$b[$k];
+            }
+            $b['patient_id'] = $b['patient_id'] !== null ? (int)$b['patient_id'] : null;
+            /* abgelaufene Karten als solche zeigen, auch wenn der Cron noch nicht lief */
+            if ($b['status'] === 'active' && !empty($b['expires_at']) && $b['expires_at'] < $today) {
+                $b['status'] = 'expired';
+            }
+            $b['expiring'] = $b['status'] === 'active' && !empty($b['expires_at'])
+                && $b['expires_at'] <= date('Y-m-d', strtotime('+14 days'));
+        }
+        unset($b);
+
+        return [
+            'packages' => $catalog,
+            'balances' => $balances,
+            'dogs'     => array_map(fn($d) => ['id' => (int)$d['id'], 'name' => $d['name']], $this->pets($ownerId)),
+        ];
+    }
+
+    /**
+     * Paket kaufen: legt die Karte an, erzeugt die Rechnung und informiert die Trainer.
+     * @return array{result:string, balance_id?:int, package?:array}
+     *   result: not_found | not_owner | error | ok
+     */
+    public function buyPackage(int $packageId, int $ownerId, ?int $patientId, string $channel): array
+    {
+        $repo = new PackageRepository($this->db);
+        $pkg  = $packageId > 0 ? $repo->findById($packageId) : false;
+        if (!$pkg || (int)$pkg['is_active'] !== 1) {
+            return ['result' => 'not_found'];
+        }
+        if ($patientId !== null && $patientId > 0) {
+            $owns = $this->db->safeFetchColumn(
+                "SELECT id FROM `{$this->t('patients')}` WHERE id = ? AND owner_id = ? LIMIT 1",
+                [$patientId, $ownerId]
+            );
+            if (!$owns) {
+                return ['result' => 'not_owner'];
+            }
+        } else {
+            $patientId = null;
+        }
+
+        $balanceId = (int)$repo->createBalance($packageId, $ownerId, $patientId, 'Gekauft über ' . $channel . ' am ' . date('d.m.Y H:i'));
+        if ($balanceId <= 0) {
+            return ['result' => 'error'];
+        }
+        if ($this->invoices) {
+            try {
+                $this->invoices->createForPackage($balanceId);
+            } catch (\Throwable $e) {
+                error_log('[PortalBooking] auto-invoice (package) failed: ' . $e->getMessage());
+            }
+        }
+        if ($this->push) {
+            try {
+                $this->push->notifyAllTherapists(
+                    0,
+                    'new_package',
+                    sprintf('Paket "%s" wurde über das Portal gekauft.', $pkg['name'] ?? 'Paket'),
+                    ['screen' => 'owners'],
+                    'package',
+                    $packageId
+                );
+            } catch (\Throwable) {}
+        }
+        return ['result' => 'ok', 'balance_id' => $balanceId, 'package' => $pkg];
+    }
+
+    /* ═══════════════════ Warteliste ═══════════════════ */
+
+    /** Halter nimmt sich selbst von der Warteliste. @return bool false = nicht gefunden/nicht eigener Eintrag */
+    public function leaveWaitlist(int $waitId, int $ownerId, string $channel): bool
+    {
+        $row = $this->db->safeFetch(
+            "SELECT w.id, w.course_id, w.notes FROM `{$this->t('dogschool_waitlist')}` w
+               LEFT JOIN `{$this->t('patients')}` p ON p.id = w.patient_id
+              WHERE w.id = ? AND w.status IN ('waiting','offered')
+                AND (w.owner_id = ? OR p.owner_id = ?)
+              LIMIT 1",
+            [$waitId, $ownerId, $ownerId]
+        );
+        if (!$row) {
+            return false;
+        }
+        $note = trim(($row['notes'] ? $row['notes'] . "\n" : '') . 'Vom Halter selbst entfernt (' . $channel . ') am ' . date('d.m.Y H:i') . '.');
+        $this->db->safeExecute(
+            "UPDATE `{$this->t('dogschool_waitlist')}` SET status = 'declined', notes = ? WHERE id = ?",
+            [$note, $waitId]
+        );
+        return true;
     }
 
     /** @return array{enrolled: array<int,int[]>, waiting: array<int,int[]>} */

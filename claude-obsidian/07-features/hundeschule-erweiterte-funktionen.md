@@ -302,3 +302,46 @@ Nur für Hundeschulen (practice_type trainer/dogschool/hundeschule). Therapeuten
 - Web: t9 7/7 (Buchen, Unterschrift zeichnen, ohne Unterschrift abgelehnt, keine JS-Fehler). Trainer-Regression 8/8, Therapeut 5/5, Handy ohne Überlauf, CI 10/10.
 - Flutter: 29/29 Tests (Unterschrift, Buchung, Warteliste, Überlauf bei 320 px und Schrift 1.8), analyze ohne neue Hinweise.
 - Offen: Test mit echtem Hundeschul-Konto live und APK auf echtem Gerät.
+
+## Paket 10 – Karten & Pakete in der App + Warteliste selbst verlassen (Stand 22.12.2026)
+
+Nur für Hundeschulen; Therapeuten unverändert (`requireTrainerTenant` bzw. `dogschoolGuard`).
+
+### Gemeinsame Logik (`DogschoolBookingService`)
+- `packages(ownerId)` liefert `{packages, balances, dogs}`.
+  - Katalog nur mit öffentlichen Feldern (id, name, description, type, total_units, valid_days, price_cents) und berechnetem `unit_cents`.
+  - Karten mit `units_left` und `expiring` (≤ 14 Tage). Abgelaufene aktive Karten werden als `expired` angezeigt, auch wenn der Cron noch nicht lief.
+- `buyPackage(packageId, ownerId, ?patientId, channel)` liefert `ok | not_found | not_owner | error`.
+  - Ablauf: Karte anlegen → Rechnung (`createForPackage`) → Push an Trainer.
+  - Notiz: „Gekauft über <Kanal> am …“.
+- `leaveWaitlist(waitId, ownerId, channel)`:
+  - Nur eigene Einträge (owner_id oder Hund des Halters), nur mit Status waiting/offered.
+  - Setzt `declined` und schreibt die Notiz „Vom Halter selbst entfernt (Kanal) am …“.
+
+### Web-Portal
+- `/portal/pakete` im pds-Design neu gestaltet: „Deine Karten“ (Rest, Balken, Gültigkeit, Status deutsch) und „Zum Kaufen“ (Einheiten, Gültigkeit, Preis je Einheit, Hundeauswahl, Bestätigung).
+- Alte Fehler behoben:
+  - Gültigkeit wurde nie angezeigt (Feld `validity_days` statt `valid_days`).
+  - Status erschien englisch.
+  - Es gab keine Hundeauswahl.
+- Neu `POST /portal/warteliste/{id}/verlassen` (CSRF, `return_to` nur `/portal/...`). Der Button steht auf der Übersicht und der Hundeseite.
+- Die Übersicht (`_overview.twig`) zeigt jetzt Meldungen (flash) an. Vorher gingen sie verloren.
+- CSS `portal-dogschool.css?v=20261222d`.
+
+### Mobile-API
+- `GET /api/portal/mobile/hundeschule/pakete`
+- `POST /api/portal/mobile/hundeschule/pakete/{id}/kaufen` mit `{patient_id?}`
+  - 200 `{ok, balance_id, message}`
+  - 404 bei inaktivem Paket oder fremdem Hund
+- `POST /api/portal/mobile/hundeschule/warteliste/{id}/verlassen` → 200 oder 404.
+
+### App 2.0.6
+- `screens/dog_packages_screen.dart` (DogPackagesScreen, BalanceCard, Kauf-Sheet mit Hundeauswahl).
+- Erreichbar über „Karte kaufen“ in Training & Kurse und „Karten & Pakete“ unter Mehr.
+- Warteliste in Training & Kurse: ✕-Knopf, Bestätigung, danach Neuladen.
+
+### Tests (lokal)
+- API: Kauf mit/ohne Hund 200 inkl. Rechnung; fremder Hund 404; inaktives Paket 404; Warteliste verlassen 200, doppelt/fremd 404; ohne Token 401.
+- Web t10: 8/8 (Kauf, Abbrechen kauft nicht, Warteliste verlassen inkl. Meldung, kein fremder Redirect). Regression Trainer 8/8, Paket 9 7/7, Therapeut 5/5, Handy ohne Überlauf, CI 10/10.
+- Flutter: 33/33.
+- Offen: Live-Test mit echtem Hundeschul-Konto, APK auf echtem Gerät.

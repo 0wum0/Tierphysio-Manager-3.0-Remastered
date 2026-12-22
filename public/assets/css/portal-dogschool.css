@@ -127,3 +127,16 @@ a.pds-kpi:hover { transform: translateY(-2px); border-color: color-mix(in srgb, 
 .pds-sigpad .pds-sighint { position: absolute; left: 14px; bottom: 10px; font-size: .72rem; color: #64748b; pointer-events: none; }
 .pds-sigtools { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
 .pds-sigimg { max-height: 56px; background: #fff; border-radius: 8px; padding: 2px 6px; margin-top: .5rem; }
+
+/* Karten & Pakete */
+.pds-lead { color: var(--pds-muted); margin: -.3rem 0 1rem; font-size: .92rem; }
+.pds-pkgs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .9rem; padding: 1rem 1.05rem 1.1rem; }
+.pds-pkg { display: flex; flex-direction: column; gap: .55rem; border: 1px solid var(--pds-line); border-radius: 14px; padding: 1rem; background: color-mix(in srgb, var(--bs-body-color) 3%, transparent); }
+.pds-pkg-name { font-weight: 800; font-size: 1rem; }
+.pds-pkg-facts { display: flex; flex-wrap: wrap; gap: .35rem; }
+.pds-pkg-facts span { font-size: .74rem; font-weight: 700; padding: .2rem .55rem; border-radius: 99px; background: color-mix(in srgb, var(--pds-accent) 13%, transparent); }
+.pds-pkg-price { font-size: 1.45rem; font-weight: 800; margin-top: auto; }
+.pds-pkg-price small { display: block; font-size: .74rem; font-weight: 600; color: var(--pds-muted); }
+.pds-leave { margin: 0; }
+.pds-leave button { background: none; border: 0; padding: 0; font-size: .76rem; font-weight: 700; color: var(--pds-muted); text-decoration: underline; cursor: pointer; }
+.pds-leave button:hover { color: var(--pds-red); }

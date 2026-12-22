@@ -12,6 +12,7 @@ import 'package:therapano_portal/core/theme.dart';
 import 'package:therapano_portal/screens/consents_screen.dart';
 import 'package:therapano_portal/screens/dog_consents_screen.dart';
 import 'package:therapano_portal/screens/course_booking_screen.dart';
+import 'package:therapano_portal/screens/dog_packages_screen.dart';
 import 'package:therapano_portal/ui/signature_pad.dart';
 import 'package:therapano_portal/screens/training_screen.dart';
 import 'package:therapano_portal/screens/home_screen.dart';
@@ -173,7 +174,7 @@ class TrainerApi extends FakeApi {
           {'course_id': 1, 'course_name': 'Welpenkurs Gruppe A', 'status': 'active', 'patient_name': 'Luna', 'location': 'Platz 1', 'next_session': _d(1, 18), 'rate': 75, 'attended': 3, 'marked': 4},
           {'course_id': 2, 'course_name': 'Junghunde Fortgeschritten mit sehr langem Kursnamen', 'status': 'active', 'patient_name': 'Bello von der langen Wiese', 'location': 'Wiese Nord', 'next_session': null, 'rate': null, 'attended': 0, 'marked': 0},
         ],
-        'waitlist': [{'course_name': 'Agility Einsteiger', 'status': 'waiting', 'position': 2}],
+        'waitlist': [{'id': 44, 'course_name': 'Agility Einsteiger', 'status': 'waiting', 'position': 2}],
         'plans': [
           {'id': 5, 'plan_name': 'Welpen-Grundkurs (8 Wochen)', 'status': 'active', 'patient_name': 'Luna', 'pct': 25, 'mastered': 2, 'total_exercises': 8,
             'weeks': [
@@ -244,6 +245,34 @@ class TrainerApi extends FakeApi {
           {'id': 950, 'name': 'Luna', 'status': id == 2 ? 'enrolled' : 'free'},
         ],
       };
+
+  final bought = <String>[];
+  final left = <int>[];
+
+  @override
+  Future<Map<String, dynamic>> getDogPackages() async => {
+        'packages': [
+          {'id': 3, 'name': '5er-Karte Social Walk mit sehr langem Namen', 'description': 'Gemeinsame Spaziergänge.', 'total_units': 5, 'valid_days': 90, 'price_cents': 7500, 'unit_cents': 1500},
+          {'id': 4, 'name': 'Einzelstunde', 'description': null, 'total_units': 1, 'valid_days': null, 'price_cents': 6000, 'unit_cents': 6000},
+        ],
+        'balances': [
+          {'id': 9, 'package_name': '10er-Karte', 'patient_name': 'Luna', 'units_total': 10, 'units_left': 1, 'expires_at': _d(10).substring(0, 10), 'status': 'active', 'expiring': true},
+          {'id': 8, 'package_name': 'Alte Karte', 'patient_name': null, 'units_total': 5, 'units_left': 0, 'expires_at': '2026-01-01', 'status': 'used_up', 'expiring': false},
+        ],
+        'dogs': [
+          {'id': 1, 'name': 'Bello von der langen Wiese'},
+          {'id': 950, 'name': 'Luna'},
+        ],
+      };
+
+  @override
+  Future<String> buyDogPackage(int id, {int? patientId}) async {
+    bought.add('$id/${patientId ?? '-'}');
+    return 'Gekauft! Die Rechnung finden Sie unter „Rechnungen“.';
+  }
+
+  @override
+  Future<void> leaveDogWaitlist(int id) async => left.add(id);
 
   @override
   Future<String> bookDogCourse(int id, int patientId) async {
@@ -475,6 +504,67 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.booked, ['2/7']);
       expect(find.textContaining('Angemeldet!'), findsOneWidget);
+    });
+
+    for (final (w, scale) in [(320.0, 1.8), (412.0, 1.0)]) {
+      testWidgets('Karten & Pakete ohne Überlauf (Breite $w, Schrift $scale)', (tester) async {
+        setSize(tester, Size(w, 2400));
+        final d = PortalData(TrainerApi());
+        await d.load();
+        await pumpApp(tester, const DogPackagesScreen(), data: d, textScale: scale);
+        await tester.pumpAndSettle();
+        expect(find.text('läuft bald ab'), findsOneWidget);
+        expect(find.text('aufgebraucht'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Einzelstunde'), 300);
+        expect(find.textContaining('je Einheit'), findsOneWidget);
+        expect(find.text('Einzelstunde'), findsOneWidget);
+      });
+    }
+
+    testWidgets('Karte kaufen: Hund wählen, senden', (tester) async {
+      setSize(tester, const Size(412, 2000));
+      final api = TrainerApi();
+      final d = PortalData(api);
+      await d.load();
+      await pumpApp(tester, const DogPackagesScreen(), data: d);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Kaufen').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Für alle meine Hunde'), findsOneWidget);
+      await tester.tap(find.text('Nur für Luna'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verbindlich kaufen'));
+      await tester.pumpAndSettle();
+      expect(api.bought, ['3/950']);
+      expect(find.textContaining('Gekauft!'), findsOneWidget);
+      // ohne Auswahl: für alle Hunde
+      await tester.tap(find.widgetWithText(FilledButton, 'Kaufen').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Verbindlich kaufen'));
+      await tester.pumpAndSettle();
+      expect(api.bought, ['3/950', '4/-']);
+    });
+
+    testWidgets('Warteliste verlassen', (tester) async {
+      setSize(tester, const Size(412, 3000));
+      final api = TrainerApi();
+      final d = PortalData(api);
+      await d.load();
+      await pumpApp(tester, const TrainingScreen(), data: d);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.ensureVisible(find.byTooltip('Warteliste verlassen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Warteliste verlassen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abbrechen'));
+      await tester.pumpAndSettle();
+      expect(api.left, isEmpty);
+      await tester.tap(find.byTooltip('Warteliste verlassen'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Verlassen'));
+      await tester.pumpAndSettle();
+      expect(api.left, [44]);
+      expect(find.textContaining('nicht mehr auf der Warteliste'), findsOneWidget);
     });
 
     testWidgets('Voller Kurs: Warteliste', (tester) async {

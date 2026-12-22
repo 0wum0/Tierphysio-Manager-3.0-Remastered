@@ -1037,6 +1037,36 @@ class OwnerPortalMobileController extends Controller
         );
     }
 
+    /** GET /api/portal/mobile/hundeschule/pakete — Katalog + eigene Karten + Hunde */
+    public function dogschoolPackages(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $this->json($this->booking()->packages((int)$user['owner_id']));
+    }
+
+    /** POST /api/portal/mobile/hundeschule/pakete/{id}/kaufen — {patient_id?} */
+    public function dogschoolPackageBuy(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $b   = $this->body();
+        $pid = (int)($b['patient_id'] ?? 0);
+        $res = $this->booking(true)->buyPackage((int)($params['id'] ?? 0), (int)$user['owner_id'], $pid > 0 ? $pid : null, 'Halter-App');
+        match ($res['result']) {
+            'ok'        => $this->json(['ok' => true, 'balance_id' => $res['balance_id'], 'message' => 'Gekauft! Die Rechnung finden Sie unter „Rechnungen“.']),
+            'not_found' => $this->json(['error' => 'Dieses Paket ist gerade nicht verfügbar.'], 404),
+            'not_owner' => $this->json(['error' => 'Hund nicht gefunden.'], 404),
+            default     => $this->json(['error' => 'Der Kauf hat nicht geklappt. Bitte melden Sie sich bei der Hundeschule.'], 500),
+        };
+    }
+
+    /** POST /api/portal/mobile/hundeschule/warteliste/{id}/verlassen */
+    public function dogschoolWaitlistLeave(array $params = []): void
+    {
+        [$user] = $this->dogschoolGuard();
+        $ok = $this->booking()->leaveWaitlist((int)($params['id'] ?? 0), (int)$user['owner_id'], 'Halter-App');
+        $ok ? $this->json(['ok' => true]) : $this->json(['error' => 'Eintrag nicht gefunden.'], 404);
+    }
+
     public function dogschoolConsents(array $params = []): void
     {
         [$user] = $this->dogschoolGuard();

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/theme.dart';
 import '../services/portal_data.dart';
 import 'course_booking_screen.dart';
+import 'dog_packages_screen.dart';
 import '../ui/kit.dart';
 import 'dog_consents_screen.dart';
 
@@ -68,10 +69,17 @@ class TrainingScreen extends StatelessWidget {
                     label: const Text('Weiteren Kurs buchen'),
                   ),
                 ),
-                if (d.dsPackages.isNotEmpty) ...[
-                  const SectionTitle('Karten & Pakete'),
-                  for (final b in d.dsPackages) _PackageCard(b: b),
-                ],
+                const SectionTitle('Karten & Pakete'),
+                if (d.dsPackages.isEmpty) const _Note('Sie haben noch keine Mehrfachkarte.'),
+                for (final b in d.dsPackages) _PackageCard(b: b),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                  child: OutlinedButton.icon(
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DogPackagesScreen())),
+                    icon: const Icon(Icons.confirmation_number_outlined),
+                    label: const Text('Karte kaufen'),
+                  ),
+                ),
               ]),
       ),
     );
@@ -613,8 +621,37 @@ class _WaitCard extends StatelessWidget {
           ]),
         ),
         Pill(offered ? 'Platz frei' : (pos > 0 ? 'Platz $pos' : 'Warteliste'), color: AppTheme.warning),
+        if (TrainingScreen.n(w['id']) > 0)
+          IconButton(
+            tooltip: 'Warteliste verlassen',
+            icon: const Icon(Icons.close_rounded),
+            onPressed: () => _leave(context),
+          ),
       ]),
     );
+  }
+
+  Future<void> _leave(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Warteliste verlassen?'),
+        content: Text('Sie werden von der Warteliste für „${TrainingScreen.s(w['course_name'])}“ genommen.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Verlassen')),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    final data = context.read<PortalData>();
+    try {
+      await data.api.leaveDogWaitlist(TrainingScreen.n(w['id']));
+      if (context.mounted) toast(context, 'Sie stehen nicht mehr auf der Warteliste.');
+      await data.reloadDogschool();
+    } catch (e) {
+      if (context.mounted) toast(context, ErrorState.friendly(e), error: true);
+    }
   }
 }
 

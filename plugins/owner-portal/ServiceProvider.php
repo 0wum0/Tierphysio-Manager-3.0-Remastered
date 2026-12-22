@@ -107,6 +107,7 @@ class ServiceProvider
         $router->get('/portal/einwilligungen',                   [OwnerPortalDogschoolController::class, 'consents'],       []);
         $router->post('/portal/einwilligungen/{id}/unterschreiben', [OwnerPortalDogschoolController::class, 'consentSign'], []);
         $router->post('/portal/pakete/{id}/kaufen',              [OwnerPortalBookingController::class, 'packagePurchase'], []);
+        $router->post('/portal/warteliste/{id}/verlassen',  [OwnerPortalBookingController::class, 'waitlistLeave'],   []);
 
         /* ── Admin portal management (requires staff auth) ── */
         $router->post('/portal-admin/einstellungen',             [OwnerPortalAdminController::class, 'saveSettings'],   ['auth']);
@@ -201,6 +202,9 @@ class ServiceProvider
         $router->get('/api/portal/mobile/hundeschule/kurse',                         [OwnerPortalMobileController::class,   'dogschoolCourses'],     []);
         $router->get('/api/portal/mobile/hundeschule/kurse/{id}',                    [OwnerPortalMobileController::class,   'dogschoolCourse'],      []);
         $router->post('/api/portal/mobile/hundeschule/kurse/{id}/buchen',            [OwnerPortalMobileController::class,   'dogschoolCourseBook'],  []);
+        $router->get('/api/portal/mobile/hundeschule/pakete',                        [OwnerPortalMobileController::class,   'dogschoolPackages'],    []);
+        $router->post('/api/portal/mobile/hundeschule/pakete/{id}/kaufen',           [OwnerPortalMobileController::class,   'dogschoolPackageBuy'],  []);
+        $router->post('/api/portal/mobile/hundeschule/warteliste/{id}/verlassen',    [OwnerPortalMobileController::class,   'dogschoolWaitlistLeave'], []);
         $router->get('/api/portal/mobile/hundeschule/einwilligungen',                [OwnerPortalMobileController::class,   'dogschoolConsents'],    []);
         $router->post('/api/portal/mobile/hundeschule/einwilligungen/{id}',          [OwnerPortalMobileController::class,   'dogschoolConsentSign'], []);
         $router->post('/api/portal/mobile/tiere/{id}',                               [OwnerPortalMobileController::class,   'petSave'],           []);

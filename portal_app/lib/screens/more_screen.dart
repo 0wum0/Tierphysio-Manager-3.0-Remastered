@@ -6,6 +6,7 @@ import '../core/theme.dart';
 import '../services/portal_auth_service.dart';
 import '../services/portal_data.dart';
 import 'course_booking_screen.dart';
+import 'dog_packages_screen.dart';
 import '../ui/kit.dart';
 import 'befunde_screen.dart';
 import 'dog_consents_screen.dart';
@@ -119,6 +120,15 @@ class MoreScreen extends StatelessWidget {
               title: 'Kurs buchen',
               sub: 'Freie Kurse ansehen und Hund anmelden',
               onTap: () => _push(context, const CourseCatalogScreen()),
+            ),
+            _Item(
+              icon: Icons.confirmation_number_rounded,
+              color: AppTheme.warning,
+              title: 'Karten & Pakete',
+              sub: d.dsPackages.isEmpty
+                  ? 'Mehrfachkarten kaufen'
+                  : '${d.dsPackages.length} ${d.dsPackages.length == 1 ? 'Karte' : 'Karten'} · weitere kaufen',
+              onTap: () => _push(context, const DogPackagesScreen()),
             ),
             _Item(
               icon: Icons.draw_rounded,
