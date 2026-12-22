@@ -40,7 +40,8 @@
             {{ t('patients.back_to_list') }}
         </a>
         <h1 class="page-title">{{ patient.name }}</h1>
-        <span class="badge badge-{{ patient.status|lower|replace({' ':'_', 'ä':'ae','ü':'ue','ö':'oe'}) }}">{{ patient.status }}</span>
+        {% set _ps = {'active':'Aktiv','inactive':'Inaktiv','deceased':'Verstorben','archived':'Archiviert'} %}
+        <span class="badge badge-{{ patient.status|lower|replace({' ':'_', 'ä':'ae','ü':'ue','ö':'oe'}) }}">{{ (is_trainer ?? false) ? (_ps[patient.status|lower] ?? patient.status) : patient.status }}</span>
     </div>
     <div class="flex gap-2 flex-wrap">
         {# ── Rechnungs-Badge (nur wenn invoices-Feature aktiv) ────────── #}
@@ -246,7 +247,7 @@
         {# Owner Card #}
         {% if owner %}
         <div class="card"><div class="card-body">
-            <h3 class="fw-semibold mb-3" style="font-size:0.9rem;color:var(--bs-secondary-color);text-transform:uppercase;letter-spacing:0.05em;">{{ t('patients.owner') }}</h3>
+            <h3 class="fw-semibold mb-3" style="font-size:0.9rem;color:var(--bs-secondary-color);text-transform:uppercase;letter-spacing:0.05em;">{% if is_trainer ?? false %}Halter{% else %}{{ t('patients.owner') }}{% endif %}</h3>
             <a href="/tierhalter/{{ owner.id }}" style="text-decoration:none;">
                 <div class="flex items-center gap-3">
                     <div class="avatar-placeholder avatar-md" style="font-size:0.875rem;">{{ owner.first_name|first ~ owner.last_name|first }}</div>
@@ -328,6 +329,10 @@
 
     {# Right: Akte #}
     <div style="display:flex;flex-direction:column;gap:1rem;min-width:0;">
+
+        {% if (is_trainer ?? false) and dog_profile is defined and dog_profile %}
+            {% include 'dogschool/dogs/_profile.twig' %}
+        {% endif %}
 
         {# Akte mit Tabs #}
         <div class="card"><div class="card-body">

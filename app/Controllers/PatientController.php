@@ -66,7 +66,18 @@ class PatientController extends Controller
         $patientIds      = array_column($result['items'], 'id');
         $invoiceStatsMap = $this->invoiceService->getInvoiceStatsForPatients($patientIds);
 
+        /* Hundeschule: aktive Kurse / Pläne / Einheiten je Hund (nur Trainer) */
+        $dogBadges = [];
+        if (($settings['practice_type'] ?? 'therapeut') === 'trainer') {
+            try {
+                $dogBadges = (new \App\Services\DogProfileService($this->db))->listBadges($patientIds);
+            } catch (\Throwable) {
+                $dogBadges = [];
+            }
+        }
+
         $this->render('patients/index.twig', [
+            'dog_badges'        => $dogBadges,
             'page_title'        => $this->translator->trans('nav.patients'),
             'patients'          => $result['items'],
             'pagination'        => $result,
@@ -161,8 +172,19 @@ class PatientController extends Controller
             }
         } catch (\Throwable) {}
 
+        /* Hundeschule: Kurse, Pläne, Pakete, Einwilligungen des Hundes (nur Trainer) */
+        $dogProfile = null;
+        if (($settings['practice_type'] ?? 'therapeut') === 'trainer') {
+            try {
+                $dogProfile = (new \App\Services\DogProfileService($this->db))->forDog((int)$params['id']);
+            } catch (\Throwable) {
+                $dogProfile = null;
+            }
+        }
+
         $this->render('patients/show.twig', [
             'page_title'               => $patient['name'],
+            'dog_profile'              => $dogProfile,
             'patient'                  => $patient,
             'owner'                    => $owner,
             'timeline'                 => $timeline,

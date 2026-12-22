@@ -88,6 +88,14 @@
                             <span class="text-muted text-xs">{{ patient.birth_date|date_de }}</span>
                         {% endif %}
                     </div>
+                    {% set _db = (dog_badges ?? {})[patient.id] ?? null %}
+                    {% if _db and (_db.courses or _db.plans or _db.units) %}
+                        <div class="dsx-dogchips">
+                            {% if _db.courses %}<span class="is-course" title="{{ _db.course_names|join(', ') }}">{{ _db.courses == 1 ? _db.course_names|first : _db.courses ~ ' Kurse' }}</span>{% endif %}
+                            {% if _db.plans %}<span class="is-plan">{{ _db.plans }} Plan{{ _db.plans == 1 ? '' : 'e' }}</span>{% endif %}
+                            {% if _db.units %}<span class="is-units">{{ _db.units }} Einh.</span>{% endif %}
+                        </div>
+                    {% endif %}
                 </div>
             </div>
         {% endfor %}

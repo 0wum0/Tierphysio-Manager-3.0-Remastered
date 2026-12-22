@@ -743,3 +743,65 @@ html.tp-trainer[data-bs-theme="light"] .dsx-badge[style*="color"] { filter: brig
 /* Geteilte Rechnungsübersicht: farbige Kennzahlen nur für Trainer im hellen Modus abdunkeln */
 html.tp-trainer[data-bs-theme="light"] .fw-bold[style*="color:#"] { filter: brightness(.72) saturate(1.15); }
 html.tp-trainer[data-bs-theme="light"] .badge.bg-success-subtle.text-success { color: var(--ds-ink-green) !important; }
+
+/* ═══ Hundeprofil (/patienten/{id}) – Hundeschul-Überblick ═══════════════════════════════ */
+.dsx-dog { display: flex; flex-direction: column; gap: 1rem; }
+.dsx-stats-dog { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)) !important; margin: 0 !important; gap: .75rem !important; }
+.dsx-stats-dog .dsp-kpi { padding: .85rem .95rem !important; column-gap: .7rem; }
+.dsx-stats-dog .dsp-kpi-ico { width: 38px; height: 38px; border-radius: 11px; }
+.dsx-stats-dog .dsp-kpi-val { font-size: 1.35rem; }
+.dsx-stats-dog .dsp-kpi-label { white-space: nowrap; }
+.dsx-banner { display: flex; align-items: center; gap: .65rem; padding: .7rem 1rem; border-radius: 14px; text-decoration: none !important;
+  background: color-mix(in srgb, var(--ds-accent) 11%, var(--ds-surface)); border: 1px solid color-mix(in srgb, var(--ds-accent) 28%, transparent); color: var(--ds-tx) !important; font-size: .88rem; }
+.dsx-banner .dsx-i { width: 18px; height: 18px; color: var(--ds-accent); flex: none; }
+.dsx-banner.is-warm { background: color-mix(in srgb, var(--ds-warm) 12%, var(--ds-surface)); border-color: color-mix(in srgb, var(--ds-warm) 32%, transparent); }
+.dsx-banner.is-warm .dsx-i { color: var(--ds-warm); }
+.dsx-banner:hover { border-color: var(--ds-accent); }
+.dsx-dog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
+.dsx-dog-grid > .dsp-card { margin: 0; }
+.dsx-dog-grid > #ds-kurse, .dsx-dog-grid > #ds-plaene { grid-column: 1 / -1; }
+@media (max-width: 1280px) { .dsx-dog-grid { grid-template-columns: 1fr; } }
+.dsx-quick { display: flex; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--ds-line); background: color-mix(in srgb, var(--ds-accent) 5%, transparent); }
+.dsx-quick[hidden] { display: none !important; }
+.dsx-quick select { flex: 1 1 0; min-width: 0; }
+.dsx-quick .btn { flex: none; }
+.dsx-dog-list { margin: 0; padding: 0; list-style: none; }
+.dsx-dog-list > li + li { border-top: 1px solid var(--ds-line); }
+.dsx-dog-row { display: flex; align-items: center; gap: .9rem; padding: .7rem 1rem; text-decoration: none !important; color: var(--ds-tx) !important; transition: background .15s; }
+.dsx-dog-row:hover { background: color-mix(in srgb, var(--ds-accent) 6%, transparent); }
+.dsx-dog-row.is-off { opacity: .62; }
+.dsx-dog-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.dsx-dog-main b { font-size: .9rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsx-dog-main small { font-size: .75rem; color: var(--ds-tx-2); }
+.dsx-dog-side { flex: none; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: flex-end; max-width: 55%; }
+.dsx-dog-side .dsp-fill-bar { display: block; width: 56px; }
+.dsx-dog-rate { font-size: .78rem; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ds-tx); }
+.dsx-dog-sub { padding: .75rem 1rem .25rem; font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ds-tx-2); border-top: 1px solid var(--ds-line); }
+.dsx-dog-hw { list-style: none; margin: 0; padding: 0 1rem .8rem; display: flex; flex-direction: column; gap: .35rem; }
+.dsx-dog-hw li { display: flex; justify-content: space-between; gap: .75rem; font-size: .84rem; }
+.dsx-dog-hw a { color: var(--ds-tx); text-decoration: none; font-weight: 600; }
+.dsx-dog-hw a:hover { color: var(--ds-accent); }
+.dsx-dog-hw span { color: var(--ds-tx-2); font-size: .76rem; white-space: nowrap; }
+.dsx-dog-hw span.is-late { color: var(--ds-rose); font-weight: 700; }
+.dsx-dog-consents { padding: .85rem 1rem 1rem; display: flex; flex-direction: column; gap: .45rem; }
+.dsx-dog-consent { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .86rem; }
+.dsx-dog-consent small { font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ds-tx-2); margin-left: .3rem; }
+@media (max-width: 575.98px) {
+  .dsx-dog-row { flex-direction: column; align-items: stretch; gap: .45rem; }
+  .dsx-dog-side { max-width: none; justify-content: flex-start; }
+  .dsx-quick { flex-direction: column; }
+}
+.dsx-dog-list > li { display: block !important; padding: 0 !important; margin: 0 !important; }
+.dsx-dog-row { width: 100%; }
+.dsx-stats-dog { grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)) !important; }
+.dsx-stats-dog .dsp-kpi { grid-template-columns: minmax(0, 1fr) !important; }
+.dsx-stats-dog .dsp-kpi-ico { display: none; }
+/* Hundeliste: Hundeschul-Chips je Karte */
+.dsx-dogchips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .55rem; }
+.dsx-dogchips span { font-size: .66rem; font-weight: 750; padding: .14rem .5rem; border-radius: 99px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: color-mix(in srgb, var(--ds-accent) 14%, transparent); color: var(--ds-accent); }
+.dsx-dogchips .is-plan  { background: color-mix(in srgb, var(--ds-teal) 15%, transparent); color: var(--ds-teal); }
+.dsx-dogchips .is-units { background: color-mix(in srgb, var(--ds-warm) 16%, transparent); color: var(--ds-warm); }
+html.tp-trainer[data-bs-theme="light"] .dsx-dogchips span { filter: brightness(.7) saturate(1.2); }
+/* Hundeprofil am Handy: Hundeschul-Überblick + Akte vor Foto/Details */
+@media (max-width: 992px) { html.tp-trainer .patient-layout > div:last-child:has(.dsx-dog) { order: -1; } }

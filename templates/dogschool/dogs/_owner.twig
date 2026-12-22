@@ -1,0 +1,74 @@
+{#
+  Hundeschul-Überblick im Halterprofil (/tierhalter/{id}) — nur für Trainer.
+  Erwartet: owner, owner_dogs (DogProfileService::forOwner), features.
+#}
+{% import 'dogschool/_ui.twig' as ui %}
+{% set d = owner_dogs %}
+{% set st = d.stats %}
+{% set _cst = {'active':['Aktiv','green'],'completed':['Abgeschlossen','blue'],'cancelled':['Storniert','gray'],'transferred':['Umgebucht','gray'],'no_show':['Nicht erschienen','red']} %}
+
+<div class="dsx dsx-dog mt-3">
+    <div class="dsx-stats dsx-stats-dog">
+        {% if features.dogschool_courses ?? false %}{{ ui.stat('Kurse', st.courses_active, 'aktive Teilnahmen', 'users', 'var(--ds-accent)') }}{% endif %}
+        {% if features.dogschool_attendance ?? false %}{{ ui.stat('Anwesenheit', st.attendance_rate is null ? '–' : st.attendance_rate ~ ' %', st.marked ? st.attended ~ ' von ' ~ st.marked : 'noch nichts erfasst', 'check-square', 'var(--ds-green)') }}{% endif %}
+        {% if features.dogschool_packages ?? false %}{{ ui.stat('Einheiten', st.units_left, 'übrig auf Karten', 'package', 'var(--ds-warm)') }}{% endif %}
+        {% if features.dogschool_invoicing ?? false %}{{ ui.stat('Abzurechnen', st.unbilled, st.unbilled ? '<a href="/hundeschule/rechnungen">zur Abrechnung →</a>' : 'alles abgerechnet', 'file-text', st.unbilled ? 'var(--ds-warm)' : 'var(--ds-green)') }}{% endif %}
+        {% if (features.dogschool_consents ?? false) and d.consents|length %}{{ ui.stat('Dokumente', st.consents_missing ? st.consents_missing ~ ' offen' : 'Komplett', 'Pflicht-Einwilligungen', 'shield', st.consents_missing ? 'var(--ds-rose)' : 'var(--ds-green)') }}{% endif %}
+    </div>
+
+    <div class="dsx-dog-grid">
+        {% if (features.dogschool_courses ?? false) and (d.courses|length or d.waitlist|length) %}
+        <section class="dsp-card" style="grid-column:1/-1">
+            {{ ui.cardhead('Kurse & Events', 'users', d.courses|length) }}
+            <ul class="dsp-list dsx-dog-list">
+                {% for c in d.courses %}
+                    {% set _s = _cst[c.status] ?? [c.status, 'gray'] %}
+                    <li><a href="/kurse/{{ c.course_id }}" class="dsx-dog-row{{ c.status != 'active' ? ' is-off' : '' }}">
+                        <span class="dsx-dog-main"><b>{{ c.course_name }}</b><small>mit {{ c.patient_name ?? '–' }}{% if c.start_date %} · ab {{ c.start_date|date('d.m.Y') }}{% endif %}</small></span>
+                        <span class="dsx-dog-side">
+                            {% if c.rate is not null %}<span class="dsx-dog-rate">{{ c.rate }} %</span>{{ ui.fill(c.attended, c.marked, 'quota') }}{% endif %}
+                            {{ ui.badge(_s[0], _s[1]) }}
+                            {% if c.status in ['active','completed'] and c.price_cents > 0 %}{% if c.invoice_id %}{{ ui.badge('abgerechnet', 'gray') }}{% else %}{{ ui.badge('offen ' ~ (c.price_cents / 100)|number_format(0, ',', '.') ~ ' €', 'amber') }}{% endif %}{% endif %}
+                        </span>
+                    </a></li>
+                {% endfor %}
+                {% for w in d.waitlist %}
+                    <li><a href="/warteliste" class="dsx-dog-row">
+                        <span class="dsx-dog-main"><b>{{ w.course_name }}</b><small>mit {{ w.patient_name ?? '–' }} · auf der Warteliste</small></span>
+                        <span class="dsx-dog-side">{{ ui.badge(w.status == 'offered' ? 'Platz angeboten' : 'Warteliste #' ~ w.position, w.status == 'offered' ? 'violet' : 'amber') }}</span>
+                    </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if (features.dogschool_packages ?? false) and d.packages|length %}
+        <section class="dsp-card">
+            {{ ui.cardhead('Pakete & Karten', 'package', d.packages|length) }}
+            <ul class="dsp-list dsx-dog-list">
+                {% for b in d.packages %}
+                    <li><a href="/pakete/balance/{{ b.id }}" class="dsx-dog-row{{ b.status != 'active' ? ' is-off' : '' }}">
+                        <span class="dsx-dog-main"><b>{{ b.package_name ?? 'Paket' }}</b><small>{{ b.patient_name ? 'für ' ~ b.patient_name : 'für alle Hunde' }}{% if b.expires_at %} · bis {{ b.expires_at|date('d.m.Y') }}{% endif %}</small></span>
+                        <span class="dsx-dog-side"><span class="dsx-dog-rate">{{ b.left }}/{{ b.units_total }}</span>{% if b.expiring %}{{ ui.badge('läuft bald ab', 'amber') }}{% endif %}</span>
+                    </a></li>
+                {% endfor %}
+            </ul>
+        </section>
+        {% endif %}
+
+        {% if (features.dogschool_consents ?? false) and d.consents|length %}
+        <section class="dsp-card">
+            {{ ui.cardhead('Einwilligungen', 'shield', d.consents|length, '<a href="/einwilligungen" class="dsp-link">Verwalten →</a>') }}
+            <div class="dsx-dog-consents">
+                {% for c in d.consents %}
+                    {% if c.sig_status == 'signed' %}{% set _t = ['unterschrieben', 'green'] %}
+                    {% elseif c.sig_status == 'pending' %}{% set _t = ['wartet', 'amber'] %}
+                    {% elseif c.sig_status == 'revoked' %}{% set _t = ['widerrufen', 'red'] %}
+                    {% else %}{% set _t = [c.is_required ? 'fehlt' : 'nicht angefragt', c.is_required ? 'red' : 'gray'] %}{% endif %}
+                    <span class="dsx-dog-consent"><span>{{ c.name }}{% if c.is_required %} <small>Pflicht</small>{% endif %}</span>{{ ui.badge(_t[0], _t[1]) }}</span>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>

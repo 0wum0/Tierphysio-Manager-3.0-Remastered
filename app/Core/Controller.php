@@ -34,6 +34,19 @@ abstract class Controller
         exit;
     }
 
+    /**
+     * Rücksprung-Ziel aus POST `return_to` — nur lokale Pfade (kein //host, kein Schema).
+     * Ohne gültigen Wert: $default.
+     */
+    protected function returnTo(string $default): string
+    {
+        $r = (string)($_POST['return_to'] ?? '');
+        if ($r !== '' && $r[0] === '/' && !str_starts_with($r, '//') && !str_contains($r, '\\') && !preg_match('/[\r\n]/', $r)) {
+            return $r;
+        }
+        return $default;
+    }
+
     protected function redirectBack(string $fallback = '/'): void
     {
         $referer = $_SERVER['HTTP_REFERER'] ?? '';

@@ -422,7 +422,7 @@ class CourseController extends Controller
 
         if ($patientId === 0 || $ownerId === 0) {
             $this->flash('error', 'Hund oder Halter fehlt.');
-            $this->redirect("/kurse/{$courseId}");
+            $this->redirect($this->returnTo("/kurse/{$courseId}"));
             return;
         }
 
@@ -434,7 +434,7 @@ class CourseController extends Controller
                 'notes'      => $notes,
             ]);
             $this->flash('warning', 'Kurs ist voll — auf Warteliste gesetzt.');
-            $this->redirect("/kurse/{$courseId}");
+            $this->redirect($this->returnTo("/kurse/{$courseId}"));
             return;
         }
 
@@ -466,7 +466,7 @@ class CourseController extends Controller
                 error_log('[CourseController enroll mail] ' . $e->getMessage());
             }
         }
-        $this->redirect("/kurse/{$courseId}");
+        $this->redirect($this->returnTo("/kurse/{$courseId}"));
     }
 
     /* ══════════════════════════════════════════════════════════

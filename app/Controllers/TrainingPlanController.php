@@ -322,7 +322,7 @@ class TrainingPlanController extends Controller
             trim((string)$this->post('notes', '')) ?: null
         );
         $this->flash('success', 'Plan dem Hund zugewiesen.');
-        $this->redirect('/trainingsplaene/zuweisung/' . $assignmentId);
+        $this->redirect($this->returnTo('/trainingsplaene/zuweisung/' . $assignmentId));
     }
 
     public function assignmentShow(array $params = []): void

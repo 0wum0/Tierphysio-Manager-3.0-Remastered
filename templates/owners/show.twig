@@ -38,7 +38,7 @@
                     <div class="font-bold" style="font-size:1.1rem;">{{ owner.first_name }} {{ owner.last_name }}</div>
                     <div class="text-sm text-muted" style="display:flex;align-items:center;gap:0.4rem;">
                         <span style="font-size:0.72rem;font-weight:700;color:var(--accent,#6366f1);background:rgba(99,102,241,0.1);padding:0.1rem 0.5rem;border-radius:999px;border:1px solid rgba(99,102,241,0.2);">Kunden-Nr. {{ '%04d'|format(owner.id) }}</span>
-                        <span>· {{ animals|length }} {{ t('owners.animals') }}</span>
+                        <span>· {{ animals|length }} {% if is_trainer ?? false %}{{ animals|length == 1 ? 'Hund' : 'Hunde' }}{% else %}{{ t('owners.animals') }}{% endif %}</span>
                     </div>
                 </div>
             </div>
@@ -104,7 +104,7 @@
     <div style="flex:2 1 320px;min-width:0;">
         <div class="glass-card">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="font-semibold" style="font-size:1rem;">{{ t('owners.animals') }}</h2>
+                <h2 class="font-semibold" style="font-size:1rem;">{% if is_trainer ?? false %}Hunde{% else %}{{ t('owners.animals') }}{% endif %}</h2>
                 <a href="/patienten" class="btn btn-primary btn-sm">
                     <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
                     {% if is_trainer ?? false %}Neuer Hund{% else %}{{ t('patients.new_patient') }}{% endif %}
@@ -126,6 +126,14 @@
                             <div class="patient-card-body" style="padding:0.75rem;">
                                 <div class="patient-card-name" style="font-size:0.9rem;">{{ animal.name }}</div>
                                 <div class="patient-card-species" style="font-size:0.75rem;">{{ animal.species }}{% if animal.breed %} · {{ animal.breed }}{% endif %}</div>
+                                {% set _db = (dog_badges ?? {})[animal.id] ?? null %}
+                                {% if _db and (_db.courses or _db.plans or _db.units) %}
+                                    <div class="dsx-dogchips">
+                                        {% if _db.courses %}<span class="is-course" title="{{ _db.course_names|join(', ') }}">{{ _db.courses == 1 ? _db.course_names|first : _db.courses ~ ' Kurse' }}</span>{% endif %}
+                                        {% if _db.plans %}<span class="is-plan">{{ _db.plans }} Plan{{ _db.plans == 1 ? '' : 'e' }}</span>{% endif %}
+                                        {% if _db.units %}<span class="is-units">{{ _db.units }} Einh.</span>{% endif %}
+                                    </div>
+                                {% endif %}
                             </div>
                         </div>
                     {% endfor %}
@@ -137,6 +145,9 @@
                 </div>
             {% endif %}
         </div>
+        {% if (is_trainer ?? false) and owner_dogs is defined and owner_dogs %}
+            {% include 'dogschool/dogs/_owner.twig' %}
+        {% endif %}
     </div>
 </div>
 

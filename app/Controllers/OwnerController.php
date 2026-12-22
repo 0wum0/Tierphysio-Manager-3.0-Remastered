@@ -22,7 +22,8 @@ class OwnerController extends Controller
         Translator $translator,
         private readonly OwnerService $ownerService,
         private readonly PatientService $patientService,
-        private readonly PushNotificationService $push
+        private readonly PushNotificationService $push,
+        private readonly \App\Core\Database $db
     ) {
         parent::__construct($view, $session, $config, $translator);
     }
@@ -86,10 +87,28 @@ class OwnerController extends Controller
 
         $animals  = $this->patientService->findByOwner((int)$params['id']);
 
+        /* Hundeschule: Kurse, Pakete, Einwilligungen aller Hunde des Halters (nur Trainer) */
+        $ownerDogs = null;
+        $dogBadges = [];
+        try {
+            $type = (string)($this->db->safeFetchColumn(
+                "SELECT `value` FROM `{$this->db->prefix('settings')}` WHERE `key` = 'practice_type'"
+            ) ?? 'therapeut');
+            if ($type === 'trainer') {
+                $svc       = new \App\Services\DogProfileService($this->db);
+                $ownerDogs = $svc->forOwner((int)$params['id']);
+                $dogBadges = $svc->listBadges(array_column($animals, 'id'));
+            }
+        } catch (\Throwable) {
+            $ownerDogs = null;
+        }
+
         $this->render('owners/show.twig', [
             'page_title' => $owner['first_name'] . ' ' . $owner['last_name'],
             'owner'      => $owner,
             'animals'    => $animals,
+            'owner_dogs' => $ownerDogs,
+            'dog_badges' => $dogBadges,
         ]);
     }
 

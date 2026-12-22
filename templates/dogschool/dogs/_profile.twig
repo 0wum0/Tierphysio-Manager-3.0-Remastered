@@ -1,0 +1,222 @@
+{#
+  Hundeschul-Überblick im Hundeprofil (/patienten/{id}) — nur für Trainer.
+  Erwartet: patient, dog_profile (DogProfileService::forDog), features, csrf_token.
+#}
+{% import 'dogschool/_ui.twig' as ui %}
+{% set d = dog_profile %}
+{% set st = d.stats %}
+{% set _back = '/patienten/' ~ patient.id %}
+{% set _wd = ['So','Mo','Di','Mi','Do','Fr','Sa'] %}
+{% set _cst = {'active':['Aktiv','green'],'completed':['Abgeschlossen','blue'],'cancelled':['Storniert','gray'],'transferred':['Umgebucht','gray'],'no_show':['Nicht erschienen','red']} %}
+{% set _pst = {'active':['Aktiv','green'],'paused':['Pausiert','amber'],'completed':['Abgeschlossen','blue'],'cancelled':['Abgebrochen','gray']} %}
+{% set _bst = {'active':['Aktiv','green'],'expired':['Abgelaufen','gray'],'used_up':['Aufgebraucht','gray'],'refunded':['Erstattet','gray']} %}
+
+<div class="dsx dsx-dog" id="hundeschule">
+    {# ── Kennzahlen ── #}
+    <div class="dsx-stats dsx-stats-dog">
+        {% if features.dogschool_courses ?? false %}
+            {{ ui.stat('Kurse', st.courses_active, st.courses_total > st.courses_active ? (st.courses_total ~ ' insgesamt') : 'aktiv', 'users', 'var(--ds-accent)', '#ds-kurse') }}
+        {% endif %}
+        {% if features.dogschool_attendance ?? false %}
+            {% set _ar = st.attendance_rate %}
+            {{ ui.stat('Anwesenheit', _ar is null ? '–' : _ar ~ ' %', _ar is null ? 'noch nichts erfasst' : (st.attended ~ ' von ' ~ st.marked ~ ' Terminen'), 'check-square', _ar is null ? 'var(--ds-tx-2)' : (_ar >= 80 ? 'var(--ds-green)' : (_ar >= 50 ? 'var(--ds-warm)' : 'var(--ds-rose)'))) }}
+        {% endif %}
+        {% if features.dogschool_training_plans ?? false %}
+            {{ ui.stat('Pläne', st.plans_active, st.homework_open > 0 ? (st.homework_open ~ ' Hausaufgabe' ~ (st.homework_open == 1 ? '' : 'n') ~ ' offen') : 'aktiv', 'clipboard', 'var(--ds-teal)', '#ds-plaene') }}
+        {% endif %}
+        {% if features.dogschool_packages ?? false %}
+            {{ ui.stat('Einheiten', st.units_left, 'übrig auf Karten', 'package', 'var(--ds-warm)', '#ds-pakete') }}
+        {% endif %}
+        {% if (features.dogschool_consents ?? false) and d.consents|length > 0 %}
+            {{ ui.stat('Dokumente', st.consents_missing > 0 ? st.consents_missing ~ ' offen' : 'Komplett', st.consents_missing > 0 ? 'Pflicht-Einwilligungen' : 'alle unterschrieben', 'shield', st.consents_missing > 0 ? 'var(--ds-rose)' : 'var(--ds-green)', '#ds-einw') }}
+        {% endif %}
+    </div>
+
+    {% if d.next %}
+        {% set _n = d.next.at|date('U') %}
+        <a class="dsx-banner" href="/kurse/{{ d.next.course_id }}">
+            {{ ui.icon('calendar') }}
+            <span>Nächster Termin: <b>{{ _wd[_n|date('w')] }}, {{ _n|date('d.m.') }}{% if _n|date('H:i') != '00:00' %} · {{ _n|date('H:i') }} Uhr{% endif %}</b> – {{ d.next.course }}</span>
+        </a>
+    {% endif %}
+    {% if st.unbilled > 0 and (features.dogschool_invoicing ?? false) %}
+        <a class="dsx-banner is-warm" href="/hundeschule/rechnungen">{{ ui.icon('file-text') }}<span><b>{{ st.unbilled }} Kurs{{ st.unbilled == 1 ? '' : 'e' }}</b> noch nicht abgerechnet – zur Abrechnung</span></a>
+    {% endif %}
+
+    <div class="dsx-dog-grid">
+        {# ── Kurse & Events ── #}
+        {% if features.dogschool_courses ?? false %}
+        <section class="dsp-card" id="ds-kurse">
+            {% set _right %}<button type="button" class="btn btn-sm btn-outline-primary" data-ds-toggle="ds-f-course">+ Einschreiben</button>{% endset %}
+            {{ ui.cardhead('Kurse & Events', 'users', d.courses|length, _right) }}
+            <form class="dsx-quick" id="ds-f-course" method="POST" hidden onsubmit="this.action='/kurse/'+this.course.value+'/einschreiben'">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="patient_id" value="{{ patient.id }}">
+                <input type="hidden" name="return_to" value="{{ _back }}#ds-kurse">
+                {% set _mine = d.courses|filter(c => c.status == 'active')|map(c => c.course_id) %}
+                <select name="course" class="form-select form-select-sm" required>
+                    <option value="">Kurs oder Event wählen …</option>
+                    {% for c in d.options.courses|filter(c => c.id not in _mine) %}
+                        {% set _free = c.max_participants - c.enrolled %}
+                        <option value="{{ c.id }}">{{ c.name }}{% if c.start_date %} · ab {{ c.start_date|date('d.m.') }}{% endif %} · {{ _free > 0 ? _free ~ ' frei' : 'voll → Warteliste' }}</option>
+                    {% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary">Einschreiben</button>
+            </form>
+            {% if d.courses|length or d.waitlist|length %}
+            <ul class="dsp-list dsx-dog-list">
+                {% for c in d.courses %}
+                    {% set _s = _cst[c.status] ?? [c.status, 'gray'] %}
+                    <li>
+                        <a href="/kurse/{{ c.course_id }}" class="dsx-dog-row{{ c.status != 'active' ? ' is-off' : '' }}">
+                            <span class="dsx-dog-main">
+                                <b>{{ c.course_name }}</b>
+                                {% set _bits = [] %}
+                                {% if c.course_type == 'event' %}{% set _bits = _bits|merge(['Event']) %}{% endif %}
+                                {% if c.start_date %}{% set _bits = _bits|merge(['ab ' ~ c.start_date|date('d.m.Y')]) %}{% endif %}
+                                {% if c.location %}{% set _bits = _bits|merge([c.location]) %}{% endif %}
+                                {% if c.sessions_total > 0 %}{% set _bits = _bits|merge([c.sessions_total ~ (c.sessions_total == 1 ? ' Termin' : ' Termine')]) %}{% endif %}
+                                <small>{{ _bits|join(' · ') }}</small>
+                            </span>
+                            <span class="dsx-dog-side">
+                                {% if c.rate is not null %}
+                                    <span class="dsx-dog-rate" title="{{ c.attended }} von {{ c.marked }} erfassten Terminen da">{{ c.rate }} %</span>
+                                    {{ ui.fill(c.attended, c.marked, 'quota') }}
+                                {% endif %}
+                                {{ ui.badge(_s[0], _s[1]) }}
+                                {% if c.status in ['active','completed'] and c.price_cents > 0 %}
+                                    {% if c.invoice_id %}{{ ui.badge('abgerechnet', 'gray') }}{% else %}{{ ui.badge('offen ' ~ (c.price_cents / 100)|number_format(0, ',', '.') ~ ' €', 'amber') }}{% endif %}
+                                {% endif %}
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+                {% for w in d.waitlist %}
+                    <li>
+                        <a href="/warteliste" class="dsx-dog-row">
+                            <span class="dsx-dog-main"><b>{{ w.course_name }}</b><small>auf der Warteliste seit {{ w.created_at|date('d.m.Y') }}</small></span>
+                            <span class="dsx-dog-side">{{ ui.badge(w.status == 'offered' ? 'Platz angeboten' : 'Warteliste #' ~ w.position, w.status == 'offered' ? 'violet' : 'amber') }}</span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+                {{ ui.empty('Noch in keinem Kurs', 'Über „+ Einschreiben“ direkt in einen Kurs oder ein Event aufnehmen.', 'users') }}
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {# ── Trainingspläne & Hausaufgaben ── #}
+        {% if features.dogschool_training_plans ?? false %}
+        <section class="dsp-card" id="ds-plaene">
+            {% set _right %}<button type="button" class="btn btn-sm btn-outline-primary" data-ds-toggle="ds-f-plan">+ Plan</button>{% endset %}
+            {{ ui.cardhead('Trainingspläne', 'clipboard', d.plans|length, _right) }}
+            <form class="dsx-quick" id="ds-f-plan" method="POST" hidden onsubmit="this.action='/trainingsplaene/'+this.plan.value+'/zuweisen'">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="patient_id" value="{{ patient.id }}">
+                <input type="hidden" name="return_to" value="{{ _back }}#ds-plaene">
+                <select name="plan" class="form-select form-select-sm" required>
+                    <option value="">Trainingsplan wählen …</option>
+                    {% for p in d.options.plans %}<option value="{{ p.id }}">{{ p.name }}{% if p.duration_weeks %} · {{ p.duration_weeks }} Wochen{% endif %}</option>{% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary">Zuweisen</button>
+            </form>
+            {% if d.plans|length %}
+            <ul class="dsp-list dsx-dog-list">
+                {% for p in d.plans %}
+                    {% set _s = _pst[p.status] ?? [p.status, 'gray'] %}
+                    <li>
+                        <a href="/trainingsplaene/zuweisung/{{ p.id }}" class="dsx-dog-row{{ p.status != 'active' ? ' is-off' : '' }}">
+                            <span class="dsx-dog-main">
+                                <b>{{ p.plan_name ?? 'Plan' }}</b>
+                                <small>seit {{ p.start_date ? p.start_date|date('d.m.Y') : '–' }}{% if p.last_progress_at %} · zuletzt geübt {{ p.last_progress_at|date('d.m.') }}{% endif %}{% if p.homework_open > 0 %} · {{ p.homework_open }} Hausaufgabe{{ p.homework_open == 1 ? '' : 'n' }} offen{% endif %}</small>
+                            </span>
+                            <span class="dsx-dog-side">
+                                <span class="dsx-dog-rate" title="{{ p.mastered }} von {{ p.total_exercises }} Übungen sicher">{{ p.mastered }}/{{ p.total_exercises }}</span>
+                                {{ ui.fill(p.mastered, p.total_exercises, 'quota') }}
+                                {{ ui.badge(_s[0], _s[1]) }}
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+                {{ ui.empty('Kein Trainingsplan', 'Weise einen Plan zu, um Fortschritt und Hausaufgaben festzuhalten.', 'clipboard') }}
+            {% endif %}
+            {% if d.homework|length %}
+                <div class="dsx-dog-sub">Offene Hausaufgaben</div>
+                <ul class="dsx-dog-hw">
+                    {% for h in d.homework %}
+                        <li><a href="/trainingsplaene/zuweisung/{{ h.assignment_id }}">{{ h.title }}</a>{% if h.due_date %}<span class="{{ h.due_date < 'now'|date('Y-m-d') ? 'is-late' : '' }}">bis {{ h.due_date|date('d.m.') }}</span>{% endif %}</li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {# ── Pakete & Karten ── #}
+        {% if features.dogschool_packages ?? false %}
+        <section class="dsp-card" id="ds-pakete">
+            {% set _right %}<button type="button" class="btn btn-sm btn-outline-primary" data-ds-toggle="ds-f-pkg">+ Paket</button>{% endset %}
+            {{ ui.cardhead('Pakete & Karten', 'package', d.packages|length, _right) }}
+            <form class="dsx-quick" id="ds-f-pkg" method="POST" action="/pakete/verkaufen" hidden onsubmit="return confirm('Paket jetzt verkaufen?');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="patient_id" value="{{ patient.id }}">
+                <input type="hidden" name="return_to" value="{{ _back }}#ds-pakete">
+                <select name="package_id" class="form-select form-select-sm" required>
+                    <option value="">Paket wählen …</option>
+                    {% for k in d.options.packages %}<option value="{{ k.id }}">{{ k.name }} · {{ k.total_units }} Einheiten · {{ (k.price_cents / 100)|number_format(2, ',', '.') }} €</option>{% endfor %}
+                </select>
+                <button class="btn btn-sm btn-primary">Verkaufen</button>
+            </form>
+            {% if d.packages|length %}
+            <ul class="dsp-list dsx-dog-list">
+                {% for b in d.packages %}
+                    {% set _s = _bst[b.status] ?? [b.status, 'gray'] %}
+                    <li>
+                        <a href="/pakete/balance/{{ b.id }}" class="dsx-dog-row{{ b.status != 'active' ? ' is-off' : '' }}">
+                            <span class="dsx-dog-main">
+                                <b>{{ b.package_name ?? 'Paket' }}</b>
+                                <small>gekauft {{ b.purchased_at|date('d.m.Y') }}{% if b.expires_at %} · gültig bis {{ b.expires_at|date('d.m.Y') }}{% endif %}{% if not b.patient_name %} · für alle Hunde des Halters{% endif %}</small>
+                            </span>
+                            <span class="dsx-dog-side">
+                                <span class="dsx-dog-rate">{{ b.left }}/{{ b.units_total }}</span>
+                                {{ ui.fill(b.left, b.units_total, 'quota') }}
+                                {% if b.expiring %}{{ ui.badge('läuft bald ab', 'amber') }}{% else %}{{ ui.badge(_s[0], _s[1]) }}{% endif %}
+                            </span>
+                        </a>
+                    </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+                {{ ui.empty('Kein Paket', 'Zehnerkarten & Co. lassen sich hier direkt verkaufen.', 'package') }}
+            {% endif %}
+        </section>
+        {% endif %}
+
+        {# ── Einwilligungen ── #}
+        {% if (features.dogschool_consents ?? false) and d.consents|length %}
+        <section class="dsp-card" id="ds-einw">
+            {{ ui.cardhead('Einwilligungen', 'shield', d.consents|length, '<a href="/einwilligungen" class="dsp-link">Verwalten →</a>') }}
+            <div class="dsx-dog-consents">
+                {% for c in d.consents %}
+                    {% if c.sig_status == 'signed' %}{% set _t = ['unterschrieben', 'green'] %}
+                    {% elseif c.sig_status == 'pending' %}{% set _t = ['wartet', 'amber'] %}
+                    {% elseif c.sig_status == 'revoked' %}{% set _t = ['widerrufen', 'red'] %}
+                    {% else %}{% set _t = [c.is_required ? 'fehlt' : 'nicht angefragt', c.is_required ? 'red' : 'gray'] %}{% endif %}
+                    <span class="dsx-dog-consent"><span>{{ c.name }}{% if c.is_required %} <small>Pflicht</small>{% endif %}</span>{{ ui.badge(_t[0], _t[1]) }}</span>
+                {% endfor %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+<script>
+document.querySelectorAll('[data-ds-toggle]').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var f = document.getElementById(b.dataset.dsToggle);
+        f.hidden = !f.hidden;
+        if (!f.hidden) { var s = f.querySelector('select'); if (s) s.focus(); }
+    });
+});
+</script>

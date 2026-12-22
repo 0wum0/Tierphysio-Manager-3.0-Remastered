@@ -211,7 +211,7 @@ class PackageController extends Controller
             }
             $this->flash('success', 'Paket verkauft.');
         }
-        $this->redirect('/pakete');
+        $this->redirect($this->returnTo('/pakete'));
     }
 
     public function showBalance(array $params = []): void
