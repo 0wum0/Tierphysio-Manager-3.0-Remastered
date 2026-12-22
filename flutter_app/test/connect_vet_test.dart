@@ -99,6 +99,7 @@ void main() {
         await _load(t, const VetScreen(), mode);
         expect(find.text('IMPFUNGEN FÄLLIG (30 TAGE)'), findsOneWidget);
         expect(find.textContaining('Tollwut-Testimpfstoff'), findsOneWidget);
+        expect(find.textContaining('Tierart fehlt'), findsOneWidget); // Minka ohne Tierart
         expect(t.takeException(), isNull);
       });
 

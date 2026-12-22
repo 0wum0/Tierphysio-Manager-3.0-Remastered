@@ -14,6 +14,9 @@ String _fac(dynamic v) {
   return t.replaceAll('.', ',');
 }
 
+/// Tierart oder Hinweis (ohne Tierart ist keine GOT-Rechnung möglich, § 7 Abs. 4 GOT).
+String _species(Map p) => '${p['species'] ?? ''}'.trim().isEmpty ? 'Tierart fehlt' : '${p['species']}';
+
 String _ownerName(Map p) => '${p['owner_first'] ?? ''} ${p['owner_last'] ?? ''}'.trim();
 
 /// Tierarzt – Übersicht: Suche, fällige Impfungen, letzte Konsultationen.
@@ -106,7 +109,7 @@ class _VetScreenState extends State<VetScreen> {
                       return TpRow(
                         icon: Icons.pets_rounded,
                         title: '${p['name']}',
-                        subtitle: [p['species'] ?? 'Tierart fehlt', _ownerName(p)].where((x) => '$x'.isNotEmpty).join(' · '),
+                        subtitle: [_species(p), _ownerName(p)].where((x) => '$x'.isNotEmpty).join(' · '),
                         onTap: () => context.push('/tierarzt/${p['id']}'),
                       );
                     },
@@ -175,7 +178,7 @@ class _VetPatientScreenState extends State<VetPatientScreen> {
               appBar: AppBar(
                 title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('${p['name']}'),
-                  Text([p['species'] ?? 'Tierart fehlt', p['breed'], _ownerName(p)].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
+                  Text([_species(p), p['breed'], _ownerName(p)].where((x) => x != null && '$x'.isNotEmpty).join(' · '),
                       style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w400)),
                 ]),
                 bottom: TabBar(isScrollable: true, tabs: [for (final t in tabs) Tab(text: t.$1)]),
