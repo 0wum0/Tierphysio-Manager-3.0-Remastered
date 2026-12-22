@@ -69,4 +69,64 @@ class ConsentRepository extends Repository
             [$signatureId]
         );
     }
+
+    /** Vorlagen mit Anzahl unterschriebener / widerrufener Einwilligungen. */
+    public function listWithCounts(): array
+    {
+        $sig = $this->t('dogschool_consent_signatures');
+        return $this->db->safeFetchAll(
+            "SELECT c.*,
+                    (SELECT COUNT(*) FROM `{$sig}` s WHERE s.consent_id = c.id AND s.status = 'signed')  AS signed_count,
+                    (SELECT COUNT(*) FROM `{$sig}` s WHERE s.consent_id = c.id AND s.status = 'revoked') AS revoked_count,
+                    (SELECT MAX(s.signed_at) FROM `{$sig}` s WHERE s.consent_id = c.id) AS last_signed_at
+               FROM `{$this->t()}` c
+              ORDER BY c.is_active DESC, c.name ASC"
+        );
+    }
+
+    public function signedLast30(): int
+    {
+        return (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$this->t('dogschool_consent_signatures')}`
+              WHERE status = 'signed' AND signed_at >= NOW() - INTERVAL 30 DAY"
+        );
+    }
+
+    public function findSignature(int $signatureId): array|false
+    {
+        return $this->db->safeFetch(
+            "SELECT * FROM `{$this->t('dogschool_consent_signatures')}` WHERE id = ? LIMIT 1",
+            [$signatureId]
+        );
+    }
+
+    /** Offene (nie unterschriebene) Signatur-Zeilen entfernen, z. B. abgebrochene Versuche. */
+    public function deletePendingSignature(int $signatureId): int
+    {
+        return $this->db->safeExecute(
+            "DELETE FROM `{$this->t('dogschool_consent_signatures')}` WHERE id = ? AND status = 'pending'",
+            [$signatureId]
+        );
+    }
+
+    public function ownerOfPatient(int $patientId): int
+    {
+        return (int)$this->db->safeFetchColumn(
+            "SELECT owner_id FROM `{$this->t('patients')}` WHERE id = ? LIMIT 1",
+            [$patientId]
+        );
+    }
+
+    public function dogOptions(): array
+    {
+        return $this->db->safeFetchAll(
+            "SELECT p.id, p.name, p.breed, p.owner_id,
+                    TRIM(CONCAT(COALESCE(o.first_name,''), ' ', COALESCE(o.last_name,''))) AS owner_name
+               FROM `{$this->t('patients')}` p
+               LEFT JOIN `{$this->t('owners')}` o ON o.id = p.owner_id
+              WHERE p.owner_id IS NOT NULL
+                AND COALESCE(p.status, '') NOT IN ('verstorben','deceased','archiviert','archived')
+              ORDER BY p.name ASC LIMIT 2000"
+        );
+    }
 }

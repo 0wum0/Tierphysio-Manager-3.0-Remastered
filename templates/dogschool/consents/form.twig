@@ -2,121 +2,149 @@
 {% set active_nav = 'consents' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/einwilligungen" class="btn btn-link btn-sm mb-2">← Zurück</a>
-        <h1 class="page-title">{% if is_new %}Neue Einwilligung{% else %}{{ consent.name }}{% endif %}</h1>
-        {% if not is_new %}<p class="page-subtitle">Version {{ consent.version }}</p>{% endif %}
-    </div>
-</div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _type = {'participation':'Teilnahme','photo_video':'Foto & Video','liability':'Haftung','data_protection':'Datenschutz','vaccination':'Impfstatus','other':'Sonstiges'} %}
+{% set _sst = {'pending':['offen','amber'],'signed':['unterschrieben','green'],'revoked':['widerrufen','red']} %}
+<div class="dsx">
+{% if is_new %}
+    {{ ui.head('Neue Einwilligung', 'Text, den deine Kunden lesen und unterschreiben.', 'edit-3', null, [{label:'Einwilligungen', href:'/einwilligungen'}]) }}
+{% else %}
+    {% set _sub %}{{ _type[consent.type] ?? consent.type }} · Version {{ consent.version }} &nbsp;{{ consent.is_required ? ui.badge('Pflicht','red') : ui.badge('freiwillig','gray') }}{% if not consent.is_active %} {{ ui.badge('inaktiv','gray') }}{% endif %}{% endset %}
+    {% set _act %}<a href="#sig-card" class="btn btn-primary btn-sm">{{ ui.icon('edit-3') }} Jetzt unterschreiben lassen</a>{% endset %}
+    {{ ui.head(consent.name, _sub, 'edit-3', consent.is_active ? _act : null, [{label:'Einwilligungen', href:'/einwilligungen'}]) }}
+{% endif %}
 
-<div class="row g-3">
-    <div class="col-lg-8">
-        <form method="POST" action="{% if is_new %}/einwilligungen{% else %}/einwilligungen/{{ consent.id }}{% endif %}">
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead(is_new ? 'Vorlage' : 'Vorlage bearbeiten', 'file-text') }}
+        <form method="POST" action="{% if is_new %}/einwilligungen{% else %}/einwilligungen/{{ consent.id }}{% endif %}" class="dsx-pad">
             <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <div class="card mb-3"><div class="card-body px-4 py-3">
-                <div class="row g-3">
-                    <div class="col-md-8"><label class="form-label">Name</label><input type="text" name="name" required value="{{ consent.name|default('') }}" class="form-control"></div>
-                    <div class="col-md-2"><label class="form-label">Version</label><input type="text" name="version" value="{{ consent.version|default('1.0') }}" class="form-control"></div>
-                    <div class="col-md-2"><label class="form-label">Typ</label>
-                        <select name="type" class="form-select">
-                            <option value="participation"    {% if consent.type == 'participation' %}selected{% endif %}>Teilnahme</option>
-                            <option value="photo_video"      {% if consent.type == 'photo_video' %}selected{% endif %}>Foto/Video</option>
-                            <option value="liability"        {% if consent.type == 'liability' %}selected{% endif %}>Haftung</option>
-                            <option value="data_protection"  {% if consent.type == 'data_protection' %}selected{% endif %}>DSGVO</option>
-                            <option value="vaccination"      {% if consent.type == 'vaccination' %}selected{% endif %}>Impfstatus</option>
-                            <option value="other"            {% if consent.type == 'other' %}selected{% endif %}>Sonstiges</option>
-                        </select>
-                    </div>
-                    <div class="col-12"><label class="form-label">Inhalt (wird dem Halter angezeigt)</label>
-                        <textarea name="content" rows="12" class="form-control" required>{{ consent.content|default('') }}</textarea>
-                    </div>
-                    <div class="col-md-6"><div class="form-check">
-                        <input type="checkbox" name="is_required" value="1" {% if consent.is_required %}checked{% endif %} id="is_req" class="form-check-input">
-                        <label for="is_req" class="form-check-label">Pflicht-Einwilligung</label>
-                    </div></div>
-                    <div class="col-md-6"><div class="form-check">
-                        <input type="checkbox" name="is_active" value="1" {% if consent.is_active %}checked{% endif %} id="is_act" class="form-check-input">
-                        <label for="is_act" class="form-check-label">Aktiv (einsammelbar)</label>
-                    </div></div>
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label">Name</label><input type="text" name="name" required value="{{ consent.name|default('') }}" class="form-control" placeholder="z. B. Teilnahmebedingungen Gruppentraining"></div>
+                <div class="col-6 col-md-2"><label class="form-label">Version</label><input type="text" name="version" value="{{ consent.version|default('1.0') }}" class="form-control"></div>
+                <div class="col-6 col-md-4"><label class="form-label">Art</label>
+                    <select name="type" class="form-select">
+                        {% for k, v in _type %}<option value="{{ k }}" {% if consent.type == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
+                    </select>
                 </div>
-            </div></div>
-
-            <div class="d-flex gap-2 justify-content-end">
-                {% if not is_new %}
-                <form action="/einwilligungen/{{ consent.id }}/loeschen" method="POST" style="margin:0;" onsubmit="return confirm('Löschen?');">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <button type="submit" class="btn btn-outline-danger">Löschen</button>
-                </form>
-                {% endif %}
-                <a href="/einwilligungen" class="btn btn-secondary">Abbrechen</a>
-                <button type="submit" class="btn btn-primary">Speichern</button>
+                <div class="col-12"><label class="form-label">Text (wird dem Kunden zum Unterschreiben angezeigt)</label>
+                    <textarea name="content" rows="12" class="form-control" required>{{ consent.content|default('') }}</textarea>
+                    {% if not is_new %}<div class="form-text">Änderst du den Text wesentlich, erhöhe die Version – bestehende Unterschriften bleiben der alten Fassung zugeordnet.</div>{% endif %}
+                </div>
+                <div class="col-md-6"><div class="form-check form-switch">
+                    <input type="checkbox" name="is_required" value="1" {% if consent.is_required %}checked{% endif %} id="is_req" class="form-check-input">
+                    <label for="is_req" class="form-check-label">Pflicht (muss vor Kursteilnahme vorliegen)</label>
+                </div></div>
+                <div class="col-md-6"><div class="form-check form-switch">
+                    <input type="checkbox" name="is_active" value="1" {% if consent.is_active %}checked{% endif %} id="is_act" class="form-check-input">
+                    <label for="is_act" class="form-check-label">Aktiv (kann unterschrieben werden)</label>
+                </div></div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center gap-2 mt-3 flex-wrap">
+                <div>{% if not is_new %}<button type="submit" form="consent-delete-form" class="btn btn-link text-danger btn-sm">{{ ui.icon('trash-2') }} Vorlage löschen</button>{% endif %}</div>
+                <div class="d-flex gap-2"><a href="/einwilligungen" class="btn btn-secondary">Abbrechen</a><button type="submit" class="btn btn-primary">Speichern</button></div>
             </div>
         </form>
-    </div>
-
-    <div class="col-lg-4">
-        {% if not is_new and signatures is defined %}
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Signaturen ({{ signatures|length }})</span></div>
-            <div class="card-body px-0 py-0">
-                {% if signatures|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Noch keine Signaturen.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Halter</th><th>Status</th><th>Datum</th></tr></thead>
-                        <tbody>
-                        {% for s in signatures %}
-                            <tr>
-                                <td class="small">{{ s.owner_first_name }} {{ s.owner_last_name }}{% if s.patient_name %}<br><em>{{ s.patient_name }}</em>{% endif %}</td>
-                                <td>
-                                    {% set sc = {'pending':'#fbbf24','signed':'#22c55e','revoked':'#ef4444'}[s.status] ?? '#64748b' %}
-                                    <span class="badge" style="background:{{ sc }}22;color:{{ sc }};border:1px solid {{ sc }}44;">{{ s.status }}</span>
-                                </td>
-                                <td class="small">{{ s.signed_at ? s.signed_at|date('d.m.Y') : (s.created_at|date('d.m.Y')) }}</td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
-        </div>
-        {% endif %}
-
-        {# ══════════════════════════════════════════════════════════
-           Signatur-Pad — Interessenten/Halter unterschreibt digital.
-           Canvas speichert als PNG-Base64 in signature_data.
-           ══════════════════════════════════════════════════════════ #}
         {% if not is_new %}
-        <div class="card mt-3">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Neue Signatur einholen</span></div>
-            <div class="card-body px-4 py-3">
-                <form id="sig-form" action="/einwilligungen/{{ consent.id }}/signieren" method="POST">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <input type="hidden" name="signature_id" id="sig-id" value="">
-                    <input type="hidden" name="signature_data" id="sig-data" value="">
+        <form action="/einwilligungen/{{ consent.id }}/loeschen" method="POST" id="consent-delete-form" class="d-none" onsubmit="return confirm('Vorlage wirklich löschen?');">
+            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+        </form>
+        {% endif %}
+    </section>
 
-                    <div class="row g-2 mb-2">
-                        <div class="col-md-6"><label class="form-label small">Halter-ID</label>
-                            <input type="number" id="sig-owner" placeholder="Owner-ID" class="form-control form-control-sm"></div>
-                        <div class="col-md-6"><label class="form-label small">Hund-ID (optional)</label>
-                            <input type="number" id="sig-patient" placeholder="Patient-ID" class="form-control form-control-sm"></div>
-                        <div class="col-12"><label class="form-label small">Name des Unterzeichners (wie gedruckt)</label>
-                            <input type="text" name="signature_name" required class="form-control form-control-sm"></div>
+    {% if not is_new %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Unterschriften', 'check-circle', signatures|filter(x => x.status == 'signed')|length) }}
+        {% if signatures|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch niemand hat unterschrieben.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for x in signatures %}
+            {% set ss = _sst[x.status] ?? [x.status, 'gray'] %}
+            <li>
+                <div class="dsx-who">
+                    {% if x.signature_data and x.signature_data starts with 'data:image/' %}
+                        <img src="{{ x.signature_data }}" alt="Unterschrift {{ x.signature_name }}" class="dsx-sig-thumb">
+                    {% else %}
+                        <span class="dsx-av">{{ ((x.owner_first_name|default('?'))|slice(0,1) ~ (x.owner_last_name|default(''))|slice(0,1))|upper }}</span>
+                    {% endif %}
+                    <div style="min-width:0">
+                        <b><a href="/tierhalter/{{ x.owner_id }}" style="color:inherit;text-decoration:none">{{ x.owner_first_name }} {{ x.owner_last_name }}</a>{% if x.patient_name %} <span style="font-weight:500;color:var(--ds-tx-2)">· {{ x.patient_name }}</span>{% endif %}</b>
+                        <small>{% if x.signed_at %}unterschrieben {{ x.signed_at|date('d.m.Y, H:i') }} Uhr{% if x.signature_name %} von „{{ x.signature_name }}“{% endif %}{% else %}angelegt {{ x.created_at|date('d.m.Y') }}{% endif %}{% if x.revoked_at %} · widerrufen {{ x.revoked_at|date('d.m.Y') }}{% endif %}</small>
                     </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    {{ ui.badge(ss[0], ss[1]) }}
+                    {% if x.status != 'revoked' %}
+                    <form action="/einwilligungen/{{ consent.id }}/signaturen/{{ x.id }}/widerrufen" method="POST" class="m-0" onsubmit="return confirm('{{ x.status == 'pending' ? 'Offene Anfrage entfernen?' : 'Als widerrufen markieren? Die Unterschrift bleibt zur Dokumentation erhalten.' }}');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm btn-link text-danger" title="{{ x.status == 'pending' ? 'Entfernen' : 'Widerruf eintragen' }}">{{ x.status == 'pending' ? ui.icon('x') : 'Widerruf' }}</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
 
-                    <label class="form-label small mt-2">Unterschrift hier zeichnen</label>
-                    <div style="border:1px dashed var(--bs-border-color);border-radius:6px;background:#ffffff;">
-                        <canvas id="sig-canvas" width="600" height="200" style="width:100%;height:200px;cursor:crosshair;touch-action:none;"></canvas>
+<div class="dsx-stack">
+    {% if not is_new %}
+    <section class="dsp-card dsx-sigcard" id="sig-card">
+        {% set _r %}<button type="button" class="btn btn-sm btn-outline-secondary" id="sig-full">Vollbild</button>{% endset %}
+        {{ ui.cardhead('Unterschreiben lassen', 'edit-3', null, _r) }}
+        <div class="dsx-pad">
+        {% if not consent.is_active %}
+            <div class="alert alert-warning small mb-0">Die Vorlage ist inaktiv. Aktiviere sie, um Unterschriften einzuholen.</div>
+        {% else %}
+            <form id="sig-form" action="/einwilligungen/{{ consent.id }}/signieren" method="POST">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="signature_id" id="sig-id" value="">
+                <input type="hidden" name="signature_data" id="sig-data" value="">
+
+                <div class="dsx-sig-pick">
+                    <label class="form-label small">Für welchen Hund?</label>
+                    {{ ui.dogpicker('sig_patient', dog_options ?? [], [], false) }}
+                    <div class="form-check mt-2">
+                        <input class="form-check-input" type="checkbox" id="sig-for-owner" checked>
+                        <label class="form-check-label small" for="sig-for-owner">Gilt für alle Hunde des Halters</label>
                     </div>
-                    <div class="d-flex justify-content-between mt-2">
-                        <button type="button" id="sig-clear" class="btn btn-sm btn-outline-secondary">Löschen</button>
-                        <button type="submit" id="sig-submit" class="btn btn-primary" disabled>Unterschrift speichern</button>
-                    </div>
-                </form>
-            </div>
+                </div>
+
+                <div class="dsx-sig-text">
+                    <div class="dsx-sig-text-h">{{ consent.name }} <span>(Version {{ consent.version }})</span></div>
+                    <div class="dsx-sig-text-b">{{ consent.content|nl2br }}</div>
+                </div>
+
+                <label class="form-label small mt-3">Name des Unterzeichners</label>
+                <input type="text" name="signature_name" required class="form-control" placeholder="Vor- und Nachname" autocomplete="name">
+
+                <label class="form-label small mt-3">Unterschrift</label>
+                <div class="dsx-sig-pad">
+                    <canvas id="sig-canvas" aria-label="Unterschriftenfeld"></canvas>
+                    <span class="dsx-sig-line">Hier mit Finger oder Maus unterschreiben</span>
+                </div>
+                <div class="d-flex justify-content-between mt-2 gap-2">
+                    <button type="button" id="sig-clear" class="btn btn-sm btn-outline-secondary">Neu zeichnen</button>
+                    <button type="submit" id="sig-submit" class="btn btn-primary" disabled>{{ ui.icon('check') }} Unterschrift speichern</button>
+                </div>
+            </form>
+        {% endif %}
         </div>
+    </section>
+    {% else %}
+    <section class="dsp-card">
+        <div class="dsx-pad dsp-muted" style="font-size:.86rem">Nach dem Speichern kannst du die Einwilligung direkt hier auf dem Tablet oder Handy unterschreiben lassen – mit dem Finger, im Vollbild.</div>
+    </section>
+    {% endif %}
+</div>
+</div>
+</div>
 
+{% if not is_new and consent.is_active %}
         <script>
         (function() {
             'use strict';
@@ -178,6 +206,15 @@
             canvas.addEventListener('touchmove', move, { passive: false });
             canvas.addEventListener('touchend', end);
 
+            /* Vollbild zum Übergeben des Tablets/Handys */
+            var card = document.getElementById('sig-card');
+            document.getElementById('sig-full').addEventListener('click', function() {
+                card.classList.toggle('is-full');
+                document.body.classList.toggle('dsx-noscroll', card.classList.contains('is-full'));
+                this.textContent = card.classList.contains('is-full') ? 'Vollbild beenden' : 'Vollbild';
+                resize(); hasDrawn = false; document.getElementById('sig-submit').disabled = true;
+            });
+
             document.getElementById('sig-clear').addEventListener('click', function() {
                 ctx.clearRect(0, 0, canvas.width, canvas.height);
                 hasDrawn = false;
@@ -191,11 +228,12 @@
                     alert('Bitte erst eine Unterschrift zeichnen.');
                     return;
                 }
-                var ownerId = parseInt(document.getElementById('sig-owner').value, 10) || 0;
-                var patientId = parseInt(document.getElementById('sig-patient').value, 10) || 0;
-                if (!ownerId) {
+                var dogSel = document.querySelector('#sig-form [data-dogpick-sel]');
+                var patientId = parseInt(dogSel ? dogSel.value : '', 10) || 0;
+                var forOwner = document.getElementById('sig-for-owner').checked ? '1' : '';
+                if (!patientId) {
                     e.preventDefault();
-                    alert('Halter-ID ist erforderlich.');
+                    alert('Bitte zuerst den Hund auswählen.');
                     return;
                 }
 
@@ -204,14 +242,16 @@
 
                 /* Signature-Row erstellen und ID setzen — synchron mit fetch über ein promise-wrap */
                 e.preventDefault();
+                document.getElementById('sig-submit').disabled = true;
                 var csrf = document.querySelector('input[name="_csrf_token"]').value;
                 fetch('/api/consents/{{ consent.id }}/signature-row', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
                     body: new URLSearchParams({
                         _csrf_token: csrf,
-                        owner_id: ownerId.toString(),
+                        owner_id: '0',
                         patient_id: patientId.toString(),
+                        for_owner: forOwner,
                     }).toString()
                 })
                 .then(function(r) { return r.json(); })
@@ -221,12 +261,11 @@
                     document.getElementById('sig-form').submit();
                 })
                 .catch(function(err) {
+                    document.getElementById('sig-submit').disabled = false;
                     alert('Fehler beim Anlegen: ' + (err.message || err));
                 });
             });
         })();
         </script>
-        {% endif %}
-    </div>
-</div>
+{% endif %}
 {% endblock %}

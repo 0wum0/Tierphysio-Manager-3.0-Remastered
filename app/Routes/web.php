@@ -744,6 +744,7 @@ $router->post('/kurse/{id}/teilnehmer/{enrollment_id}/entfernen',[CourseControll
 // Warteliste (pro Kurs)
 $router->post('/kurse/{id}/warteliste',               [CourseController::class, 'waitlistAdd'],    ['auth', 'feature:dogschool_waitlist']);
 $router->post('/kurse/{id}/warteliste/{wait_id}/entfernen', [CourseController::class, 'waitlistRemove'], ['auth', 'feature:dogschool_waitlist']);
+$router->post('/kurse/{id}/warteliste/{wait_id}/status', [CourseController::class, 'waitlistStatus'], ['auth', 'feature:dogschool_waitlist']);
 $router->post('/kurse/{id}/warteliste/{wait_id}/nachruecken', [CourseController::class, 'waitlistPromote'], ['auth', 'feature:dogschool_waitlist']);
 $router->post('/kurse/{id}/termine',                    [CourseController::class, 'sessionAdd'],       ['auth', 'feature:dogschool_courses']);
 $router->post('/kurse/{id}/termine/generieren',         [CourseController::class, 'sessionsGenerate'], ['auth', 'feature:dogschool_courses']);
@@ -782,6 +783,7 @@ $router->get('/interessenten/neu',                    [LeadController::class, 'c
 $router->post('/interessenten',                       [LeadController::class, 'store'],      ['auth', 'feature:dogschool_leads']);
 $router->get('/interessenten/{id}',                   [LeadController::class, 'show'],       ['auth', 'feature:dogschool_leads']);
 $router->post('/interessenten/{id}',                  [LeadController::class, 'update'],     ['auth', 'feature:dogschool_leads']);
+$router->post('/interessenten/{id}/status',           [LeadController::class, 'quickStatus'], ['auth', 'feature:dogschool_leads']);
 $router->post('/interessenten/{id}/konvertieren',     [LeadController::class, 'convert'],    ['auth', 'feature:dogschool_leads']);
 $router->post('/interessenten/{id}/loeschen',         [LeadController::class, 'delete'],     ['auth', 'feature:dogschool_leads']);
 
@@ -790,6 +792,8 @@ $router->get('/einwilligungen',                       [ConsentController::class,
 $router->get('/einwilligungen/neu',                   [ConsentController::class, 'create'],  ['auth', 'feature:dogschool_consents']);
 $router->post('/einwilligungen',                      [ConsentController::class, 'store'],   ['auth', 'feature:dogschool_consents']);
 $router->get('/einwilligungen/{id}',                  [ConsentController::class, 'show'],    ['auth', 'feature:dogschool_consents']);
+$router->post('/einwilligungen/{id}',                  [ConsentController::class, 'store'],   ['auth', 'feature:dogschool_consents']);
+$router->post('/einwilligungen/{id}/signaturen/{sig_id}/widerrufen', [ConsentController::class, 'revokeSignature'], ['auth', 'feature:dogschool_consents']);
 $router->post('/einwilligungen/{id}/signieren',       [ConsentController::class, 'sign'],    ['auth', 'feature:dogschool_consents']);
 $router->post('/einwilligungen/{id}/loeschen',        [ConsentController::class, 'delete'],  ['auth', 'feature:dogschool_consents']);
 $router->post('/api/consents/{id}/signature-row',     [ConsentController::class, 'apiCreateSignatureRow'], ['auth', 'feature:dogschool_consents']);

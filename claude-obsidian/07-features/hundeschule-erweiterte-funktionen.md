@@ -106,3 +106,26 @@ Warteliste-Ansicht, Stats-Dashboard, Reminder-Service über das Cron-Pixel-Syste
 - `/anwesenheit/session/{id}`: große Tipp-Buttons Da/Später/Entsch./Fehlt (Radio-Inputs, `attendance[eid]` unverändert), „Alle da“, Live-Zähler, Blättern zum vorherigen/nächsten Termin, Trainingsnotiz (`session_topic`, `session_notes` → `dogschool_course_sessions.topic/notes`). Seltene Status (left_early, no_show) bleiben erhalten.
 
 Getestet lokal (Playwright): alle Aktionen inkl. DB-Prüfung, Dark/Light, Handy ohne horizontalen Überlauf, CI 10/10.
+
+## Premium-Update Paket 2 – Kunden (22.12.2026)
+
+**Interessenten `/interessenten`:** KPIs (neu, in Bearbeitung, Nachfassen fällig, Abschlussquote), Status-Reiter mit Zählern, Suche, Status direkt in der Liste ändern, Nachfass-Termin farbig (rot = überfällig).
+- Neu: `POST /interessenten/{id}/status` (`LeadController::quickStatus`; `status` und/oder `next_followup_at`, `return_to`). „converted“ geht nur über `/konvertieren`, damit Kunde + Hund angelegt werden.
+- Detailseite: Fortschritts-Pipeline (klickbar), Nachfassen „Morgen / In 3 Tagen / In 1 Woche / erledigt“, „Als verloren markieren“, Anrufen/E-Mail, „Als Kunden übernehmen“ mit Links zu Kunde/Hund. Löschen-Form liegt jetzt außerhalb des Speichern-Formulars.
+- `LeadRepository::followupsDue()`, `newLast30()`.
+
+**Warteliste `/warteliste`:** nach Kurs gruppiert mit freien Plätzen; „Platz anbieten“ (Status `offered` + `notified_at`, öffnet Mail), „Nachrücken“, „abgelehnt“, Entfernen. Filter Offen/Alle (`?alle=1`).
+- Neu: `POST /kurse/{id}/warteliste/{wait_id}/status` (`CourseController::waitlistStatus`). Nachrücken/Entfernen/Status springen bei `return_to=/warteliste` zurück zur Übersicht.
+
+**Buchungsanfragen `/anfragen`:** Karten mit voller Nachricht, Kurs, Kontakt; Annehmen (→ Interessent), Ablehnen, Spam, wieder offen; Reiter mit Zählern; Buchungslink-Karte mit Kopieren. Redirect behält den Filter (`return_status`).
+
+**Pakete `/pakete`:** KPIs (aktive Karten/offene Einheiten, fast leer ≤ 2, laufen in 30 Tagen ab, verkauft 30 Tage), Karten-Liste mit großer Restanzeige und „− 1 Einheit“ direkt aus der Liste (`return_to=/pakete`), Katalog mit Preis pro Einheit und Verkaufszahl.
+- Verkaufen (Pakete-Seite **und** Dashboard): Hundesuche statt Halter-/Patienten-ID; Halter wird aus dem Hund ermittelt, Checkbox `for_owner=1` = Karte für alle Hunde des Halters.
+- Kontostand `/pakete/balance/{id}`: Ring-Anzeige, Abbuchen mit +/−, Termin aus Liste wählen (`session_pick = enrollment_id|session_id`, `PackageRepository::sessionChoicesForOwner`), Rechnung erstellen/ansehen, „Kontostand mailen“.
+- `PackageRepository::stats()`, `dogOptions()`, `findPatientOwner()`, `findBalanceDetailed()`.
+
+**Einwilligungen `/einwilligungen`:** Vorlagen als Kacheln mit Anzahl Unterschriften; Detail mit Unterschreiben per Finger (Vollbild-Modus fürs Tablet), Hundesuche statt IDs (Halter automatisch), Text der Einwilligung sichtbar, Unterschriften-Liste mit Vorschaubild, Widerruf eintragen (offene Anfragen werden entfernt).
+- **Bugfix:** Bearbeiten einer Vorlage lief ins Leere (keine Route `POST /einwilligungen/{id}`) und „Löschen“ war ein verschachteltes Formular (löste Speichern aus). Route ergänzt, Löschen-Form ausgelagert.
+- Neu: `POST /einwilligungen/{id}/signaturen/{sig_id}/widerrufen`; `ConsentRepository::listWithCounts()`, `signedLast30()`, `ownerOfPatient()`, `dogOptions()`.
+
+Getestet lokal (Playwright, alle Aktionen mit DB-Prüfung, Handy ohne Überlauf, CI 10/10).

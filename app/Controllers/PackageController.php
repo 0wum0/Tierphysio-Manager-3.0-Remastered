@@ -55,6 +55,8 @@ class PackageController extends Controller
             'catalog'     => $catalog,
             'balances'    => $balances,
             'filter_status' => $status,
+            'stats'       => $this->packages->stats(),
+            'dog_options' => $this->packages->dogOptions(),
         ]);
     }
 
@@ -180,6 +182,14 @@ class PackageController extends Controller
         $patientId = ((int)$this->post('patient_id', 0)) ?: null;
         $notes     = trim((string)$this->post('notes', '')) ?: null;
 
+        /* Premium-Auswahl: Hund gewählt → Halter automatisch; optional für alle Hunde des Halters */
+        if ($patientId !== null && $ownerId === 0) {
+            $ownerId = $this->packages->findPatientOwner($patientId);
+        }
+        if ($patientId !== null && $this->post('for_owner', '') === '1') {
+            $patientId = null;
+        }
+
         if ($packageId === 0 || $ownerId === 0) {
             if ($this->isAjax()) {
                 $this->json(['success' => false, 'error' => 'Paket und Halter sind erforderlich.'], 422);
@@ -216,12 +226,14 @@ class PackageController extends Controller
             return;
         }
         $redemptions = $this->packages->redemptionsForBalance($id);
+        $balance     = $this->packages->findBalanceDetailed($id) ?: $balance;
 
         $this->render('dogschool/packages/balance.twig', [
             'page_title'  => 'Paket-Kontostand',
             'active_nav'  => 'packages',
             'balance'     => $balance,
             'redemptions' => $redemptions,
+            'session_choices' => $this->packages->sessionChoicesForOwner((int)$balance['owner_id'], ((int)($balance['patient_id'] ?? 0)) ?: null),
         ]);
     }
 
@@ -237,13 +249,20 @@ class PackageController extends Controller
         $notes        = trim((string)$this->post('notes', '')) ?: null;
         $userId       = (int)($this->session->getUser()['id'] ?? 0) ?: null;
 
+        /* Premium: Termin aus Liste gewählt („Einschreibung|Termin“) */
+        $pick = (string)$this->post('session_pick', '');
+        if (preg_match('/^(\d+)\|(\d+)$/', $pick, $m)) {
+            $enrollmentId = (int)$m[1];
+            $sessionId    = (int)$m[2];
+        }
+
         $ok = $this->packages->redeem($balanceId, $units, $enrollmentId, $sessionId, $userId, $notes);
         if (!$ok) {
             $this->flash('error', 'Einlösung fehlgeschlagen (kein Guthaben oder Status ≠ aktiv).');
         } else {
             $this->flash('success', 'Einheit(en) eingelöst.');
         }
-        $this->redirect('/pakete/balance/' . $balanceId);
+        $this->redirect(((string)$this->post('return_to', '')) === '/pakete' ? '/pakete' : '/pakete/balance/' . $balanceId);
     }
 
     /* ═════════════════════ Helpers ═════════════════════ */

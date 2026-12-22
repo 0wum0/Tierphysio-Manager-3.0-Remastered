@@ -485,3 +485,95 @@ html[data-bs-theme="dark"] .dsx-badge.is-blue  { color: #60a5fa; }
     .dsx-table-stack td:first-child { grid-column: 1 / -1; }
     .dsx-table-stack td.num { grid-column: 1 / -1; text-align: right; }
 }
+
+/* Status-Auswahl eingefärbt */
+.dsx-inline-sel.dsx-tone-blue   { border-color: color-mix(in srgb, #3b82f6 45%, transparent) !important; }
+.dsx-inline-sel.dsx-tone-amber  { border-color: color-mix(in srgb, #f59e0b 50%, transparent) !important; }
+.dsx-inline-sel.dsx-tone-violet { border-color: color-mix(in srgb, #8b5cf6 50%, transparent) !important; }
+.dsx-inline-sel.dsx-tone-red    { border-color: color-mix(in srgb, var(--ds-rose) 50%, transparent) !important; }
+.dsx-table td > small, .dsx-table td small { display: block; color: var(--ds-tx-2); font-size: .76rem; margin-top: .1rem; }
+
+/* Interessenten: Fortschritts-Pipeline */
+.dsx-pipe { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; }
+.dsx-pipe li { position: relative; display: flex; flex-direction: column; align-items: center; gap: .4rem; text-align: center; }
+.dsx-pipe li::before { content: ""; position: absolute; top: 18px; left: -50%; width: 100%; height: 3px; background: var(--ds-line-2); z-index: 0; }
+.dsx-pipe li:first-child::before { display: none; }
+.dsx-pipe li.is-done::before, .dsx-pipe li.is-cur::before { background: linear-gradient(90deg, var(--ds-teal), var(--ds-accent)); }
+.dsx-pipe-b { position: relative; z-index: 1; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--ds-line-2); background: var(--ds-surface); color: var(--ds-tx-2); font-weight: 800; font-size: .85rem; cursor: pointer; transition: transform .15s var(--ds-ease), background .15s; padding: 0; }
+button.dsx-pipe-b:hover { transform: scale(1.08); border-color: var(--ds-accent); color: var(--ds-accent); }
+.dsx-pipe li.is-done .dsx-pipe-b { background: var(--ds-teal); border-color: var(--ds-teal); color: #fff; }
+.dsx-pipe li.is-cur .dsx-pipe-b { background: var(--ds-accent); border-color: var(--ds-accent); color: #fff; box-shadow: 0 0 0 5px color-mix(in srgb, var(--ds-accent) 22%, transparent); }
+.dsx-pipe-l { font-size: .74rem; font-weight: 650; color: var(--ds-tx-2); line-height: 1.2; }
+.dsx-pipe li.is-cur .dsx-pipe-l { color: var(--ds-tx); }
+.dsx-form { margin-top: 1rem; }
+@media (max-width: 575.98px) { .dsx-pipe-l { font-size: .64rem; } .dsx-pipe-b { width: 32px; height: 32px; } .dsx-pipe li::before { top: 15px; } }
+
+/* Buchungsanfragen */
+.dsx-cards-wide { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+.dsx-req { gap: .7rem; }
+.dsx-req .dsx-meta a { color: var(--ds-accent); text-decoration: none; display: inline-flex; align-items: center; gap: .3rem; }
+.dsx-req-msg { margin: 0; padding: .6rem .75rem; border-radius: 10px; background: var(--ds-surface-2); font-size: .84rem; color: var(--ds-tx); white-space: pre-line; max-height: 9.5em; overflow: auto; }
+.dsx-i-tile { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--ds-accent) 14%, transparent); color: var(--ds-accent); font-size: 1.1rem; }
+@media (max-width: 575.98px) { .dsx-cards-wide { grid-template-columns: minmax(0, 1fr); } }
+
+/* Pakete */
+.dsx-split-r { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.dsx-seg-sm a { padding: .3rem .6rem !important; font-size: .76rem !important; }
+.dsx-bal, .dsx-cat { list-style: none; margin: 0; padding: 0; }
+.dsx-bal li, .dsx-cat li { display: flex; align-items: center; justify-content: space-between; gap: .8rem; padding: .8rem 1.2rem; }
+.dsx-bal li + li, .dsx-cat li + li { border-top: 1px solid var(--ds-line); }
+.dsx-bal-main { display: flex; align-items: center; gap: .9rem; min-width: 0; flex: 1; }
+.dsx-bal-main > div:last-child { flex: 1; min-width: 0; }
+.dsx-bal-main small { display: block; color: var(--ds-tx-2); font-size: .76rem; }
+.dsx-bal-main .dsp-fill-bar { display: block; height: 5px; margin-top: .4rem; max-width: 260px; }
+.dsx-bal-units { flex: none; width: 58px; height: 58px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: color-mix(in srgb, var(--ds-accent) 12%, transparent); color: var(--ds-accent); }
+.dsx-bal-units b { font-size: 1.45rem; font-weight: 850; font-variant-numeric: tabular-nums; }
+.dsx-bal-units span { font-size: .62rem; font-weight: 700; color: var(--ds-tx-2); margin-top: .15rem; }
+.dsx-bal-units.is-low { background: color-mix(in srgb, var(--ds-warm) 16%, transparent); color: var(--ds-warm); }
+.dsx-bal-units.is-off { background: var(--ds-surface-2); color: var(--ds-tx-2); }
+.dsx-bal-t { font-weight: 750; color: var(--ds-tx) !important; text-decoration: none; }
+.dsx-bal-act { display: flex; align-items: center; gap: .2rem; flex: none; }
+.dsx-cat li > div:first-child { flex: 1; }
+.dsx-cat small { display: block; color: var(--ds-tx-2); font-size: .76rem; }
+.dsx-cat-price { font-weight: 800; font-variant-numeric: tabular-nums; }
+.dsx-cat li.is-off { opacity: .55; }
+@media (max-width: 991.98px) { .dsx-split-r { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) { .dsx-bal li { flex-wrap: wrap; } .dsx-bal-act { width: 100%; justify-content: flex-end; } }
+
+/* Paket-Kontostand */
+.dsx-bigbal { display: flex; align-items: center; gap: 1.6rem; flex-wrap: wrap; }
+.dsx-ring { --p: 0; width: 150px; height: 150px; border-radius: 50%; flex: none; display: grid; place-items: center; background: conic-gradient(var(--ds-accent) calc(var(--p) * 1%), var(--ds-surface-2) 0); position: relative; }
+.dsx-ring::after { content: ""; position: absolute; inset: 12px; border-radius: 50%; background: var(--ds-surface); }
+.dsx-ring > div { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.dsx-ring b { font-size: 2.6rem; font-weight: 850; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.dsx-ring span { font-size: .72rem; color: var(--ds-tx-2); margin-top: .3rem; font-weight: 650; }
+.dsx-dl-tight { flex: 1 1 220px; margin: 0; }
+.dsx-stepper { display: grid; grid-template-columns: 46px 1fr 46px; gap: .4rem; }
+.dsx-stepper .btn { font-size: 1.2rem; font-weight: 700; border-radius: 11px; }
+.dsx-stepper input { font-size: 1.15rem; font-weight: 750; border-radius: 11px !important; }
+.dsx-tile-text { margin: 0; font-size: .82rem; color: var(--ds-tx-2); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+a.dsx-tile { color: var(--ds-tx); text-decoration: none; }
+.dsx-tile.is-off { opacity: .6; }
+
+/* Einwilligungen: Unterschrift */
+.dsx-sig-thumb { width: 64px; height: 30px; object-fit: contain; flex: none; border-radius: 8px; background: #fff; border: 1px solid var(--ds-line); }
+.dsx-sig-text { margin-top: 1rem; border: 1px solid var(--ds-line); border-radius: 12px; overflow: hidden; }
+.dsx-sig-text-h { padding: .55rem .8rem; background: var(--ds-surface-2); font-weight: 750; font-size: .84rem; }
+.dsx-sig-text-h span { font-weight: 500; color: var(--ds-tx-2); }
+.dsx-sig-text-b { padding: .7rem .8rem; max-height: 160px; overflow: auto; font-size: .82rem; line-height: 1.5; color: var(--ds-tx); }
+.dsx-sig-pad { position: relative; border: 2px dashed var(--ds-line-2); border-radius: 14px; background: #fff; overflow: hidden; }
+.dsx-sig-pad canvas { display: block; width: 100%; height: 200px; cursor: crosshair; touch-action: none; position: relative; z-index: 1; }
+.dsx-sig-line { position: absolute; left: 1rem; right: 1rem; bottom: 2.2rem; border-top: 1px solid #cbd5e1; padding-top: .25rem; font-size: .7rem; color: #94a3b8; pointer-events: none; }
+.dsx-sigcard.is-full { position: fixed; inset: 0; z-index: 2000; border-radius: 0; overflow: auto; margin: 0; }
+.dsx-sigcard.is-full .dsx-sig-pick { display: none; }
+.dsx-sigcard.is-full .dsx-sig-text-b { max-height: 32vh; font-size: .95rem; }
+.dsx-sigcard.is-full .dsx-sig-pad canvas { height: 34vh; }
+.dsx-sigcard.is-full .dsx-pad { max-width: 900px; margin: 0 auto; }
+body.dsx-noscroll { overflow: hidden; }
+.dsx-search input[type=search] { -webkit-appearance: none; appearance: none; }
+@media (max-width: 575.98px) {
+    .dsx-search { width: 100%; flex: 1 1 100%; }
+    .dsp-card-h:has(.dsx-seg) { flex-wrap: wrap; }
+    .dsp-card-h .dsx-card-right:has(.dsx-seg) { width: 100%; }
+    .dsx-seg-sm { flex-wrap: wrap; flex-direction: row; }
+}

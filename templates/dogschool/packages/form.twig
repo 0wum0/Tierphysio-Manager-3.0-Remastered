@@ -2,10 +2,12 @@
 {% set active_nav = 'packages' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/pakete" class="btn btn-link btn-sm mb-2">← Zurück</a>
-        <h1 class="page-title">{% if is_new %}Neues Paket{% else %}Paket bearbeiten{% endif %}</h1>
+{% import 'dogschool/_ui.twig' as ui %}
+<div class="dsx mb-3" style="padding-bottom:0">
+{{ ui.head(is_new ? 'Neues Paket' : 'Paket bearbeiten', is_new ? 'z. B. 10er-Karte, Monatsabo oder Einzelstunde – wird danach im Verkauf angeboten.' : package.name, 'package', null, [{label:'Pakete', href:'/pakete'}]) }}
+</div>
+
+{% if is_new %}Neues Paket{% else %}Paket bearbeiten{% endif %}</h1>
     </div>
 </div>
 

@@ -166,6 +166,7 @@ class DogschoolDashboardController extends Controller
             'active_leads'        => $activeLeads,
             'features'            => $features,
             'package_catalog'     => $packageCatalog,
+            'dog_options'         => !empty($features['dogschool_packages']) ? $this->packages->dogOptions() : [],
         ]);
     }
 

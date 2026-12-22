@@ -222,7 +222,7 @@ class CourseController extends Controller
         );
         if (!$w || empty($w['patient_id'])) {
             $this->flash('error', 'Nur Einträge mit Hund aus dem Bestand können direkt nachrücken. Lege den Interessenten zuerst als Hund an.');
-            $this->redirect("/kurse/{$courseId}");
+            $this->redirect($this->waitlistBack($courseId));
             return;
         }
         $ownerId = (int)($w['owner_id'] ?? 0);
@@ -232,14 +232,14 @@ class CourseController extends Controller
         }
         if ($ownerId === 0) {
             $this->flash('error', 'Zu diesem Hund ist kein Halter hinterlegt.');
-            $this->redirect("/kurse/{$courseId}");
+            $this->redirect($this->waitlistBack($courseId));
             return;
         }
         $ok = $this->courses->enroll($courseId, (int)$w['patient_id'], $ownerId, []);
         $this->courses->updateWaitlistStatus($waitId, 'accepted');
         $this->courses->recalculateStatus($courseId);
         $this->flash($ok === false ? 'warning' : 'success', $ok === false ? 'Hund war bereits eingeschrieben – Warteliste aktualisiert.' : 'Hund ist nachgerückt und eingeschrieben.');
-        $this->redirect("/kurse/{$courseId}");
+        $this->redirect($this->waitlistBack($courseId));
     }
 
     /* ═════════════════════════ Formular ═════════════════════════ */
@@ -569,7 +569,31 @@ class CourseController extends Controller
         $this->courses->removeFromWaitlist($waitId);
 
         $this->flash('success', 'Von Warteliste entfernt.');
-        $this->redirect("/kurse/{$courseId}");
+        $this->redirect($this->waitlistBack($courseId));
+    }
+
+    /** Status eines Wartelisten-Eintrags ändern (z. B. „Platz angeboten“). */
+    public function waitlistStatus(array $params = []): void
+    {
+        $this->requireFeature('dogschool_waitlist');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $waitId   = (int)($params['wait_id'] ?? 0);
+        $status   = (string)$this->post('status', '');
+        $exists   = $this->db->safeFetchColumn(
+            "SELECT id FROM `{$this->db->prefix('dogschool_waitlist')}` WHERE id = ? AND course_id = ?",
+            [$waitId, $courseId]
+        );
+        if ($exists && $this->courses->updateWaitlistStatus($waitId, $status, $status === 'offered' ? date('Y-m-d H:i:s') : null) >= 0) {
+            $this->flash('success', 'Warteliste aktualisiert.');
+        }
+        $this->redirect($this->waitlistBack($courseId));
+    }
+
+    /** Rücksprung: Gesamt-Warteliste oder Kursseite. */
+    private function waitlistBack(int $courseId): string
+    {
+        return ((string)$this->post('return_to', '')) === '/warteliste' ? '/warteliste' : "/kurse/{$courseId}";
     }
 
     /* ═════════════════════════ Gesamtübersicht Warteliste ═════════════════════════ */
@@ -585,6 +609,10 @@ class CourseController extends Controller
             foreach ($this->courses->waitlistForCourse((int)$c['id']) as $w) {
                 $w['course_name'] = $c['name'];
                 $w['course_id']   = $c['id'];
+                $w['course_max']      = (int)($c['max_participants'] ?? 0);
+                $w['course_enrolled'] = (int)($c['enrolled_count'] ?? 0);
+                $w['course_status']   = (string)($c['status'] ?? '');
+                $w['course_next']     = $c['next_session'] ?? null;
                 $entries[] = $w;
             }
         }
@@ -593,6 +621,7 @@ class CourseController extends Controller
             'page_title' => 'Warteliste',
             'active_nav' => 'waitlist',
             'entries'    => $entries,
+            'show_all'   => (string)$this->get('alle', '') !== '',
         ]);
     }
 

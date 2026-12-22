@@ -61,4 +61,22 @@ class LeadRepository extends Repository
         }
         return $out;
     }
+
+    /** Anzahl offener Interessenten mit fälligem Follow-up (bis jetzt). */
+    public function followupsDue(): int
+    {
+        return (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$this->t()}`
+              WHERE next_followup_at IS NOT NULL AND next_followup_at <= NOW()
+                AND status NOT IN ('converted','lost','archived')"
+        );
+    }
+
+    /** Neue Interessenten in den letzten 30 Tagen. */
+    public function newLast30(): int
+    {
+        return (int)$this->db->safeFetchColumn(
+            "SELECT COUNT(*) FROM `{$this->t()}` WHERE created_at >= NOW() - INTERVAL 30 DAY"
+        );
+    }
 }

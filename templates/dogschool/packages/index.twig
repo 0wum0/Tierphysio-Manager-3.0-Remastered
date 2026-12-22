@@ -2,94 +2,106 @@
 {% set active_nav = 'packages' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Pakete / Mehrfachkarten</h1>
-        <p class="page-subtitle">Katalog & verkaufte Kontostände</p>
-    </div>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-sell">Paket verkaufen</button>
-        <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#pi-modal-new-package">+ Neues Paket</button>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _type = {'single':'Einzelstunde','multi':'Mehrfachkarte','subscription':'Abo','unlimited':'Flatrate'} %}
+{% set _bst = {'active':['Aktiv','green'],'used_up':['Aufgebraucht','gray'],'expired':['Abgelaufen','amber'],'refunded':['Erstattet','red']} %}
+{% set st = stats ?? {} %}
+{% set _soon = 'now'|date_modify('+30 days')|date('Y-m-d') %}
+{% set _all = 0 %}{% for k, n in st.counts ?? {} %}{% set _all = _all + n %}{% endfor %}
+<div class="dsx">
+
+{% set _act %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#pi-modal-new-package">{{ ui.icon('plus') }} Neues Paket</button>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-sell" {% if catalog|filter(p => p.is_active)|length == 0 %}disabled title="Lege zuerst ein Paket an"{% endif %}>{{ ui.icon('shopping-bag') }} Paket verkaufen</button>
+{% endset %}
+{{ ui.head('Pakete & Karten', '10er-Karten, Abos und Einzelstunden verkaufen und Einheiten abbuchen.', 'package', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Aktive Karten', st.active ?? 0, '<b>' ~ (st.units_open ?? 0) ~ '</b> Einheiten offen', 'credit-card', 'var(--ds-accent)') }}
+    {{ ui.stat('Fast leer', st.low ?? 0, 'noch 2 oder weniger Einheiten', 'battery', (st.low ?? 0) > 0 ? 'var(--ds-warm)' : 'var(--ds-teal)') }}
+    {{ ui.stat('Laufen bald ab', st.expiring ?? 0, 'in den nächsten 30 Tagen', 'alert-circle', (st.expiring ?? 0) > 0 ? 'var(--ds-rose)' : 'var(--ds-teal)') }}
+    {{ ui.stat('Verkauft (30 Tage)', st.sold_30 ?? 0, ((st.revenue_30 ?? 0) / 100)|number_format(2, ',', '.') ~ ' € Listenpreis', 'trending-up', '#22c55e') }}
 </div>
 
-<div class="row g-3">
-    {# ── Katalog ── #}
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Katalog</span></div>
-            <div class="card-body px-0 py-0">
-                {% if catalog|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Noch keine Pakete definiert.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Name</th><th>Typ</th><th>Einheiten</th><th>Preis</th><th></th></tr></thead>
-                        <tbody>
-                        {% for p in catalog %}
-                            <tr>
-                                <td class="fw-semibold">
-                                    {{ p.name }}
-                                    {% if not p.is_active %}<span class="badge bg-secondary">inaktiv</span>{% endif %}
-                                </td>
-                                <td>{{ p.type }}</td>
-                                <td>{{ p.total_units }}{% if p.valid_days %} · {{ p.valid_days }}d{% endif %}</td>
-                                <td>{{ (p.price_cents / 100)|number_format(2, ',', '.') }} €</td>
-                                <td class="text-end">
-                                    <a href="/pakete/{{ p.id }}/bearbeiten" class="btn btn-sm btn-link" title="Bearbeiten">Bearbeiten</a>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
+<div class="dsx-split dsx-split-r">
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {% set _r %}
+        <nav class="dsx-seg dsx-seg-sm" aria-label="Status">
+            {% for key, v in _bst|merge({'all':['Alle','gray']}) %}
+                {% if key in ['active','all'] or (st.counts[key] ?? 0) > 0 or filter_status == key %}
+                <a href="/pakete?status={{ key }}" class="{{ filter_status == key ? 'is-active' : '' }}">{{ v[0] }} <span class="dsx-n">{{ key == 'all' ? _all : (st.counts[key] ?? 0) }}</span></a>
                 {% endif %}
-            </div>
-        </div>
-    </div>
+            {% endfor %}
+        </nav>
+        {% endset %}
+        {{ ui.cardhead('Verkaufte Karten', 'credit-card', null, _r) }}
+        {% if balances.items|length == 0 %}
+            {{ ui.empty(filter_status == 'active' ? 'Keine aktiven Karten' : 'Keine Einträge', 'Verkaufe ein Paket an einen Kunden – Einheiten werden dann pro Training abgebucht.', 'credit-card', catalog|length > 0 ? '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-sell">Paket verkaufen</button>' : '') }}
+        {% else %}
+        <ul class="dsx-bal">
+        {% for b in balances.items %}
+            {% set left = b.units_left %}
+            {% set bs = _bst[b.status] ?? [b.status, 'gray'] %}
+            {% set exp = b.expires_at and b.status == 'active' and b.expires_at <= _soon %}
+            <li>
+                <div class="dsx-bal-main">
+                    <div class="dsx-bal-units {{ b.status != 'active' ? 'is-off' : (left <= 2 ? 'is-low' : '') }}">
+                        <b>{{ left }}</b><span>von {{ b.units_total }}</span>
+                    </div>
+                    <div style="min-width:0">
+                        <a href="/pakete/balance/{{ b.id }}" class="dsx-bal-t">{{ b.owner_first_name }} {{ b.owner_last_name }}{% if b.patient_name %} · {{ b.patient_name }}{% endif %}</a>
+                        <small>{{ b.package_name }} · gekauft {{ b.purchased_at|date('d.m.Y') }}{% if b.expires_at %} · {{ exp ? '' : 'gültig bis ' }}{% endif %}</small>
+                        {% if b.expires_at and exp %}{{ ui.badge('läuft ab ' ~ b.expires_at|date('d.m.'), 'red') }}{% elseif b.expires_at %}<small style="display:inline">{{ b.expires_at|date('d.m.Y') }}</small>{% endif %}
+                        {{ ui.fill(b.units_used, b.units_total) }}
+                    </div>
+                </div>
+                <div class="dsx-bal-act">
+                    {% if b.status == 'active' and left > 0 %}
+                    <form action="/pakete/balance/{{ b.id }}/einloesen" method="POST" class="m-0" onsubmit="return confirm('1 Einheit für {{ (b.owner_first_name ~ ' ' ~ b.owner_last_name)|e('js') }} abbuchen?');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="units" value="1">
+                        <input type="hidden" name="return_to" value="/pakete">
+                        <button type="submit" class="btn btn-sm btn-primary" title="1 Einheit abbuchen">− 1 Einheit</button>
+                    </form>
+                    {% else %}
+                        {{ ui.badge(bs[0], bs[1]) }}
+                    {% endif %}
+                    <a href="/pakete/balance/{{ b.id }}" class="btn btn-sm btn-link" aria-label="Details">{{ ui.icon('chevron-right') }}</a>
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
 
-    {# ── Verkaufte Kontostände ── #}
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Verkaufte Kontostände</span>
-                <form method="GET" action="/pakete" style="margin:0;">
-                    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()" style="width:auto;display:inline-block;">
-                        <option value="active"   {% if filter_status == 'active' %}selected{% endif %}>Aktiv</option>
-                        <option value="used_up"  {% if filter_status == 'used_up' %}selected{% endif %}>Aufgebraucht</option>
-                        <option value="expired"  {% if filter_status == 'expired' %}selected{% endif %}>Abgelaufen</option>
-                        <option value="refunded" {% if filter_status == 'refunded' %}selected{% endif %}>Erstattet</option>
-                        <option value="all"      {% if filter_status == 'all' %}selected{% endif %}>Alle</option>
-                    </select>
-                </form>
-            </div>
-            <div class="card-body px-0 py-0">
-                {% if balances.items|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine Einträge.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Halter</th><th>Paket</th><th>Offen</th><th>Gekauft</th><th>Gültig bis</th><th></th></tr></thead>
-                        <tbody>
-                        {% for b in balances.items %}
-                            <tr>
-                                <td>
-                                    {{ b.owner_first_name }} {{ b.owner_last_name }}
-                                    {% if b.patient_name %}<div class="small" style="color:var(--bs-secondary-color);">{{ b.patient_name }}</div>{% endif %}
-                                </td>
-                                <td>{{ b.package_name }}</td>
-                                <td>
-                                    <span class="fw-semibold">{{ b.units_left }}</span>
-                                    <span style="color:var(--bs-secondary-color);">/ {{ b.units_total }}</span>
-                                </td>
-                                <td class="small">{{ b.purchased_at|date('d.m.Y') }}</td>
-                                <td class="small">{{ b.expires_at ? b.expires_at|date('d.m.Y') : '–' }}</td>
-                                <td class="text-end"><a href="/pakete/balance/{{ b.id }}" class="btn btn-sm btn-link">Detail</a></td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
-        </div>
-    </div>
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Katalog', 'grid', catalog|length, '<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#pi-modal-new-package">+ Paket</button>') }}
+        {% if catalog|length == 0 %}
+            {{ ui.empty('Noch keine Pakete', 'Lege z. B. eine 10er-Karte oder ein Monatsabo an.', 'package', '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#pi-modal-new-package">Erstes Paket anlegen</button>') }}
+        {% else %}
+        <ul class="dsx-cat">
+        {% for p in catalog %}
+            <li class="{{ p.is_active ? '' : 'is-off' }}">
+                <div style="min-width:0">
+                    <b>{{ p.name }}</b>
+                    <small>{{ _type[p.type] ?? p.type }} · {{ p.total_units }} {{ p.total_units == 1 ? 'Einheit' : 'Einheiten' }}{% if p.valid_days %} · {{ p.valid_days }} Tage gültig{% endif %}{% if (st.sold_by_package[p.id] ?? 0) > 0 %} · {{ st.sold_by_package[p.id] }}× verkauft{% endif %}</small>
+                </div>
+                <div class="text-end">
+                    <div class="dsx-cat-price">{{ (p.price_cents / 100)|number_format(2, ',', '.') }} €</div>
+                    {% if p.total_units > 1 and p.price_cents > 0 %}<small>{{ (p.price_cents / 100 / p.total_units)|number_format(2, ',', '.') }} € / Einheit</small>{% endif %}
+                    {% if not p.is_active %}{{ ui.badge('inaktiv', 'gray') }}{% endif %}
+                </div>
+                <a href="/pakete/{{ p.id }}/bearbeiten" class="btn btn-sm btn-link" aria-label="{{ p.name }} bearbeiten" title="Bearbeiten">{{ ui.icon('edit-2') }}</a>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
+</div>
 </div>
 
 {# ── Modal: Neues Paket ── #}
@@ -153,13 +165,13 @@
 </div>
 
 {# ── Modal: Paket verkaufen ── #}
-<div class="modal fade" id="modal-sell" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modal-sell" tabindex="-1" aria-hidden="true" aria-labelledby="modal-sell-l">
     <div class="modal-dialog">
         <div class="modal-content">
             <form action="/pakete/verkaufen" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <div class="modal-header">
-                    <h5 class="modal-title">Paket verkaufen</h5>
+                    <h5 class="modal-title" id="modal-sell-l">Paket verkaufen</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
                 </div>
                 <div class="modal-body">
@@ -173,12 +185,12 @@
                         </select>
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Halter (Owner-ID)</label>
-                        <input type="number" name="owner_id" required class="form-control" placeholder="ID aus Halterliste">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Hund (optional, Patient-ID)</label>
-                        <input type="number" name="patient_id" class="form-control" placeholder="Leer = für alle Hunde des Halters">
+                        <label class="form-label">Für welchen Hund?</label>
+                        {{ ui.dogpicker('patient_id', dog_options ?? [], [], true) }}
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="for_owner" value="1" id="sell-for-owner">
+                            <label class="form-check-label small" for="sell-for-owner">Karte gilt für alle Hunde dieses Halters</label>
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Notizen</label>

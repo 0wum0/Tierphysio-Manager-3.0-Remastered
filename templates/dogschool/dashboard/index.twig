@@ -452,12 +452,13 @@
                         {% endif %}
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Halter (Owner-ID)</label>
-                        <input type="number" name="owner_id" required class="form-control" placeholder="ID aus Halterliste">
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Hund (optional, Patient-ID)</label>
-                        <input type="number" name="patient_id" class="form-control" placeholder="Leer = für alle Hunde des Halters">
+                        {% import 'dogschool/_ui.twig' as ui %}
+                        <label class="form-label">Für welchen Hund?</label>
+                        {{ ui.dogpicker('patient_id', dog_options ?? [], [], true) }}
+                        <div class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="for_owner" value="1" id="ds-sell-for-owner">
+                            <label class="form-check-label small" for="ds-sell-for-owner">Karte gilt für alle Hunde dieses Halters</label>
+                        </div>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Notizen</label>

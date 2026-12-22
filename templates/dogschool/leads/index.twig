@@ -2,67 +2,115 @@
 {% set active_nav = 'leads' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Interessenten</h1>
-        <p class="page-subtitle">{{ pagination.total }} Einträge</p>
-    </div>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#li-modal-new-lead">+ Neuer Interessent</button>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _tone = {'new':'blue','contacted':'amber','trial_scheduled':'violet','trial_done':'violet','converted':'green','lost':'red','archived':'gray'} %}
+{% set _c = counts ?? {} %}
+{% set _inwork = (_c.contacted ?? 0) + (_c.trial_scheduled ?? 0) + (_c.trial_done ?? 0) %}
+{% set _closed = (_c.converted ?? 0) + (_c.lost ?? 0) %}
+{% set _rate = _closed > 0 ? ((_c.converted ?? 0) * 100 / _closed)|round : null %}
+{% set _now = 'now'|date('Y-m-d H:i:s') %}
+{% set _today = 'now'|date('Y-m-d') %}
+{% set _all = 0 %}{% for k, n in _c %}{% set _all = _all + n %}{% endfor %}
+<div class="dsx">
+
+{% set _act %}<button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#li-modal-new-lead">{{ ui.icon('user-plus') }} Neuer Interessent</button>{% endset %}
+{{ ui.head('Interessenten', 'Anfragen sammeln, nachfassen und zu Kunden machen.', 'user-plus', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Neu', _c.new ?? 0, '<b>' ~ (new_30 ?? 0) ~ '</b> in den letzten 30 Tagen', 'inbox', 'var(--ds-sky)', '/interessenten?status=new') }}
+    {{ ui.stat('In Bearbeitung', _inwork, 'kontaktiert oder Probetraining', 'message-circle', 'var(--ds-accent)') }}
+    {{ ui.stat('Nachfassen fällig', followups_due ?? 0, (followups_due ?? 0) > 0 ? '<b class="down">jetzt anrufen oder schreiben</b>' : 'nichts überfällig', 'bell', (followups_due ?? 0) > 0 ? 'var(--ds-rose)' : '#22c55e') }}
+    {{ ui.stat('Abschlussquote', _rate is not null ? _rate ~ ' %' : '–', (_c.converted ?? 0) ~ ' übernommen · ' ~ (_c.lost ?? 0) ~ ' verloren', 'award', '#22c55e', '/interessenten?status=converted') }}
 </div>
 
-<div class="row g-3 mb-3">
-    {% for key, label in status_list %}{% if key != '' %}
-    <div class="col"><div class="card"><div class="card-body py-2">
-        <div class="small" style="color:var(--bs-secondary-color);">{{ label }}</div>
-        <div class="fw-bold" style="font-size:1.25rem;">{{ counts[key] ?? 0 }}</div>
-    </div></div></div>
-    {% endif %}{% endfor %}
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Status">
+        {% for key, label in status_list %}
+            {% set n = key == '' ? _all : (_c[key] ?? 0) %}
+            {% if key == '' or n > 0 or filter_status == key %}
+            <a href="/interessenten{{ key ? '?status=' ~ key : '' }}{{ filter_q ? (key ? '&' : '?') ~ 'q=' ~ filter_q|url_encode : '' }}" class="{{ filter_status == key ? 'is-active' : '' }}">{{ key == 'converted' ? 'Übernommen' : label }} <span class="dsx-n">{{ n }}</span></a>
+            {% endif %}
+        {% endfor %}
+    </nav>
+    <form method="GET" action="/interessenten" class="dsx-search">
+        {% if filter_status %}<input type="hidden" name="status" value="{{ filter_status }}">{% endif %}
+        {{ ui.icon('search') }}
+        <input type="search" name="q" value="{{ filter_q }}" placeholder="Name, Telefon, Hund …" class="form-control" aria-label="Interessenten suchen">
+    </form>
 </div>
 
-<div class="card mb-3">
-    <div class="card-body py-2">
-        <form method="GET" action="/interessenten" class="d-flex gap-2 align-items-end flex-wrap">
-            <input type="text" name="q" value="{{ filter_q }}" placeholder="Name, E-Mail, Hund…" class="form-control form-control-sm" style="flex:1 1 240px;">
-            <select name="status" class="form-select form-select-sm" style="width:auto;">
-                {% for key, label in status_list %}
-                <option value="{{ key }}" {% if filter_status == key %}selected{% endif %}>{{ label }}</option>
-                {% endfor %}
-            </select>
-            <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-        </form>
+<section class="dsp-card">
+{% if pagination.items|length == 0 %}
+    {% if filter_q or filter_status %}
+        {{ ui.empty('Keine Treffer', 'Für diesen Filter gibt es keine Interessenten.', 'search', '<a href="/interessenten" class="btn btn-sm btn-outline-secondary">Filter zurücksetzen</a>') }}
+    {% else %}
+        {{ ui.empty('Noch keine Interessenten', 'Trage Anfragen von Telefon, Instagram oder Probetraining ein – oder lass sie über deinen Online-Buchungslink reinkommen.', 'user-plus', '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#li-modal-new-lead">Ersten Interessenten erfassen</button>') }}
+    {% endif %}
+{% else %}
+    <div class="dsx-scroll">
+    <table class="dsx-table dsx-table-stack">
+        <thead><tr><th>Interessent</th><th>Hund &amp; Interesse</th><th>Nachfassen</th><th>Status</th><th class="num"></th></tr></thead>
+        <tbody>
+        {% for l in pagination.items %}
+            {% set fu = l.next_followup_at %}
+            {% set fuOver = fu and fu <= _now and l.status not in ['converted','lost','archived'] %}
+            <tr{% if l.status in ['lost','archived'] %} style="opacity:.6"{% endif %}>
+                <td>
+                    <div class="dsx-who">
+                        <a href="/interessenten/{{ l.id }}" class="dsx-av" style="text-decoration:none">{{ ((l.first_name|default('?'))|slice(0,1) ~ (l.last_name|default(''))|slice(0,1))|upper }}</a>
+                        <span style="min-width:0">
+                            <a href="/interessenten/{{ l.id }}" style="text-decoration:none"><b>{{ l.first_name }} {{ l.last_name }}</b></a>
+                            <small>
+                                {% if l.phone %}<a href="tel:{{ l.phone|replace({' ':''}) }}">{{ l.phone }}</a>{% endif %}
+                                {% if l.phone and l.email %} · {% endif %}
+                                {% if l.email %}<a href="mailto:{{ l.email }}">{{ l.email }}</a>{% endif %}
+                                {% if not l.phone and not l.email %}seit {{ l.created_at|date('d.m.Y') }}{% endif %}
+                            </small>
+                        </span>
+                    </div>
+                </td>
+                <td>
+                    {% if l.dog_name %}<b>{{ l.dog_name }}</b>{% if l.dog_breed %} <span class="dsp-muted">· {{ l.dog_breed }}</span>{% endif %}{% else %}<span class="dsp-muted">–</span>{% endif %}
+                    <small>{{ l.interest|default('') }}{% if l.source %}{{ l.interest ? ' · ' : '' }}über {{ l.source }}{% endif %}</small>
+                </td>
+                <td style="white-space:nowrap">
+                    {% if fu %}
+                        {{ ui.badge(fu|date('d.m.') ~ (fu|date('H:i') != '00:00' ? ' ' ~ fu|date('H:i') : ''), fuOver ? 'red' : (fu|date('Y-m-d') == _today ? 'amber' : 'gray')) }}
+                    {% elseif l.status not in ['converted','lost','archived'] %}
+                        <span class="dsp-muted" style="font-size:.78rem">kein Termin</span>
+                    {% endif %}
+                </td>
+                <td>
+                    {% if l.status == 'converted' %}
+                        {{ ui.badge('Übernommen', 'green') }}
+                        {% if l.converted_owner_id %}<small><a href="/tierhalter/{{ l.converted_owner_id }}">zum Kunden →</a></small>{% endif %}
+                    {% else %}
+                    <form action="/interessenten/{{ l.id }}/status" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <input type="hidden" name="return_to" value="/interessenten{{ filter_status ? '?status=' ~ filter_status : '' }}">
+                        <select name="status" class="form-select form-select-sm dsx-inline-sel dsx-tone-{{ _tone[l.status] ?? 'gray' }}" onchange="this.form.submit()" aria-label="Status von {{ l.first_name }} {{ l.last_name }}">
+                            {% for key, label in status_list %}{% if key and key != 'converted' %}<option value="{{ key }}" {% if l.status == key %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+                        </select>
+                    </form>
+                    {% endif %}
+                </td>
+                <td class="num"><a href="/interessenten/{{ l.id }}" class="btn btn-sm btn-outline-secondary">Öffnen</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
     </div>
+    {% if pagination.last_page > 1 %}
+    <div class="dsx-pad d-flex justify-content-center gap-1" style="border-top:1px solid var(--ds-line)">
+        {% for pg in 1..pagination.last_page %}
+            <a href="?page={{ pg }}{{ filter_status ? '&status=' ~ filter_status : '' }}{{ filter_q ? '&q=' ~ filter_q|url_encode : '' }}" class="btn btn-sm {{ pg == pagination.page ? 'btn-primary' : 'btn-outline-secondary' }}">{{ pg }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
+{% endif %}
+</section>
 </div>
 
-<div class="card">
-    <div class="table-responsive">
-        <table class="table table-hover mb-0">
-            <thead>
-                <tr><th>Name</th><th>Kontakt</th><th>Hund</th><th>Interesse</th><th>Status</th><th>Follow-up</th><th></th></tr>
-            </thead>
-            <tbody>
-            {% for l in pagination.items %}
-                <tr>
-                    <td><a href="/interessenten/{{ l.id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:600;">{{ l.first_name }} {{ l.last_name }}</a></td>
-                    <td class="small">
-                        {% if l.email %}{{ l.email }}<br>{% endif %}
-                        {% if l.phone %}{{ l.phone }}{% endif %}
-                    </td>
-                    <td>{{ l.dog_name }}{% if l.dog_breed %} <span class="small" style="color:var(--bs-secondary-color);">({{ l.dog_breed }})</span>{% endif %}</td>
-                    <td class="small">{{ l.interest|default('–') }}</td>
-                    <td>
-                        {% set sc = {'new':'#60a5fa','contacted':'#fbbf24','trial_scheduled':'#a78bfa','trial_done':'#a78bfa','converted':'#22c55e','lost':'#ef4444','archived':'#64748b'}[l.status] ?? '#64748b' %}
-                        <span class="badge" style="background:{{ sc }}22;color:{{ sc }};border:1px solid {{ sc }}44;">{{ status_list[l.status] ?? l.status }}</span>
-                    </td>
-                    <td class="small">{{ l.next_followup_at ? l.next_followup_at|date('d.m.Y H:i') : '–' }}</td>
-                    <td class="text-end"><a href="/interessenten/{{ l.id }}" class="btn btn-sm btn-link">Öffnen</a></td>
-                </tr>
-            {% else %}
-                <tr><td colspan="7" class="text-center py-4" style="color:var(--bs-secondary-color);">Keine Einträge.</td></tr>
-            {% endfor %}
-            </tbody>
-        </table>
-    </div>
-</div>
 {# ── Modal: Neuer Interessent ── #}
 <div class="modal fade" id="li-modal-new-lead" tabindex="-1" aria-labelledby="li-modal-new-lead-label" aria-hidden="true">
     <div class="modal-dialog modal-lg">
@@ -111,6 +159,10 @@
                         <div class="col-12">
                             <label class="form-label small">Anliegen / Notizen</label>
                             <textarea name="notes" rows="2" class="form-control form-control-sm"></textarea>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small">Nachfassen am (optional)</label>
+                            <input type="datetime-local" name="next_followup_at" class="form-control form-control-sm">
                         </div>
                         <input type="hidden" name="status" value="new">
                     </div>

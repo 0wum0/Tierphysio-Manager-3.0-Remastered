@@ -28,7 +28,8 @@ class ConsentController extends Controller
         $this->render('dogschool/consents/index.twig', [
             'page_title' => 'Einwilligungen',
             'active_nav' => 'consents',
-            'consents'   => $this->consents->listAll(),
+            'consents'   => $this->consents->listWithCounts(),
+            'signed_30'  => $this->consents->signedLast30(),
         ]);
     }
 
@@ -61,6 +62,7 @@ class ConsentController extends Controller
             'active_nav' => 'consents',
             'consent'    => $c,
             'signatures' => $this->consents->signaturesForConsent($id),
+            'dog_options' => $this->consents->dogOptions(),
             'is_new'     => false,
         ]);
     }
@@ -103,6 +105,25 @@ class ConsentController extends Controller
         $this->redirect('/einwilligungen/' . (int)($params['id'] ?? 0));
     }
 
+    /** Unterschrift widerrufen (Widerruf durch den Halter dokumentieren). */
+    public function revokeSignature(array $params = []): void
+    {
+        $this->requireFeature('dogschool_consents');
+        $this->validateCsrf();
+        $consentId = (int)($params['id'] ?? 0);
+        $sig       = $this->consents->findSignature((int)($params['sig_id'] ?? 0));
+        if ($sig && (int)$sig['consent_id'] === $consentId) {
+            if (($sig['status'] ?? '') === 'pending') {
+                $this->consents->deletePendingSignature((int)$sig['id']);
+                $this->flash('success', 'Offene Anfrage entfernt.');
+            } else {
+                $this->consents->revoke((int)$sig['id']);
+                $this->flash('success', 'Einwilligung als widerrufen markiert.');
+            }
+        }
+        $this->redirect('/einwilligungen/' . $consentId);
+    }
+
     public function delete(array $params = []): void
     {
         $this->requireFeature('dogschool_consents');
@@ -126,6 +147,13 @@ class ConsentController extends Controller
         $consentId = (int)($params['id'] ?? 0);
         $ownerId   = (int)$this->post('owner_id', 0);
         $patientId = ((int)$this->post('patient_id', 0)) ?: null;
+        /* Premium-Auswahl: Hund gewählt → Halter automatisch */
+        if ($ownerId === 0 && $patientId !== null) {
+            $ownerId = $this->consents->ownerOfPatient($patientId);
+        }
+        if ($ownerId > 0 && $this->post('for_owner', '') === '1') {
+            $patientId = null;
+        }
 
         if ($consentId === 0 || $ownerId === 0) {
             $this->json(['error' => 'consent_id und owner_id erforderlich'], 400);

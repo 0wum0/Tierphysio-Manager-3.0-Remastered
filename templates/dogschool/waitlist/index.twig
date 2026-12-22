@@ -2,59 +2,96 @@
 {% set active_nav = 'waitlist' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Warteliste</h1>
-        <p class="page-subtitle">{{ entries|length }} Einträge über alle Kurse</p>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _wl = {'waiting':['Wartet','amber'],'offered':['Platz angeboten','blue'],'accepted':['Nachgerückt','green'],'declined':['Abgelehnt','gray'],'expired':['Abgelaufen','gray']} %}
+{% set _showAll = show_all ?? false %}
+{% set _open = entries|filter(w => w.status in ['waiting','offered']) %}
+{% set _list = _showAll ? entries : _open %}
+{% set _wdS = {'Mon':'Mo','Tue':'Di','Wed':'Mi','Thu':'Do','Fri':'Fr','Sat':'Sa','Sun':'So'} %}
+{% set _courses = {} %}
+{% for w in _list %}{% set _courses = _courses|merge({('c' ~ w.course_id): (_courses['c' ~ w.course_id] ?? [])|merge([w])}) %}{% endfor %}
+{% set _withSpace = 0 %}
+{% for k, ws in _courses %}{% set c0 = ws|first %}{% if c0.course_max > c0.course_enrolled and ws|filter(w => w.status in ['waiting','offered'])|length > 0 %}{% set _withSpace = _withSpace + 1 %}{% endif %}{% endfor %}
+<div class="dsx">
+
+{{ ui.head('Warteliste', 'Wer wartet auf einen Platz – über alle Kurse.', 'clock') }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Wartend', entries|filter(w => w.status == 'waiting')|length, 'Hunde und Interessenten', 'clock', 'var(--ds-warm)') }}
+    {{ ui.stat('Platz angeboten', entries|filter(w => w.status == 'offered')|length, 'Antwort ausstehend', 'send', 'var(--ds-sky)') }}
+    {{ ui.stat('Kurse mit freiem Platz', _withSpace, _withSpace > 0 ? '<b>jetzt nachrücken lassen</b>' : 'alle Wartenden in vollen Kursen', 'user-check', _withSpace > 0 ? '#22c55e' : 'var(--ds-accent)') }}
+    {{ ui.stat('Nachgerückt', entries|filter(w => w.status == 'accepted')|length, 'insgesamt', 'check-circle', 'var(--ds-teal)') }}
 </div>
 
-<div class="card">
-    <div class="card-body px-0 py-0">
-        {% if entries|length == 0 %}
-            <div class="text-center py-5" style="color:var(--bs-secondary-color);">Keine Warteliste-Einträge.</div>
-        {% else %}
-            <table class="table table-hover mb-0">
-                <thead>
-                    <tr>
-                        <th>Kurs</th>
-                        <th>Position</th>
-                        <th>Name</th>
-                        <th>Kontakt</th>
-                        <th>Status</th>
-                        <th>Seit</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-                {% for w in entries %}
-                    <tr>
-                        <td><a href="/kurse/{{ w.course_id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:600;">{{ w.course_name }}</a></td>
-                        <td>{{ w.position }}</td>
-                        <td>
-                            {% if w.patient_id %}
-                                {{ w.patient_name }} ({{ w.owner_first_name }} {{ w.owner_last_name }})
-                            {% else %}
-                                {{ w.lead_name|default('–') }}
-                            {% endif %}
-                        </td>
-                        <td class="small" style="color:var(--bs-secondary-color);">
-                            {{ w.owner_email ?? w.lead_email }}
-                            {% if w.owner_phone or w.lead_phone %} · {{ w.owner_phone ?? w.lead_phone }}{% endif %}
-                        </td>
-                        <td>
-                            {% set sc = {'waiting':'#fbbf24','offered':'#60a5fa','accepted':'#22c55e','declined':'#ef4444','expired':'#94a3b8'}[w.status] ?? '#64748b' %}
-                            <span class="badge" style="background:{{ sc }}22;color:{{ sc }};border:1px solid {{ sc }}44;">{{ w.status }}</span>
-                        </td>
-                        <td class="small" style="color:var(--bs-secondary-color);">{{ w.created_at|date('d.m.Y') }}</td>
-                        <td class="text-end">
-                            <a href="/kurse/{{ w.course_id }}" class="btn btn-sm btn-link">Öffnen</a>
-                        </td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        {% endif %}
-    </div>
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Filter">
+        <a href="/warteliste" class="{{ not _showAll ? 'is-active' : '' }}">Offen <span class="dsx-n">{{ _open|length }}</span></a>
+        <a href="/warteliste?alle=1" class="{{ _showAll ? 'is-active' : '' }}">Alle <span class="dsx-n">{{ entries|length }}</span></a>
+    </nav>
+</div>
+
+{% if _courses|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Niemand wartet', 'Wenn ein Kurs voll ist, landen neue Anmeldungen automatisch hier.', 'clock', '<a href="/kurse" class="btn btn-sm btn-outline-secondary">Zu den Kursen</a>') }}</section>
+{% else %}
+<div class="dsx-stack">
+{% for key, ws in _courses %}
+    {% set c = ws|first %}
+    {% set free = c.course_max - c.course_enrolled %}
+    <section class="dsp-card">
+        {% set _right %}
+            {{ ui.badge(free > 0 ? free ~ (free == 1 ? ' Platz frei' : ' Plätze frei') : 'ausgebucht', free > 0 ? 'green' : 'red') }}
+            <a href="/kurse/{{ c.course_id }}" class="btn btn-sm btn-outline-secondary">Kurs öffnen</a>
+        {% endset %}
+        <div class="dsp-card-h">
+            <div style="min-width:0">
+                <h2>{{ ui.icon('users') }} {{ c.course_name }}</h2>
+                <small class="dsp-muted">{{ c.course_enrolled }}/{{ c.course_max }} belegt{% if c.course_next %} · nächster Termin {{ _wdS[c.course_next|date('D')] }} {{ c.course_next|date('d.m.') }}{% endif %}</small>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">{{ _right }}</div>
+        </div>
+        <ul class="dsp-list">
+        {% for w in ws %}
+            {% set st = _wl[w.status] ?? [w.status, 'gray'] %}
+            {% set mail = w.owner_email ?? w.lead_email %}
+            <li>
+                <div class="dsx-who">
+                    <span class="dsx-av" style="background:var(--ds-surface-2);color:var(--ds-tx-2)">{{ w.position }}</span>
+                    <div style="min-width:0">
+                        <b>{% if w.patient_id %}<a href="/patienten/{{ w.patient_id }}" style="color:inherit;text-decoration:none">{{ w.patient_name }}</a> <span style="font-weight:500;color:var(--ds-tx-2)">· {{ w.owner_first_name }} {{ w.owner_last_name }}</span>{% else %}{{ w.lead_name|default('–') }} <span class="dsx-badge is-gray">Interessent</span>{% endif %}</b>
+                        <small>seit {{ w.created_at|date('d.m.Y') }}{% if mail %} · <a href="mailto:{{ mail }}">{{ mail }}</a>{% endif %}{% if w.owner_phone or w.lead_phone %} · <a href="tel:{{ (w.owner_phone ?? w.lead_phone)|replace({' ':''}) }}">{{ w.owner_phone ?? w.lead_phone }}</a>{% endif %}</small>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1 flex-wrap justify-content-end">
+                    {{ ui.badge(st[0], st[1]) }}
+                    {% if w.status == 'waiting' %}
+                    <form action="/kurse/{{ c.course_id }}/warteliste/{{ w.id }}/status" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/warteliste"><input type="hidden" name="status" value="offered">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" title="Als „Platz angeboten“ markieren{{ mail ? ' und E-Mail öffnen' : '' }}" {% if mail %}onclick="window.open('mailto:{{ mail }}?subject={{ ('Platz frei: ' ~ c.course_name)|url_encode }}','_blank')"{% endif %}>Platz anbieten</button>
+                    </form>
+                    {% endif %}
+                    {% if w.patient_id and w.status in ['waiting','offered'] %}
+                    <form action="/kurse/{{ c.course_id }}/warteliste/{{ w.id }}/nachruecken" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/warteliste">
+                        <button type="submit" class="btn btn-sm btn-primary" {% if free <= 0 %}onclick="return confirm('Der Kurs ist voll. Trotzdem nachrücken lassen?');"{% endif %}>Nachrücken</button>
+                    </form>
+                    {% endif %}
+                    {% if w.status == 'offered' %}
+                    <form action="/kurse/{{ c.course_id }}/warteliste/{{ w.id }}/status" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/warteliste"><input type="hidden" name="status" value="declined">
+                        <button type="submit" class="btn btn-sm btn-link">abgelehnt</button>
+                    </form>
+                    {% endif %}
+                    <form action="/kurse/{{ c.course_id }}/warteliste/{{ w.id }}/entfernen" method="POST" class="m-0" onsubmit="return confirm('Eintrag entfernen?');">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}"><input type="hidden" name="return_to" value="/warteliste">
+                        <button type="submit" class="btn btn-sm btn-link text-danger" aria-label="Entfernen" title="Entfernen">{{ ui.icon('x') }}</button>
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+    </section>
+{% endfor %}
+</div>
+{% endif %}
 </div>
 {% endblock %}

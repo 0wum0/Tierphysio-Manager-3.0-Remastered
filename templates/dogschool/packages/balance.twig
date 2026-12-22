@@ -2,87 +2,118 @@
 {% set active_nav = 'packages' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/pakete" class="btn btn-link btn-sm mb-2">← Pakete</a>
-        <h1 class="page-title">Paket-Kontostand</h1>
-    </div>
-</div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _bst = {'active':['Aktiv','green'],'used_up':['Aufgebraucht','gray'],'expired':['Abgelaufen','amber'],'refunded':['Erstattet','red']} %}
+{% set _wdS = {'Mon':'Mo','Tue':'Di','Wed':'Mi','Thu':'Do','Fri':'Fr','Sat':'Sa','Sun':'So'} %}
+{% set left = balance.units_total - balance.units_used %}
+{% set bs = _bst[balance.status] ?? [balance.status, 'gray'] %}
+{% set _owner = (balance.owner_first_name ?? '') ~ ' ' ~ (balance.owner_last_name ?? '') %}
+<div class="dsx">
 
-{% set units_left = balance.units_total - balance.units_used %}
+{% set _sub %}{{ balance.package_name ?? 'Paket' }}{% if balance.patient_name %} · für {{ balance.patient_name }}{% else %} · für alle Hunde{% endif %} &nbsp;{{ ui.badge(bs[0], bs[1]) }}{% endset %}
+{% set _act %}
+    {% if balance.owner_id %}<a href="/tierhalter/{{ balance.owner_id }}" class="btn btn-outline-secondary btn-sm">{{ ui.icon('user') }} Kunde</a>{% endif %}
+    {% if features.dogschool_invoicing ?? false %}
+        {% if balance.invoice_id %}
+            <a href="/rechnungen/{{ balance.invoice_id }}" class="btn btn-outline-secondary btn-sm">{{ ui.icon('file-text') }} Rechnung ansehen</a>
+        {% else %}
+            <form action="/hundeschule/rechnungen/paket/{{ balance.id }}" method="POST" class="m-0">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="return_to" value="/pakete/balance/{{ balance.id }}">
+                <button type="submit" class="btn btn-outline-primary btn-sm">{{ ui.icon('file-plus') }} Rechnung erstellen</button>
+            </form>
+        {% endif %}
+    {% endif %}
+{% endset %}
+{{ ui.head(_owner|trim ?: 'Paket-Kontostand', _sub, 'credit-card', _act, [{label:'Pakete', href:'/pakete'}]) }}
 
-<div class="row g-3 mb-3">
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Offen</div>
-            <div class="fw-bold" style="font-size:1.75rem;color:{% if units_left > 0 %}#22c55e{% else %}#ef4444{% endif %};">{{ units_left }}</div>
-            <div class="small" style="color:var(--bs-secondary-color);">von {{ balance.units_total }}</div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Eingelöst</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ balance.units_used }}</div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Gekauft am</div>
-            <div class="fw-bold" style="font-size:1.2rem;">{{ balance.purchased_at|date('d.m.Y') }}</div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);">Gültig bis</div>
-            <div class="fw-bold" style="font-size:1.2rem;">{{ balance.expires_at ? balance.expires_at|date('d.m.Y') : 'unbegrenzt' }}</div>
-        </div></div>
-    </div>
-</div>
-
-<div class="row g-3">
-    <div class="col-lg-5">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Einheit einlösen</span></div>
-            <div class="card-body px-4 py-3">
-                {% if balance.status != 'active' %}
-                    <div class="alert alert-warning" style="font-size:0.9rem;">Status: <strong>{{ balance.status }}</strong> — Einlösung nicht möglich.</div>
-                {% else %}
-                <form action="/pakete/balance/{{ balance.id }}/einloesen" method="POST">
-                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                    <div class="mb-2"><label class="form-label small">Einheiten</label><input type="number" name="units" value="1" min="1" max="{{ units_left }}" class="form-control"></div>
-                    <div class="mb-2"><label class="form-label small">Einschreibung-ID (optional)</label><input type="number" name="enrollment_id" class="form-control"></div>
-                    <div class="mb-2"><label class="form-label small">Session-ID (optional)</label><input type="number" name="session_id" class="form-control"></div>
-                    <div class="mb-3"><label class="form-label small">Notiz</label><input type="text" name="notes" class="form-control"></div>
-                    <button type="submit" class="btn btn-primary w-100">Einlösen</button>
-                </form>
-                {% endif %}
+<div class="dsx-split">
+<div class="dsx-stack">
+    <section class="dsp-card dsx-card-hero">
+        <div class="dsx-pad dsx-bigbal">
+            <div class="dsx-ring" style="--p: {{ balance.units_total > 0 ? (left * 100 / balance.units_total)|round : 0 }}">
+                <div><b>{{ left }}</b><span>von {{ balance.units_total }} offen</span></div>
             </div>
+            <dl class="dsx-dl dsx-dl-tight">
+                <dt>Eingelöst</dt><dd>{{ balance.units_used }} {{ balance.units_used == 1 ? 'Einheit' : 'Einheiten' }}</dd>
+                <dt>Gekauft am</dt><dd>{{ balance.purchased_at|date('d.m.Y') }}</dd>
+                <dt>Gültig bis</dt><dd>{{ balance.expires_at ? balance.expires_at|date('d.m.Y') : 'unbegrenzt' }}</dd>
+                {% if balance.price_cents is defined and balance.price_cents %}<dt>Preis</dt><dd>{{ (balance.price_cents / 100)|number_format(2, ',', '.') }} €</dd>{% endif %}
+                {% if balance.notes %}<dt>Notiz</dt><dd>{{ balance.notes }}</dd>{% endif %}
+            </dl>
         </div>
-    </div>
+    </section>
 
-    <div class="col-lg-7">
-        <div class="card">
-            <div class="card-header px-4 py-3"><span class="fw-semibold">Verlauf ({{ redemptions|length }})</span></div>
-            <div class="card-body px-0 py-0">
-                {% if redemptions|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Noch keine Einlösungen.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>Datum</th><th>Kurs/Termin</th><th>Einheiten</th><th>Notiz</th></tr></thead>
-                        <tbody>
-                        {% for r in redemptions %}
-                            <tr>
-                                <td class="small">{{ r.redeemed_at|date('d.m.Y H:i') }}</td>
-                                <td>{{ r.course_name ?? '–' }}{% if r.session_date %} · {{ r.session_date|date('d.m.') }}{% endif %}</td>
-                                <td>{{ r.units }}</td>
-                                <td class="small" style="color:var(--bs-secondary-color);">{{ r.notes }}</td>
-                            </tr>
+    <section class="dsp-card">
+        {{ ui.cardhead('Verlauf', 'list', redemptions|length) }}
+        {% if redemptions|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Noch keine Einheit eingelöst.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for r in redemptions %}
+            <li>
+                <div class="dsx-who">
+                    <span class="dsx-av" style="background:color-mix(in srgb,var(--ds-rose) 14%,transparent);color:var(--ds-rose)">−{{ r.units }}</span>
+                    <div><b>{{ r.course_name ?? 'Einzeltraining / ohne Kurs' }}{% if r.session_date %} · {{ _wdS[r.session_date|date('D')] }} {{ r.session_date|date('d.m.') }}{% endif %}</b>
+                    <small>eingelöst am {{ r.redeemed_at|date('d.m.Y, H:i') }} Uhr{% if r.notes %} · {{ r.notes }}{% endif %}</small></div>
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+</div>
+
+<div class="dsx-stack">
+    <section class="dsp-card">
+        {{ ui.cardhead('Einheit abbuchen', 'minus-circle') }}
+        <div class="dsx-pad">
+        {% if balance.status != 'active' %}
+            <div class="alert alert-warning small mb-0">Diese Karte ist „{{ bs[0] }}“ – es kann nichts mehr abgebucht werden.</div>
+        {% else %}
+            <form action="/pakete/balance/{{ balance.id }}/einloesen" method="POST" class="d-flex flex-column gap-3">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <div>
+                    <label class="form-label small">Anzahl</label>
+                    <div class="dsx-stepper">
+                        <button type="button" class="btn btn-outline-secondary" data-step="-1" aria-label="weniger">−</button>
+                        <input type="number" name="units" value="1" min="1" max="{{ left }}" class="form-control text-center" aria-label="Einheiten">
+                        <button type="button" class="btn btn-outline-secondary" data-step="1" aria-label="mehr">+</button>
+                    </div>
+                </div>
+                <div>
+                    <label class="form-label small">Für welchen Termin? (optional)</label>
+                    <select name="session_pick" class="form-select">
+                        <option value="">Einzeltraining / ohne Zuordnung</option>
+                        {% for c in session_choices ?? [] %}
+                        <option value="{{ c.enrollment_id }}|{{ c.session_id }}">{{ _wdS[c.session_date|date('D')] }} {{ c.session_date|date('d.m.') }}{% if c.start_time %} {{ c.start_time|slice(0,5) }}{% endif %} · {{ c.course_name }}{% if not balance.patient_id and c.patient_name %} ({{ c.patient_name }}){% endif %}</option>
                         {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
+                    </select>
+                </div>
+                <div><label class="form-label small">Notiz</label><input type="text" name="notes" class="form-control" placeholder="z. B. Einzelstunde Leinenführigkeit"></div>
+                <button type="submit" class="btn btn-primary w-100">{{ ui.icon('check') }} Abbuchen</button>
+            </form>
+        {% endif %}
         </div>
-    </div>
+    </section>
+    {% if balance.owner_email or balance.owner_phone %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Kontakt', 'user') }}
+        <div class="dsx-pad d-flex flex-wrap gap-2">
+            {% if balance.owner_phone %}<a href="tel:{{ balance.owner_phone|replace({' ':''}) }}" class="btn btn-sm btn-outline-secondary">{{ ui.icon('phone') }} {{ balance.owner_phone }}</a>{% endif %}
+            {% if balance.owner_email %}<a href="mailto:{{ balance.owner_email }}?subject={{ ('Deine ' ~ (balance.package_name ?? 'Karte') ~ ': noch ' ~ left ~ ' Einheiten')|url_encode }}" class="btn btn-sm btn-outline-secondary">{{ ui.icon('mail') }} Kontostand mailen</a>{% endif %}
+        </div>
+    </section>
+    {% endif %}
 </div>
+</div>
+</div>
+<script>
+document.querySelectorAll('.dsx-stepper [data-step]').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var i = b.parentNode.querySelector('input'), v = (+i.value || 1) + (+b.dataset.step);
+        i.value = Math.max(+i.min || 1, Math.min(+i.max || 99, v));
+    });
+});
+</script>
 {% endblock %}

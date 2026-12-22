@@ -181,4 +181,102 @@ class PackageRepository extends Repository
             [$balanceId]
         );
     }
+
+    /** Kennzahlen für die Paket-Übersicht. */
+    public function stats(): array
+    {
+        $b = $this->t('dogschool_package_balances');
+        $p = $this->t('dogschool_packages');
+        $row = $this->db->safeFetch(
+            "SELECT SUM(b.status = 'active') AS active,
+                    COALESCE(SUM(CASE WHEN b.status = 'active' THEN b.units_total - b.units_used END), 0) AS units_open,
+                    SUM(b.status = 'active' AND b.expires_at IS NOT NULL AND b.expires_at <= CURDATE() + INTERVAL 30 DAY) AS expiring,
+                    SUM(b.status = 'active' AND (b.units_total - b.units_used) <= 2) AS low,
+                    SUM(b.purchased_at >= CURDATE() - INTERVAL 30 DAY) AS sold_30,
+                    COALESCE(SUM(CASE WHEN b.purchased_at >= CURDATE() - INTERVAL 30 DAY THEN p.price_cents END), 0) AS revenue_30
+               FROM `{$b}` b LEFT JOIN `{$p}` p ON p.id = b.package_id"
+        ) ?: [];
+        $counts = [];
+        foreach ($this->db->safeFetchAll("SELECT status, COUNT(*) AS n FROM `{$b}` GROUP BY status") as $r) {
+            $counts[$r['status']] = (int)$r['n'];
+        }
+        $sold = [];
+        foreach ($this->db->safeFetchAll("SELECT package_id, COUNT(*) AS n FROM `{$b}` GROUP BY package_id") as $r) {
+            $sold[(int)$r['package_id']] = (int)$r['n'];
+        }
+        return [
+            'active' => (int)($row['active'] ?? 0), 'units_open' => (int)($row['units_open'] ?? 0),
+            'expiring' => (int)($row['expiring'] ?? 0), 'low' => (int)($row['low'] ?? 0),
+            'sold_30' => (int)($row['sold_30'] ?? 0), 'revenue_30' => (int)($row['revenue_30'] ?? 0),
+            'counts' => $counts, 'sold_by_package' => $sold,
+        ];
+    }
+
+    /** Hunde mit Halter für die Suchauswahl (aktive, nicht verstorbene). */
+    public function dogOptions(): array
+    {
+        return $this->db->safeFetchAll(
+            "SELECT p.id, p.name, p.breed, p.owner_id,
+                    TRIM(CONCAT(COALESCE(o.first_name,''), ' ', COALESCE(o.last_name,''))) AS owner_name
+               FROM `{$this->t('patients')}` p
+               LEFT JOIN `{$this->t('owners')}` o ON o.id = p.owner_id
+              WHERE p.owner_id IS NOT NULL
+                AND COALESCE(p.status, '') NOT IN ('verstorben','deceased','archiviert','archived')
+              ORDER BY p.name ASC
+              LIMIT 2000"
+        );
+    }
+
+    public function findPatientOwner(int $patientId): int
+    {
+        return (int)$this->db->safeFetchColumn(
+            "SELECT owner_id FROM `{$this->t('patients')}` WHERE id = ? LIMIT 1",
+            [$patientId]
+        );
+    }
+
+    /** Kontostand inkl. Paket-, Halter- und Hundedaten für die Detailseite. */
+    public function findBalanceDetailed(int $balanceId): array|false
+    {
+        return $this->db->safeFetch(
+            "SELECT b.*, p.name AS package_name, p.type AS package_type, p.price_cents,
+                    o.first_name AS owner_first_name, o.last_name AS owner_last_name, o.email AS owner_email, o.phone AS owner_phone,
+                    pt.name AS patient_name, pt.breed AS patient_breed
+               FROM `{$this->t('dogschool_package_balances')}` b
+               LEFT JOIN `{$this->t('dogschool_packages')}` p ON p.id = b.package_id
+               LEFT JOIN `{$this->t('owners')}`   o  ON o.id  = b.owner_id
+               LEFT JOIN `{$this->t('patients')}` pt ON pt.id = b.patient_id
+              WHERE b.id = ? LIMIT 1",
+            [$balanceId]
+        );
+    }
+
+    /**
+     * Kurstermine (letzte 3 Wochen bis nächste Woche), an denen die Hunde dieses Halters
+     * eingeschrieben sind – zum Zuordnen einer Einlösung ohne IDs tippen zu müssen.
+     */
+    public function sessionChoicesForOwner(int $ownerId, ?int $patientId = null): array
+    {
+        $params = [$ownerId];
+        $dog    = '';
+        if ($patientId) {
+            $dog      = ' AND e.patient_id = ?';
+            $params[] = $patientId;
+        }
+        return $this->db->safeFetchAll(
+            "SELECT e.id AS enrollment_id, s.id AS session_id, s.session_date, s.start_time, s.session_number,
+                    c.name AS course_name, pt.name AS patient_name
+               FROM `{$this->t('dogschool_enrollments')}` e
+               JOIN `{$this->t('dogschool_course_sessions')}` s ON s.course_id = e.course_id
+               JOIN `{$this->t('dogschool_courses')}` c ON c.id = e.course_id
+               LEFT JOIN `{$this->t('patients')}` pt ON pt.id = e.patient_id
+              WHERE e.owner_id = ? {$dog}
+                AND e.status IN ('active','completed')
+                AND s.status != 'cancelled'
+                AND s.session_date BETWEEN CURDATE() - INTERVAL 21 DAY AND CURDATE() + INTERVAL 7 DAY
+              ORDER BY ABS(DATEDIFF(s.session_date, CURDATE())), s.session_date DESC
+              LIMIT 30",
+            $params
+        );
+    }
 }

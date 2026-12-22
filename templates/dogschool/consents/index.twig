@@ -2,35 +2,46 @@
 {% set active_nav = 'consents' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Einwilligungen</h1>
-        <p class="page-subtitle">Teilnahmebedingungen, Foto-/Video-Einverständnis, Haftungsausschlüsse</p>
-    </div>
-    <a href="/einwilligungen/neu" class="btn btn-primary">+ Neue Einwilligung</a>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _type = {'participation':['Teilnahme','users','var(--ds-accent)'],'photo_video':['Foto & Video','camera','var(--ds-sky)'],'liability':['Haftung','shield','var(--ds-warm)'],'data_protection':['Datenschutz','lock','var(--ds-teal)'],'vaccination':['Impfstatus','activity','#22c55e'],'other':['Sonstiges','file-text','var(--ds-tx-2)']} %}
+{% set _signed = 0 %}{% for c in consents %}{% set _signed = _signed + c.signed_count %}{% endfor %}
+<div class="dsx">
+
+{% set _act %}<a href="/einwilligungen/neu" class="btn btn-primary btn-sm">{{ ui.icon('plus') }} Neue Vorlage</a>{% endset %}
+{{ ui.head('Einwilligungen', 'Teilnahmebedingungen, Foto-Einverständnis und Haftung – direkt auf dem Tablet oder Handy unterschreiben lassen.', 'edit-3', _act) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Aktive Vorlagen', consents|filter(c => c.is_active)|length, consents|filter(c => c.is_active and c.is_required)|length ~ ' davon Pflicht', 'file-text', 'var(--ds-accent)') }}
+    {{ ui.stat('Unterschriften', _signed, 'gültig unterschrieben', 'check-circle', '#22c55e') }}
+    {{ ui.stat('Letzte 30 Tage', signed_30 ?? 0, 'neue Unterschriften', 'trending-up', 'var(--ds-sky)') }}
 </div>
 
-<div class="card">
-    <div class="card-body px-0 py-0">
-        {% if consents|length == 0 %}
-            <div class="text-center py-5" style="color:var(--bs-secondary-color);">Noch keine Vorlagen angelegt.</div>
-        {% else %}
-            <table class="table table-hover mb-0">
-                <thead><tr><th>Name</th><th>Typ</th><th>Version</th><th>Pflicht</th><th>Status</th><th></th></tr></thead>
-                <tbody>
-                {% for c in consents %}
-                    <tr>
-                        <td><a href="/einwilligungen/{{ c.id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:600;">{{ c.name }}</a></td>
-                        <td><span class="badge bg-secondary">{{ c.type }}</span></td>
-                        <td>{{ c.version }}</td>
-                        <td>{% if c.is_required %}<span class="badge" style="background:#ef444422;color:#ef4444;border:1px solid #ef444444;">Pflicht</span>{% else %}optional{% endif %}</td>
-                        <td>{% if c.is_active %}<span class="badge" style="background:#22c55e22;color:#22c55e;border:1px solid #22c55e44;">aktiv</span>{% else %}inaktiv{% endif %}</td>
-                        <td class="text-end"><a href="/einwilligungen/{{ c.id }}" class="btn btn-sm btn-link">Öffnen</a></td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        {% endif %}
-    </div>
+{% if consents|length == 0 %}
+    <section class="dsp-card">{{ ui.empty('Noch keine Vorlagen', 'Lege z. B. deine Teilnahmebedingungen oder ein Foto-Einverständnis an. Kunden unterschreiben dann direkt mit dem Finger.', 'edit-3', '<a href="/einwilligungen/neu" class="btn btn-sm btn-primary">Erste Vorlage anlegen</a>') }}</section>
+{% else %}
+<div class="dsx-cards">
+{% for c in consents %}
+    {% set t = _type[c.type] ?? _type.other %}
+    <a href="/einwilligungen/{{ c.id }}" class="dsx-tile{% if not c.is_active %} is-off{% endif %}" style="--tile: {{ t[2] }}">
+        <div class="dsx-tile-top">
+            <div style="min-width:0">
+                <div class="dsx-tile-title">{{ c.name }}</div>
+                <div class="dsx-tile-sub">{{ t[0] }} · Version {{ c.version }}</div>
+            </div>
+            <span class="dsx-i-tile" style="color:{{ t[2] }};background:color-mix(in srgb, {{ t[2] }} 14%, transparent)">{{ ui.icon(t[1]) }}</span>
+        </div>
+        <p class="dsx-tile-text">{% set _tx = c.content|striptags %}{{ _tx|length > 140 ? _tx|slice(0, 140) ~ '…' : _tx }}</p>
+        <div class="dsx-meta">
+            {% if c.is_required %}{{ ui.badge('Pflicht', 'red') }}{% else %}{{ ui.badge('freiwillig', 'gray') }}{% endif %}
+            {% if not c.is_active %}{{ ui.badge('inaktiv', 'gray') }}{% endif %}
+        </div>
+        <div class="dsx-tile-foot">
+            <span><b>{{ c.signed_count }}</b> unterschrieben{% if c.revoked_count %} · {{ c.revoked_count }} widerrufen{% endif %}</span>
+            <span>{{ c.last_signed_at ? 'zuletzt ' ~ c.last_signed_at|date('d.m.Y') : 'noch keine' }}</span>
+        </div>
+    </a>
+{% endfor %}
+</div>
+{% endif %}
 </div>
 {% endblock %}

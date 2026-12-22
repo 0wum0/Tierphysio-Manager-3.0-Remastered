@@ -51,6 +51,8 @@ class LeadController extends Controller
             'active_nav'  => 'leads',
             'pagination'  => $pagination,
             'counts'      => $counts,
+            'followups_due' => $this->leads->followupsDue(),
+            'new_30'      => $this->leads->newLast30(),
             'filter_status' => $status,
             'filter_q'    => $search,
             'status_list' => [
@@ -131,6 +133,47 @@ class LeadController extends Controller
         }
         $this->flash('success', 'Gespeichert.');
         $this->redirect('/interessenten/' . $id);
+    }
+
+    /**
+     * Schnelländerung von Status und/oder Follow-up (Liste + Detailseite).
+     * POST status, optional next_followup_at ('' = entfernen), return_to.
+     */
+    public function quickStatus(array $params = []): void
+    {
+        $this->requireFeature('dogschool_leads');
+        $this->validateCsrf();
+
+        $id   = (int)($params['id'] ?? 0);
+        $lead = $this->leads->findById($id);
+        $back = (string)$this->post('return_to', '/interessenten');
+        if (!str_starts_with($back, '/interessenten')) {
+            $back = '/interessenten';
+        }
+        if (!$lead) {
+            $this->flash('error', 'Interessent nicht gefunden.');
+            $this->redirect($back);
+            return;
+        }
+
+        $data    = [];
+        $allowed = ['new', 'contacted', 'trial_scheduled', 'trial_done', 'converted', 'lost', 'archived'];
+        $status  = (string)$this->post('status', '');
+        if (in_array($status, $allowed, true) && $status !== ($lead['status'] ?? '')) {
+            /* „Konvertiert“ nur über die Übernahme-Funktion, damit Kunde + Hund angelegt werden */
+            if ($status !== 'converted') {
+                $data['status'] = $status;
+            }
+        }
+        if (array_key_exists('next_followup_at', $_POST)) {
+            $fu = trim((string)$_POST['next_followup_at']);
+            $data['next_followup_at'] = ($fu !== '' && strtotime($fu) !== false) ? date('Y-m-d H:i:s', strtotime($fu)) : null;
+        }
+        if ($data) {
+            $this->leads->update($id, $data);
+            $this->flash('success', 'Interessent aktualisiert.');
+        }
+        $this->redirect($back);
     }
 
     public function delete(array $params = []): void

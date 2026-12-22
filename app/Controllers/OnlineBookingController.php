@@ -49,16 +49,26 @@ class OnlineBookingController extends Controller
             $par[]   = $status;
         }
         $where = $conds ? 'WHERE ' . implode(' AND ', $conds) : '';
+        $where = str_replace('status = ?', 'r.status = ?', $where);
         $rows = $this->db->safeFetchAll(
-            "SELECT * FROM `{$this->db->prefix('dogschool_booking_requests')}`
+            "SELECT r.*, c.name AS course_name
+               FROM `{$this->db->prefix('dogschool_booking_requests')}` r
+               LEFT JOIN `{$this->db->prefix('dogschool_courses')}` c ON c.id = r.course_id
               {$where}
-              ORDER BY status = 'pending' DESC, created_at DESC",
+              ORDER BY r.status = 'pending' DESC, r.created_at DESC",
             $par
         );
+        $counts = [];
+        foreach ($this->db->safeFetchAll(
+            "SELECT status, COUNT(*) AS n FROM `{$this->db->prefix('dogschool_booking_requests')}` GROUP BY status"
+        ) as $c) {
+            $counts[$c['status']] = (int)$c['n'];
+        }
         $this->render('dogschool/booking/admin_index.twig', [
             'page_title' => 'Buchungsanfragen',
             'active_nav' => 'booking_admin',
             'rows'       => $rows,
+            'counts'     => $counts,
             'filter_status' => $status,
             'booking_url'   => preg_replace('#/datenschutz(/|$)#', '/buchung$1', \App\Services\PrivacyLink::currentUrl()),
         ]);
@@ -114,8 +124,10 @@ class OnlineBookingController extends Controller
             }
         }
 
-        $this->flash('success', 'Status aktualisiert.');
-        $this->redirect('/anfragen');
+        $msg = ['approved' => 'Anfrage angenommen – als Interessent übernommen.', 'declined' => 'Anfrage abgelehnt.', 'spam' => 'Als Spam markiert.', 'pending' => 'Wieder auf offen gesetzt.'][$status] ?? 'Status aktualisiert.';
+        $this->flash('success', $msg);
+        $back = (string)$this->post('return_status', '');
+        $this->redirect('/anfragen' . (in_array($back, ['pending', 'approved', 'declined', 'spam', 'all'], true) ? '?status=' . $back : ''));
     }
 
     /* ═══════════════════════ Öffentliches Portal ═══════════════════════ */
