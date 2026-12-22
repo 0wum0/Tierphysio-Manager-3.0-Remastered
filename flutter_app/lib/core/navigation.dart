@@ -61,6 +61,8 @@ List<NavSection> buildNavSections({
   required Terminology term,
   required bool isTrainer,
   NavBadges badges = const NavBadges(),
+  bool connect = false,
+  bool vet = false,
 }) {
   return [
     NavSection('Übersicht', [
@@ -255,6 +257,26 @@ List<NavSection> buildNavSections({
           label: 'Trainingspläne',
           color: AppTheme.tertiary,
         ),
+      ]),
+    // Neue Bereiche – nur sichtbar, wenn der Server sie freigibt.
+    if (vet || connect)
+      NavSection(vet ? 'Tierarztpraxis' : 'Netzwerk', [
+        if (vet)
+          const NavItem(
+            route: '/tierarzt',
+            icon: Icons.medical_services_outlined,
+            selectedIcon: Icons.medical_services_rounded,
+            label: 'Tierärztliche Akte',
+            color: AppTheme.success,
+          ),
+        if (connect)
+          const NavItem(
+            route: '/connect',
+            icon: Icons.hub_outlined,
+            selectedIcon: Icons.hub_rounded,
+            label: 'Connect',
+            color: AppTheme.secondary,
+          ),
       ]),
     NavSection('Konto', [
       NavItem(

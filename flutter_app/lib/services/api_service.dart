@@ -1155,6 +1155,52 @@ class ApiService {
       }));
 
   /* ══════════════════════════════════════════════════════
+     TheraPano Connect + Tierarzt (nur wenn im Tarif freigeschaltet)
+  ══════════════════════════════════════════════════════ */
+
+  Future<Map<String, dynamic>> connectIndex() async =>
+      Map<String, dynamic>.from(await get('/connect') as Map);
+
+  Future<Map<String, dynamic>> connectCase(int id) async =>
+      Map<String, dynamic>.from(await get('/connect/faelle/$id') as Map);
+
+  /// Lädt ein PDF des Falls in [target]. Wirft [ApiException].
+  Future<void> connectDownload(int caseId, int docId, File target) async {
+    final token = await getToken();
+    final res = await http.get(_uri('/connect/faelle/$caseId/dokumente/$docId'), headers: {
+      if (token != null) 'Authorization': 'Bearer $token',
+    }).timeout(const Duration(seconds: 90));
+    final ct = res.headers['content-type'] ?? '';
+    if (res.statusCode != 200 || !ct.contains('application/pdf')) {
+      _parse(res); // wirft mit Servermeldung
+      throw ApiException('Download fehlgeschlagen.', res.statusCode);
+    }
+    await target.writeAsBytes(res.bodyBytes, flush: true);
+  }
+
+  Future<Map<String, dynamic>> connectUpload(int caseId, File pdf, String title) async {
+    final token = await getToken();
+    final req = http.MultipartRequest('POST', _uri('/connect/faelle/$caseId/dokumente'))
+      ..headers.addAll({if (token != null) 'Authorization': 'Bearer $token', 'Accept': 'application/json'})
+      ..fields['title'] = title
+      ..files.add(await http.MultipartFile.fromPath('file', pdf.path));
+    final res = await http.Response.fromStream(await req.send().timeout(const Duration(seconds: 120)));
+    return Map<String, dynamic>.from(_parse(res) as Map);
+  }
+
+  Future<Map<String, dynamic>> vetIndex({String q = ''}) async =>
+      Map<String, dynamic>.from(await get('/tierarzt', query: q.isEmpty ? null : {'q': q}) as Map);
+
+  Future<Map<String, dynamic>> vetPatient(int id) async =>
+      Map<String, dynamic>.from(await get('/tierarzt/patient/$id') as Map);
+
+  Future<Map<String, dynamic>> vetAddRecord(int patientId, Map<String, dynamic> data) async =>
+      Map<String, dynamic>.from(await post('/tierarzt/patient/$patientId/konsultation', data) as Map);
+
+  Future<Map<String, dynamic>> vetAddVaccination(int patientId, Map<String, dynamic> data) async =>
+      Map<String, dynamic>.from(await post('/tierarzt/patient/$patientId/impfung', data) as Map);
+
+  /* ══════════════════════════════════════════════════════
      Support-Messenger (gleiche Daten wie der Web-Messenger)
   ══════════════════════════════════════════════════════ */
 

@@ -9,6 +9,7 @@ import '../../core/terminology.dart';
 import '../../core/theme.dart';
 import '../../services/api_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/feature_service.dart';
 import '../../ui/kit.dart';
 
 /// Globale Suche – findet Patienten, Halter, Rechnungen, Termine und Bereiche.
@@ -78,7 +79,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
     // Bereiche der App, die zum Suchbegriff passen („Befehle“)
     final modules = q.length < 2
         ? <NavItem>[]
-        : flattenNav(buildNavSections(term: term, isTrainer: auth.isTrainer)).where((i) => i.label.toLowerCase().contains(q)).toList();
+        : flattenNav(buildNavSections(term: term, isTrainer: auth.isTrainer, connect: context.read<FeatureService>().connect, vet: context.read<FeatureService>().vet)).where((i) => i.label.toLowerCase().contains(q)).toList();
 
     final grouped = <String, List<Map>>{};
     for (final r in _results) {
@@ -106,7 +107,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       body: q.length < 2
           ? ListView(padding: const EdgeInsets.only(bottom: 40), children: [
               const TpSection('Schnell erreichbar'),
-              for (final i in flattenNav(buildNavSections(term: term, isTrainer: auth.isTrainer)).take(10))
+              for (final i in flattenNav(buildNavSections(term: term, isTrainer: auth.isTrainer, connect: context.read<FeatureService>().connect, vet: context.read<FeatureService>().vet)).take(10))
                 ListTile(
                   leading: TpIconBadge(i.selectedIcon, color: i.color, size: 36),
                   title: Text(i.label),

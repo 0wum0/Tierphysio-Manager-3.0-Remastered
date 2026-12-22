@@ -119,6 +119,10 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-22 – Masterplan Phase 6: Apps + Abschlussprüfung
+- ✅ Mobile-API Connect + Tierarzt (gleiche Services/Regeln wie Web), Praxis-App 2.0.7 mit Connect- und Tierarzt-Bildschirmen (nur bei Freischaltung sichtbar).
+- Tests: API 45/45, App 82/82, gesamte Regression grün. Masterplan technisch abgeschlossen; Freischaltung liegt beim Inhaber. Details: [[12-roadmap/connect-tierarzt-masterplan]].
+
 ## 2026-12-22 – Masterplan Phase 5: Tierarzt-Module + GOT
 - ✅ GOT-Katalog nur aus gesetze-im-internet.de (1006 Positionen, versioniert, geprüft), SaaS-Admin `/admin/got`.
 - ✅ Tierärztliche Akte, Impfungen, OP/Narkose, Labor, Arzneimittel & Chargen (Entwurf), GOT-Abrechnung mit §§ 2/4/5/7 → Rechnungsentwurf.

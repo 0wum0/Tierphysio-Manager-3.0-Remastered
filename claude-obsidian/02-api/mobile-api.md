@@ -68,6 +68,22 @@ Zu diesem Zeitpunkt ist `db->getPrefix()` auf den Tenant gesetzt → Gate liest 
 
 Bestehende Antworten wurden nicht verändert.
 
+## Connect + Tierarzt (22.12.2026, Masterplan Phase 6, App 2.0.7)
+`/api/mobile/features` liefert zusätzlich (nur ergänzt): `practice_type`, `connect` (bool), `tierarzt` (Objekt `records`, `vaccinations`, `surgery`, `lab`, `medications`, `got_billing` – leer `{}` außer bei Praxisart `tierarzt`).
+
+| Methode | Pfad | Zweck / Regeln |
+|---|---|---|
+| GET | `/api/mobile/connect` | `{me, cases[]}` – nur eigene Fälle; für Partner vor Freigabe/nach Widerruf geschwärzt |
+| GET | `/api/mobile/connect/faelle/{id}` | `{case, documents[]}` – fremder Fall → 404 |
+| GET | `/api/mobile/connect/faelle/{id}/dokumente/{doc}` | PDF (Bearer), nur bei offener Halter-Freigabe, sonst 422; setzt Gelesen-Vermerk, Protokoll `doc.download` |
+| POST | `/api/mobile/connect/faelle/{id}/dokumente` | Multipart `file` (nur PDF-Signatur, max. 20 MB), `title` → 201 `{id}` |
+| GET | `/api/mobile/tierarzt?q=` | `{modules, patients, due, recent}` |
+| GET | `/api/mobile/tierarzt/patient/{id}` | Akte; nur freigeschaltete Module werden ausgeliefert, GOT-Positionen je Konsultation (lesend) |
+| POST | `/api/mobile/tierarzt/patient/{id}/konsultation` | JSON wie Web; `corrects_id` = Berichtigung (neuer Eintrag), nie Überschreiben |
+| POST | `/api/mobile/tierarzt/patient/{id}/impfung` | JSON; `next_due` muss nach `vaccinated_on` liegen |
+
+Gates serverseitig: `connect` bzw. `tierarzt_records` (+ Teilmodul), Praxisart `tierarzt`; im Zweifel gesperrt (403 `feature_disabled`). Zusätzlich gilt wie überall `mobile_api` im Tarif – **Tarife `basic`, `tierarzt_basic` und `connect_partner` enthalten `mobile_api` derzeit nicht** (Entscheidung Inhaber, ob Connect-Partner die App bekommen). Fehler: 404 „nicht gefunden“, 422 Regelverstoß mit deutscher Meldung. Test: `p6api.js` 45/45.
+
 ## TODOs
 - Endpoint-Katalog in Teilbereiche splitten (Core, TCP, Mailbox, Portal-Admin).
 

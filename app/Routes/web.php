@@ -161,6 +161,14 @@ $router->post('/api/mobile/behandlungsarten/{id}/loeschen',   [MobileApiControll
 $router->get('/api/mobile/features',                          [MobileApiController::class, 'features']);
 $router->post('/api/mobile/diktat',                           [MobileApiController::class, 'dictation']);
 $router->get('/api/mobile/touren',                            [MobileApiController::class, 'tours']);
+$router->get('/api/mobile/connect',                           [MobileApiController::class, 'connectIndex']);
+$router->get('/api/mobile/connect/faelle/{id}',               [MobileApiController::class, 'connectCase']);
+$router->get('/api/mobile/connect/faelle/{id}/dokumente/{doc}', [MobileApiController::class, 'connectDownload']);
+$router->post('/api/mobile/connect/faelle/{id}/dokumente',    [MobileApiController::class, 'connectUpload']);
+$router->get('/api/mobile/tierarzt',                          [MobileApiController::class, 'vetIndex']);
+$router->get('/api/mobile/tierarzt/patient/{id}',             [MobileApiController::class, 'vetPatient']);
+$router->post('/api/mobile/tierarzt/patient/{id}/konsultation', [MobileApiController::class, 'vetStoreRecord']);
+$router->post('/api/mobile/tierarzt/patient/{id}/impfung',    [MobileApiController::class, 'vetStoreVaccination']);
 $router->get('/api/mobile/patients/{id}/unberechnete-termine', [MobileApiController::class, 'unbilledAppointments']);
 
 // KI-Generierung (mobile — Bearer auth)

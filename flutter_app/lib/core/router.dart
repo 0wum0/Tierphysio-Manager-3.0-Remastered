@@ -11,6 +11,8 @@ import '../app/screens/patient_record_screen.dart';
 import '../app/screens/search_screen.dart';
 import '../app/screens/today_screen.dart';
 import '../app/screens/tours_screen.dart';
+import '../app/screens/connect_screen.dart';
+import '../app/screens/vet_screen.dart';
 import '../screens/patients/patient_detail_screen.dart';
 import '../screens/patients/patient_form_screen.dart';
 import '../screens/owners/owners_screen.dart';
@@ -179,6 +181,10 @@ class AppRouter {
           GoRoute(path: '/profil',           builder: (_, __) => const ProfileScreen()),
           GoRoute(path: '/einstellungen',    builder: (_, __) => const SettingsScreen()),
           GoRoute(path: '/suche',            builder: (_, __) => const GlobalSearchScreen()),
+          GoRoute(path: '/connect',          builder: (_, __) => const ConnectScreen()),
+          GoRoute(path: '/connect/:id',      builder: (_, s) => ConnectCaseScreen(id: int.parse(s.pathParameters['id']!))),
+          GoRoute(path: '/tierarzt',         builder: (_, __) => const VetScreen()),
+          GoRoute(path: '/tierarzt/:id',     builder: (_, s) => VetPatientScreen(id: int.parse(s.pathParameters['id']!))),
           GoRoute(path: '/tcp',              builder: (_, __) => const TcpScreen()),
           GoRoute(path: '/steuerexport',     builder: (_, __) => const TaxExportScreen()),
           GoRoute(path: '/mailbox',          builder: (_, __) => const MailboxScreen()),

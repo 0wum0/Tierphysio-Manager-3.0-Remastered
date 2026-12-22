@@ -17,6 +17,11 @@ Client-Regeln, Integrationsgrenzen und Spiegelpflicht zur Web-App festhalten.
 ## Stand 2.0 (03.12.2026)
 Neubau mit Designsystem „Ruhe & Klarheit“ – Details: [[07-features/android-app-v2]].
 
+## Stand 2.0.7 (22.12.2026) – Connect + Tierarzt
+- Neue Bildschirme `lib/app/screens/connect_screen.dart` (Fälle, PDF-Befunde öffnen/senden) und `lib/app/screens/vet_screen.dart` (Übersicht mit fälligen Impfungen, Akte mit Reitern, neue Konsultation, Berichtigung, Impfung).
+- Sichtbar nur, wenn `/api/mobile/features` `connect` bzw. `tierarzt.records` meldet (`FeatureService.connect/vet`); Navigation in `buildNavSections(connect:, vet:)`.
+- Widget-Tests `test/connect_vet_test.dart` mit echten Serverantworten (`test/fixtures/connect_vet.json`, fiktive Testdaten), 3 Bildschirmgrößen × Hell/Dunkel.
+
 ## Datenfluss
 UI Screen → `ApiService` → `/api/mobile/*` → JSON → State/UI Rendering.
 

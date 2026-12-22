@@ -241,6 +241,8 @@ class _AppShellState extends State<AppShell> {
                   sections: buildNavSections(
                     term: term,
                     isTrainer: auth.isTrainer,
+                    connect: _features(context)?.connect ?? false,
+                    vet: _features(context)?.vet ?? false,
                     badges: NavBadges(
                         unreadMessages: b.unread,
                         overdueInvoices: b.overdue,
@@ -528,5 +530,14 @@ class _OfflineBanner extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// FeatureService, falls vorhanden (in Tests/Vorschauen ohne Provider: null → neue Bereiche ausgeblendet).
+FeatureService? _features(BuildContext context) {
+  try {
+    return context.watch<FeatureService>();
+  } on ProviderNotFoundException {
+    return null;
   }
 }

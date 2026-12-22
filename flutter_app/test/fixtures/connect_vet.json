@@ -1,0 +1,307 @@
+{
+ "features_vet": {
+  "features": {
+   "analytics": true,
+   "appointments": true,
+   "befunde": true,
+   "bulk_mail": false,
+   "calendar": true,
+   "connect": true,
+   "dogschool_attendance": false,
+   "dogschool_categories": false,
+   "dogschool_consents": false,
+   "dogschool_courses": false,
+   "dogschool_dashboard": false,
+   "dogschool_datev_export": false,
+   "dogschool_events": false,
+   "dogschool_exercises": false,
+   "dogschool_group_training": false,
+   "dogschool_homework": false,
+   "dogschool_invoicing": false,
+   "dogschool_leads": false,
+   "dogschool_media": false,
+   "dogschool_online_booking": false,
+   "dogschool_packages": false,
+   "dogschool_progress": false,
+   "dogschool_progress_tracking": false,
+   "dogschool_reports": false,
+   "dogschool_templates": false,
+   "dogschool_trainer_management": false,
+   "dogschool_trainers": false,
+   "dogschool_training_plans": false,
+   "dogschool_waitlist": false,
+   "dunning": true,
+   "expenses": true,
+   "exports": true,
+   "google_calendar_sync": false,
+   "homework": true,
+   "invoices": true,
+   "ki_assistance": false,
+   "mobile_api": true,
+   "notifications": true,
+   "owners": true,
+   "patient_intake": false,
+   "patient_invite": false,
+   "patient_portal": false,
+   "patients": true,
+   "reminders": true,
+   "tax_export": false,
+   "templates": true,
+   "therapy_care": false,
+   "tierarzt_got_billing": true,
+   "tierarzt_lab": true,
+   "tierarzt_medications": true,
+   "tierarzt_records": true,
+   "tierarzt_surgery": true,
+   "tierarzt_vaccinations": true,
+   "uploads": true,
+   "vet_report": false,
+   "dashboard": true,
+   "profile": true,
+   "auth": true,
+   "settings": true
+  },
+  "ki_assistance": false,
+  "dictation": false,
+  "is_trainer": false,
+  "tours": true,
+  "practice_type": "tierarzt",
+  "connect": true,
+  "tierarzt": {
+   "records": true,
+   "vaccinations": true,
+   "surgery": true,
+   "lab": true,
+   "medications": true,
+   "got_billing": true
+  }
+ },
+ "connect": {
+  "me": {
+   "id": 1,
+   "name": "Demo Praxis"
+  },
+  "cases": [
+   {
+    "id": 902,
+    "status": "awaiting_consent",
+    "is_origin": true,
+    "other_name": "Tierarztpraxis Teststadt",
+    "animal_name": "Geheim Test",
+    "animal_species": "Katze",
+    "purpose": "Röntgen",
+    "exchange_open": false,
+    "doc_count": 0,
+    "new_count": 0,
+    "created_at": "2026-12-22 18:27:59"
+   },
+   {
+    "id": 901,
+    "status": "active",
+    "is_origin": true,
+    "other_name": "Tierarztpraxis Teststadt",
+    "animal_name": "Bello Test",
+    "animal_species": "Hund",
+    "purpose": "Befundaustausch Lahmheit",
+    "exchange_open": true,
+    "doc_count": 2,
+    "new_count": 1,
+    "created_at": "2026-12-22 18:27:59"
+   }
+  ]
+ },
+ "connect_case": {
+  "case": {
+   "id": 901,
+   "status": "active",
+   "is_origin": true,
+   "other_name": "Tierarztpraxis Teststadt",
+   "animal_name": "Bello Test",
+   "animal_species": "Hund",
+   "owner_name": "Halter Test",
+   "purpose": "Befundaustausch Lahmheit",
+   "exchange_open": true,
+   "created_at": "2026-12-22 18:27:59",
+   "consent": {
+    "status": "granted",
+    "granted_at": "2026-12-22 18:27:59",
+    "revoked_at": null,
+    "expires_at": "2027-01-21 18:27:59"
+   }
+  },
+  "documents": [
+   {
+    "id": 17,
+    "title": "App-Befund",
+    "filename": "Befund Tierarzt.pdf",
+    "size": 45,
+    "own": false,
+    "created_at": "2026-12-22 18:28:00",
+    "created_by": "Dr. Test Tierarzt (#1, App)",
+    "seen_by_partner_at": null
+   },
+   {
+    "id": 16,
+    "title": "App-Befund",
+    "filename": "Röntgen Hüfte.pdf",
+    "size": 45,
+    "own": true,
+    "created_at": "2026-12-22 18:28:00",
+    "created_by": "Test (#1, App)",
+    "seen_by_partner_at": null
+   }
+  ]
+ },
+ "connect_case_partner": {
+  "case": {
+   "id": 902,
+   "status": "awaiting_consent",
+   "is_origin": false,
+   "other_name": "Demo Praxis",
+   "animal_name": "— (Freigabe ausstehend)",
+   "animal_species": null,
+   "owner_name": null,
+   "purpose": "Röntgen",
+   "exchange_open": false,
+   "created_at": "2026-12-22 18:27:59",
+   "consent": {
+    "status": "pending",
+    "granted_at": null,
+    "revoked_at": null,
+    "expires_at": "2026-12-29 18:27:59"
+   }
+  },
+  "documents": []
+ },
+ "vet": {
+  "modules": {
+   "records": true,
+   "vaccinations": true,
+   "surgery": true,
+   "lab": true,
+   "medications": true,
+   "got_billing": true
+  },
+  "patients": [
+   {
+    "id": 2,
+    "name": "Minka Test",
+    "species": "",
+    "owner_first": "Testhalterin",
+    "owner_last": "Muster"
+   },
+   {
+    "id": 1,
+    "name": "Rex Test",
+    "species": "Hund",
+    "owner_first": "Testhalterin",
+    "owner_last": "Muster"
+   }
+  ],
+  "due": [
+   {
+    "id": 1,
+    "patient_id": 1,
+    "vaccinated_on": "2026-12-22",
+    "vaccine": "Tollwut-Testimpfstoff",
+    "manufacturer": "",
+    "batch_no": "CH-0815",
+    "diseases": "Tollwut",
+    "next_due": "2027-01-01",
+    "notes": "",
+    "user_id": 1,
+    "created_at": "2026-12-22 19:28:00",
+    "patient_name": "Rex Test",
+    "species": "Hund",
+    "owner_first": "Testhalterin",
+    "owner_last": "Muster"
+   }
+  ],
+  "recent": [
+   {
+    "id": 1,
+    "patient_id": 1,
+    "visit_at": "2026-12-22 19:28:00",
+    "reason": "Lahmheit hinten links",
+    "diagnosis": "Verdacht Kreuzbandriss",
+    "emergency": 0,
+    "invoice_id": null,
+    "patient_name": "Rex Test",
+    "species": "Hund"
+   }
+  ]
+ },
+ "vet_patient": {
+  "patient": {
+   "id": 1,
+   "name": "Rex Test",
+   "species": "Hund",
+   "breed": "Mischling",
+   "birth_date": null,
+   "gender": "unbekannt",
+   "owner_id": 1,
+   "owner_first": "Testhalterin",
+   "owner_last": "Muster"
+  },
+  "modules": {
+   "records": true,
+   "vaccinations": true,
+   "surgery": true,
+   "lab": true,
+   "medications": true,
+   "got_billing": true
+  },
+  "records": [
+   {
+    "id": 1,
+    "patient_id": 1,
+    "visit_at": "2026-12-22 19:28:00",
+    "reason": "Lahmheit hinten links",
+    "anamnesis": "Seit 3 Tagen lahm",
+    "findings": "Schmerz Kniegelenk",
+    "diagnosis": "Verdacht Kreuzbandriss",
+    "therapy": "Schonung, Röntgen",
+    "notes": "",
+    "emergency": 0,
+    "emergency_fee_waived": 0,
+    "emergency_waive_reason": null,
+    "corrects_id": null,
+    "invoice_id": null,
+    "user_id": 1,
+    "created_at": "2026-12-22 19:28:00",
+    "user_name": "Dr. Test Tierarzt",
+    "got": [
+     {
+      "id": 1,
+      "record_id": 1,
+      "got_number": 4,
+      "description": "Allgemeine Untersuchung mit Beratung, Pferd, Hausequiden, Kameliden",
+      "base_amount": "30.78",
+      "factor": "2.00",
+      "quantity": "1.00",
+      "amount": "61.56",
+      "mode": "regular",
+      "reason": null
+     }
+    ]
+   }
+  ],
+  "vaccinations": [
+   {
+    "id": 1,
+    "patient_id": 1,
+    "vaccinated_on": "2026-12-22",
+    "vaccine": "Tollwut-Testimpfstoff",
+    "manufacturer": "",
+    "batch_no": "CH-0815",
+    "diseases": "Tollwut",
+    "next_due": "2027-01-01",
+    "notes": "",
+    "user_id": 1,
+    "created_at": "2026-12-22 19:28:00"
+   }
+  ],
+  "surgeries": [],
+  "labs": []
+ }
+}

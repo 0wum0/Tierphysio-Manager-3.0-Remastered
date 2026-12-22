@@ -11,7 +11,7 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 - Phase 3 (SaaS-Admin, Tarife, Verkauf, Benutzerlimit): **erledigt** 2026-12-22, Details unten. Alles Neue ist AUS, bis der Inhaber freischaltet.
 - Phase 4 (Connect + fallbezogene Halter-Freigabe + PDF-Befundaustausch beidseitig): **erledigt** 2026-12-22, Details unten. Flag `connect` global AUS bis Rechtsprüfung des Freigabetextes.
 - Phase 5 (Tierarzt-Fachmodule + GOT aus amtlicher Quelle + GOT-Abrechnung): **erledigt** 2026-12-22, Details unten. Flags `tierarzt_*` global AUS; Praxisart Tierarzt nicht freigeschaltet.
-- Phase 6 (Apps + Abschlussprüfung): offen.
+- Phase 6 (Apps + Abschlussprüfung): **erledigt** 2026-12-22, Details unten. Masterplan technisch abgeschlossen; Freischaltung nur noch Entscheidung/Prüfung des Inhabers (Liste „Vor der Freischaltung“).
 
 ### Verbindliche Entscheidungen des Inhabers (Folgeprompt 2026-12-22)
 1. Praxisart (auch therapeut↔trainer) ändert **nur der SaaS-Admin** – bei Buchung gesetzt, später nur mit Auswirkungsprüfung + Protokoll. Bestehende Mandanten behalten ihren Typ, keine Datenlöschung.
@@ -19,6 +19,34 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 3. Reihenfolge: Self-Healing/Praxisart → SaaS-Admin/Verkauf/Tarife → Connect inkl. Befundaustausch → Tierarzt-Module → Apps/Abschluss.
 4. GOT nur aus amtlicher Quelle (gesetze-im-internet.de/got_2022), versionierter Import mit Validierung; historische Rechnungen unveränderlich. Rezepte/Bescheinigungen/Arzneimittel/Schweigepflicht erst nach fachlich-rechtlicher Prüfung produktiv.
 5. Abnahmetest Connect: bestehender Therapie-Basic-Tarif ohne Vollportal + kostenloser Tierarzt-Partner + fiktiver Halter tauschen PDF-Befunde in beide Richtungen nach fallbezogener Freigabe; nach Widerruf alles gesperrt.
+
+## Phase 6 – Ergebnis (2026-12-22): Apps + Abschlussprüfung
+### Praxis-App 2.0.7 (+ Mobile-API)
+- API: `/api/mobile/connect…` (Fälle, Fall, PDF-Download, PDF-Upload) und `/api/mobile/tierarzt…` (Übersicht, Akte, Konsultation/Berichtigung, Impfung); `/api/mobile/features` nur ergänzt um `practice_type`, `connect`, `tierarzt`. Details: [[02-api/mobile-api]]. Gleiche Services wie die Web-App (ConnectService/VetService) → gleiche Regeln, Mandantentrennung, Protokoll (Akteur „Name (#id, App)“).
+- App: Bildschirme Connect (Fallliste, Fall mit Freigabe-Status, PDF öffnen/senden) und Tierärztliche Akte (Suche, fällige Impfungen, Akte mit Reitern je freigeschaltetem Modul, neue Konsultation, Berichtigung, Impfung). Menüpunkte nur bei Freischaltung. GOT-Abrechnung/Rechnung, OP-/Labor-Eingabe und Arzneimittel bleiben bewusst in der Web-App (Referenz), in der App nur lesend.
+- Besitzerportal/Portal-App: keine Änderung nötig – Halter geben Connect-Fälle per Link frei/widerrufen (`/connect-freigabe/{token}`, Phase 4).
+- Build-Hinweis: APK mit Flutter 3.47.x bauen (mit 3.50 scheitert Gradle 8.14/AGP 8.11 an der Versionsprüfung). Im Cloud-Container ohne Release-Schlüssel nur als Vorschau-APK (`THERAPANO_PREVIEW=true`, Paket „TheraPano Vorschau“); Store-/Release-APK mit `key.properties` auf dem Rechner des Inhabers.
+
+### Abschlussprüfung (lokal, echte Ergebnisse 2026-12-22)
+| Bereich | Test | Ergebnis |
+|---|---|---|
+| Mobile-API Connect/Tierarzt (401 ohne Token, fremde Fälle/Dokumente 404, Schwärzung, PDF-Signatur, Widerruf sperrt, Flags/Praxisart 403, Berichtigung, Impfregel) | `p6api.js` | 45/45 |
+| App-Bildschirme (3 Größen × Hell/Dunkel, echte Serverantworten, Berichtigung sendet `corrects_id`) | `flutter test` gesamt | 82/82 |
+| Tierarzt Web inkl. GOT-Regeln | `p5.js` | 45/45 |
+| GOT-Import (manipulierte Dateien abgelehnt) | `p5got.js` | 18/18 |
+| Connect Web inkl. Halter-Freigabe/Widerruf | `p4.js` | 42/42 |
+| Tarife/Benutzerlimit Web + App | `p3.js`, `p3app.js` | 26/26, 19/19 |
+| Self-Healing, Provisionierung, Präfixe, Webhooks, CI | diverse | 22/22, 7/7, 45/65 (normal), 9/9, 10/10 |
+| Bestand: Praxisart, Support, Hundeschule, Portal, Direktnachrichten, Therapeut | `tpt`, `tsh`, `t7d`, `t9`, `tdm`, `t7` | 22/22, 19/19, 8/8, 7/7, 7/7, 5/5 |
+| Smoke | `smoke.js` | 8/9 (bekannt: Testlink `/statistik`) |
+
+Gefundene und behobene Fehler in Phase 6: Neuladen nach Speichern in der App warf eine Ausnahme (setState mit Future), Überlauf auf 320-px-Bildschirmen (Statuspille, Fußzeile der Akte), Faktor-Anzeige „2.00“ → „2“.
+
+### Vor der Freischaltung (Inhaber)
+1. Rechtsprüfung: Halter-Freigabetext Connect, Arzneimittel-Doku (TÄHAV/TAMG), Rechnungslayout § 7 GOT.
+2. SaaS-Admin: GOT-Katalog importieren + aktivieren; Preise Tierarzt-Tarife; entscheiden, ob `connect_partner`/`basic`/`tierarzt_basic` die App (`mobile_api`) bekommen.
+3. Flags `connect`, `tierarzt_*` global bzw. je Kunde einschalten; Praxisart Tierarzt im Verkauf freigeben.
+4. APK 2.0.7 verteilen (GitHub-Release für Auto-Update).
 
 ## Phase 5 – Ergebnis (2026-12-22): Tierarzt-Module + GOT
 ### GOT-Katalog (zentral, SaaS-DB, Migration `saas-migrations/011_got_catalog.sql` + Self-Heal)

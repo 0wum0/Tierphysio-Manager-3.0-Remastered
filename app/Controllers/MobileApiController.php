@@ -1814,6 +1814,14 @@ class MobileApiController
         try { $ki = $gate ? $gate->isEnabled('ki_assistance') : false; } catch (\Throwable) {}
         $trainer = false;
         try { $trainer = $gate ? $gate->isTrainerTenant() : false; } catch (\Throwable) {}
+        $ptype = 'therapeut';
+        try { $ptype = $gate ? $gate->practiceType() : 'therapeut'; } catch (\Throwable) {}
+        $connect = false;
+        try { $connect = $gate ? $gate->isEnabled('connect') : false; } catch (\Throwable) {}
+        $vetMods = (object)[];
+        if ($ptype === 'tierarzt') {
+            try { $vetMods = $this->vetModules(); } catch (\Throwable) {}
+        }
         $transcription = false;
         try { $transcription = $ki && (new AiService())->isTranscriptionAvailable(); } catch (\Throwable) {}
         $this->json([
@@ -1822,6 +1830,9 @@ class MobileApiController
             'dictation'     => $transcription,
             'is_trainer'    => $trainer,
             'tours'         => !$trainer,
+            'practice_type' => $ptype,
+            'connect'       => $connect,
+            'tierarzt'      => $vetMods,
         ]);
     }
 
@@ -6970,5 +6981,265 @@ class MobileApiController
         }
         $msg .= "\n\nKlicken Sie auf den folgenden Link, um Ihr Tier und sich selbst zu registrieren:\n👉 {$inviteUrl}\n\nDer Link ist 7 Tage gültig.";
         return 'https://wa.me/' . ltrim($phone, '+') . '?text=' . rawurlencode($msg);
+    }
+
+    /* ══════════════════════════════════════════════════════
+       Connect + Tierarzt (Phase 6) – gleiche Regeln wie im Web:
+       Feature-Flags serverseitig, Mandantentrennung im Service.
+    ══════════════════════════════════════════════════════ */
+
+    private function gate(): \App\Services\FeatureGateService
+    {
+        return $this->service(\App\Services\FeatureGateService::class);
+    }
+
+    private function needFeature(string $key): void
+    {
+        try {
+            $ok = $this->gate()->isEnabled($key);
+        } catch (\Throwable) {
+            $ok = false; // neue Bereiche: im Zweifel gesperrt
+        }
+        if (!$ok) {
+            $this->error('feature_disabled', 403);
+        }
+    }
+
+    private function appActor(): string
+    {
+        $u = $this->authUser ?? [];
+        $n = trim((string)($u['name'] ?? '')) ?: (string)($u['email'] ?? 'Benutzer');
+        return mb_substr($n . ' (#' . (int)($u['user_id'] ?? $u['id'] ?? 0) . ', App)', 0, 190);
+    }
+
+    private function connectSvc(): \App\Services\ConnectService
+    {
+        return $this->service(\App\Services\ConnectService::class);
+    }
+
+    private function connectFail(\Throwable $e): never
+    {
+        if ($e instanceof \RuntimeException) {
+            $this->error($e->getMessage(), str_contains($e->getMessage(), 'nicht gefunden') ? 404 : 422);
+        }
+        error_log('[MobileApi][Connect] ' . $e->getMessage());
+        $this->error('Connect ist gerade nicht erreichbar.', 503);
+    }
+
+    /** GET /api/mobile/connect – eigene Praxis + Fälle (für Partner geschwärzt). */
+    public function connectIndex(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('connect');
+        try {
+            $svc = $this->connectSvc();
+            $me = $svc->self();
+            $cases = array_map(fn($c) => [
+                'id' => (int)$c['id'], 'status' => (string)$c['status'], 'is_origin' => (bool)$c['is_origin'],
+                'other_name' => (string)$c['other_name'], 'animal_name' => $c['animal_name'] ?? null,
+                'animal_species' => $c['animal_species'] ?? null, 'purpose' => $c['purpose'] ?? null,
+                'exchange_open' => (bool)$c['exchange_open'], 'doc_count' => (int)($c['doc_count'] ?? 0),
+                'new_count' => (int)($c['new_count'] ?? 0), 'created_at' => $c['created_at'] ?? null,
+            ], $svc->cases());
+        } catch (\Throwable $e) {
+            $this->connectFail($e);
+        }
+        $this->json(['me' => ['id' => $me['id'], 'name' => $me['name']], 'cases' => $cases]);
+    }
+
+    /** GET /api/mobile/connect/faelle/{id} */
+    public function connectCase(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('connect');
+        $id = (int)($params['id'] ?? 0);
+        try {
+            $svc = $this->connectSvc();
+            $c = $svc->caseView($id);
+            $docs = array_map(fn($d) => [
+                'id' => (int)$d['id'], 'title' => (string)$d['title'], 'filename' => (string)$d['filename'],
+                'size' => (int)$d['size'], 'own' => (bool)$d['own'], 'created_at' => $d['created_at'],
+                'created_by' => (string)($d['created_by_user'] ?? ''), 'seen_by_partner_at' => $d['seen_by_partner_at'],
+            ], $svc->documents($id));
+        } catch (\Throwable $e) {
+            $this->connectFail($e);
+        }
+        $this->json(['case' => [
+            'id' => (int)$c['id'], 'status' => (string)$c['status'], 'is_origin' => (bool)$c['is_origin'],
+            'other_name' => (string)$c['other_name'], 'animal_name' => $c['animal_name'] ?? null,
+            'animal_species' => $c['animal_species'] ?? null, 'owner_name' => $c['owner_name'] ?? null,
+            'purpose' => $c['purpose'] ?? null, 'exchange_open' => (bool)$c['exchange_open'],
+            'created_at' => $c['created_at'] ?? null,
+            'consent' => $c['consent'] ? ['status' => $c['consent']['status'], 'granted_at' => $c['consent']['granted_at'],
+                                          'revoked_at' => $c['consent']['revoked_at'], 'expires_at' => $c['consent']['expires_at']] : null,
+        ], 'documents' => $docs]);
+    }
+
+    /** GET /api/mobile/connect/faelle/{id}/dokumente/{doc} – PDF, nur bei offener Freigabe. */
+    public function connectDownload(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('connect');
+        try {
+            [$path, $name] = $this->connectSvc()->download((int)($params['id'] ?? 0), (int)($params['doc'] ?? 0), $this->appActor());
+        } catch (\Throwable $e) {
+            $this->connectFail($e);
+        }
+        while (ob_get_level() > 0) { ob_end_clean(); }
+        header('Content-Type: application/pdf');
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: attachment; filename="' . addcslashes($name, '"\\') . '"');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: private, no-store');
+        readfile($path);
+        exit;
+    }
+
+    /** POST /api/mobile/connect/faelle/{id}/dokumente (multipart: file, title) */
+    public function connectUpload(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('connect');
+        try {
+            $docId = $this->connectSvc()->upload((int)($params['id'] ?? 0), $_FILES['file'] ?? [], (string)($_POST['title'] ?? ''), $this->appActor());
+        } catch (\Throwable $e) {
+            $this->connectFail($e);
+        }
+        $this->json(['ok' => true, 'id' => $docId], 201);
+    }
+
+    private function vetSvc(): \App\Services\VetService
+    {
+        return $this->service(\App\Services\VetService::class);
+    }
+
+    private function vetModules(): array
+    {
+        $m = [];
+        foreach (['records', 'vaccinations', 'surgery', 'lab', 'medications', 'got_billing'] as $k) {
+            try { $m[$k] = $this->gate()->isEnabled('tierarzt_' . $k); } catch (\Throwable) { $m[$k] = false; }
+        }
+        return $m;
+    }
+
+    private function vetPatientOr404(int $id): array
+    {
+        $p = $this->vetSvc()->patient($id);
+        if (!$p) {
+            $this->error('Tier nicht gefunden.', 404);
+        }
+        return $p;
+    }
+
+    /** GET /api/mobile/tierarzt?q= – Suche, fällige Impfungen, letzte Konsultationen. */
+    public function vetIndex(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('tierarzt_records');
+        $mods = $this->vetModules();
+        $vet = $this->vetSvc();
+        $vet->ensure();
+        $q = trim((string)($_GET['q'] ?? ''));
+        $this->json([
+            'modules'  => $mods,
+            'patients' => $vet->searchPatients($q, 50),
+            'due'      => $mods['vaccinations'] ? $vet->dueVaccinations(30) : [],
+            'recent'   => $vet->recentRecords(15),
+        ]);
+    }
+
+    /** GET /api/mobile/tierarzt/patient/{id} – Akte (nur freigeschaltete Module). */
+    public function vetPatient(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('tierarzt_records');
+        $p = $this->vetPatientOr404((int)($params['id'] ?? 0));
+        $mods = $this->vetModules();
+        $vet = $this->vetSvc();
+        $records = $vet->records((int)$p['id']);
+        foreach ($records as &$r) {
+            $r['got'] = $mods['got_billing'] ? $vet->gotPositions((int)$r['id']) : [];
+        }
+        unset($r);
+        $this->json([
+            'patient'      => $p,
+            'modules'      => $mods,
+            'records'      => $records,
+            'vaccinations' => $mods['vaccinations'] ? $vet->vaccinations((int)$p['id']) : [],
+            'surgeries'    => $mods['surgery'] ? $vet->surgeries((int)$p['id']) : [],
+            'labs'         => $mods['lab'] ? $vet->labResults((int)$p['id']) : [],
+        ]);
+    }
+
+    private function vstr(array $b, string $k, int $max = 5000): string
+    {
+        return mb_substr(trim((string)($b[$k] ?? '')), 0, $max);
+    }
+
+    private function vdate(array $b, string $k): ?string
+    {
+        $v = trim((string)($b[$k] ?? ''));
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && strtotime($v) ? $v : null;
+    }
+
+    /** POST /api/mobile/tierarzt/patient/{id}/konsultation – neue Konsultation oder Berichtigung (nie Überschreiben). */
+    public function vetStoreRecord(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('tierarzt_records');
+        $p = $this->vetPatientOr404((int)($params['id'] ?? 0));
+        $b = $this->body();
+        $ts = strtotime(str_replace('T', ' ', (string)($b['visit_at'] ?? '')));
+        $d = [
+            'visit_at'    => $ts ? date('Y-m-d H:i:s', $ts) : date('Y-m-d H:i:s'),
+            'reason'      => $this->vstr($b, 'reason', 500),
+            'anamnesis'   => $this->vstr($b, 'anamnesis'), 'findings' => $this->vstr($b, 'findings'),
+            'diagnosis'   => $this->vstr($b, 'diagnosis'), 'therapy' => $this->vstr($b, 'therapy'), 'notes' => $this->vstr($b, 'notes'),
+            'emergency'   => !empty($b['emergency']) && $b['emergency'] !== '0',
+            'corrects_id' => (int)($b['corrects_id'] ?? 0),
+        ];
+        if ($d['reason'] === '' && $d['diagnosis'] === '') {
+            $this->error('Bitte mindestens Grund der Konsultation oder Diagnose angeben.', 422);
+        }
+        if ($d['corrects_id']) {
+            $orig = $this->vetSvc()->record($d['corrects_id']);
+            if (!$orig || (int)$orig['patient_id'] !== (int)$p['id']) {
+                $this->error('Der zu berichtigende Eintrag gehört nicht zu diesem Tier.', 422);
+            }
+        }
+        $id = $this->vetSvc()->addRecord((int)$p['id'], $d, (int)($this->authUser['user_id'] ?? 0));
+        $this->json(['ok' => true, 'id' => $id], 201);
+    }
+
+    /** POST /api/mobile/tierarzt/patient/{id}/impfung */
+    public function vetStoreVaccination(array $params = []): void
+    {
+        $this->cors();
+        $this->requireAuth();
+        $this->needFeature('tierarzt_records');
+        $this->needFeature('tierarzt_vaccinations');
+        $p = $this->vetPatientOr404((int)($params['id'] ?? 0));
+        $b = $this->body();
+        $d = [
+            'vaccinated_on' => $this->vdate($b, 'vaccinated_on') ?? date('Y-m-d'),
+            'vaccine' => $this->vstr($b, 'vaccine', 190), 'manufacturer' => $this->vstr($b, 'manufacturer', 190),
+            'batch_no' => $this->vstr($b, 'batch_no', 80), 'diseases' => $this->vstr($b, 'diseases', 255),
+            'next_due' => $this->vdate($b, 'next_due'), 'notes' => $this->vstr($b, 'notes'),
+        ];
+        if ($d['vaccine'] === '') {
+            $this->error('Bitte den Impfstoff angeben.', 422);
+        }
+        if ($d['next_due'] && $d['next_due'] <= $d['vaccinated_on']) {
+            $this->error('Die nächste Fälligkeit muss nach dem Impfdatum liegen.', 422);
+        }
+        $id = $this->vetSvc()->addVaccination((int)$p['id'], $d, (int)($this->authUser['user_id'] ?? 0));
+        $this->json(['ok' => true, 'id' => $id], 201);
     }
 }
