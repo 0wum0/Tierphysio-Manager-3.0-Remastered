@@ -66,6 +66,29 @@ class CourseRepository extends Repository
             [...$params, $perPage, $offset]
         );
 
+        /* Premium-Liste: nächster Termin + Fortschritt (fehlertolerant, eigene Abfrage) */
+        if ($items) {
+            $ids = implode(',', array_map('intval', array_column($items, 'id')));
+            $rows = $this->db->safeFetchAll(
+                "SELECT course_id,
+                        MIN(CASE WHEN session_date >= CURDATE() AND status != 'cancelled' THEN CONCAT(session_date, ' ', COALESCE(start_time,'')) END) AS next_session,
+                        SUM(status != 'cancelled') AS sessions_total,
+                        SUM(status != 'cancelled' AND session_date < CURDATE()) AS sessions_done
+                   FROM `{$this->t('dogschool_course_sessions')}`
+                  WHERE course_id IN ({$ids})
+                  GROUP BY course_id"
+            );
+            $byId = [];
+            foreach ($rows as $r) { $byId[(int)$r['course_id']] = $r; }
+            foreach ($items as &$it) {
+                $r = $byId[(int)$it['id']] ?? [];
+                $it['next_session']   = $r['next_session'] ?? null;
+                $it['sessions_total'] = (int)($r['sessions_total'] ?? 0);
+                $it['sessions_done']  = (int)($r['sessions_done'] ?? 0);
+            }
+            unset($it);
+        }
+
         return [
             'items'     => $items,
             'total'     => $total,
@@ -75,6 +98,52 @@ class CourseRepository extends Repository
             'has_next'  => ($page * $perPage) < $total,
             'has_prev'  => $page > 1,
         ];
+    }
+
+    /** Hunde mit Halter für Auswahllisten (Einschreiben, Warteliste). */
+    public function dogOptions(int $limit = 2000): array
+    {
+        return $this->db->safeFetchAll(
+            "SELECT p.id, p.name, p.breed, p.owner_id,
+                    TRIM(CONCAT_WS(' ', o.first_name, o.last_name)) AS owner_name
+               FROM `{$this->t('patients')}` p
+               LEFT JOIN `{$this->t('owners')}` o ON o.id = p.owner_id
+              WHERE COALESCE(p.status,'') NOT IN ('verstorben','deceased','archiviert','archived')
+              ORDER BY p.name ASC LIMIT " . (int)$limit
+        );
+    }
+
+    /** Anwesenheitsquote je Einschreibung: [enrollment_id => ['present'=>n,'marked'=>m,'pct'=>x]] */
+    public function attendanceQuotaForCourse(int $courseId): array
+    {
+        $rows = $this->db->safeFetchAll(
+            "SELECT a.enrollment_id,
+                    SUM(a.status IN ('present','late','left_early')) AS present,
+                    COUNT(*) AS marked
+               FROM `{$this->t('dogschool_attendance')}` a
+               JOIN `{$this->t('dogschool_course_sessions')}` s ON s.id = a.session_id
+              WHERE s.course_id = ?
+              GROUP BY a.enrollment_id",
+            [$courseId]
+        );
+        $out = [];
+        foreach ($rows as $r) {
+            $m = (int)$r['marked'];
+            $out[(int)$r['enrollment_id']] = ['present' => (int)$r['present'], 'marked' => $m,
+                'pct' => $m > 0 ? (int)round(((int)$r['present']) * 100 / $m) : null];
+        }
+        return $out;
+    }
+
+    /** Anzahl Kurse je Status (für die Filter-Reiter). */
+    public function countsByStatus(): array
+    {
+        $out = ['' => 0];
+        foreach ($this->db->safeFetchAll("SELECT status, COUNT(*) AS n FROM `{$this->t()}` GROUP BY status") as $r) {
+            $out[(string)$r['status']] = (int)$r['n'];
+            $out[''] += (int)$r['n'];
+        }
+        return $out;
     }
 
     public function findWithStats(int $id): array|false

@@ -1,0 +1,99 @@
+{#
+  Hundeschule Premium – gemeinsame UI-Bausteine.
+  Einbinden: {% import 'dogschool/_ui.twig' as ui %}
+  Styles: public/assets/css/dogschool-premium.css (Abschnitt „Bausteine .dsx-*“)
+#}
+
+{# Icon aus dem Feather-Sprite (SmartAdmin). #}
+{% macro icon(name, cls) %}<svg class="dsx-i {{ cls|default('') }}" aria-hidden="true"><use href="/themes/smart-tierphysio/icons/sprite.svg#{{ name }}"></use></svg>{% endmacro %}
+
+{#
+  Seitenkopf. actions = fertiges HTML (|raw) für Knöpfe rechts.
+  crumbs = [{label, href}] optional (Zurück-Pfad).
+#}
+{% macro head(title, subtitle, icon, actions, crumbs) %}
+{% import _self as ui %}
+<header class="dsx-head">
+    <div class="dsx-head-ico">{{ ui.icon(icon|default('star')) }}</div>
+    <div class="dsx-head-txt">
+        {% if crumbs|default([])|length > 0 %}
+        <nav class="dsx-crumbs" aria-label="Pfad">
+            {% for c in crumbs %}<a href="{{ c.href }}">{{ c.label }}</a><span>/</span>{% endfor %}
+        </nav>
+        {% endif %}
+        <h1 class="dsx-title">{{ title }}</h1>
+        {% if subtitle %}<p class="dsx-sub">{{ subtitle|raw }}</p>{% endif %}
+    </div>
+    {% if actions %}<div class="dsx-head-act">{{ actions|raw }}</div>{% endif %}
+</header>
+{% endmacro %}
+
+{# Kennzahl-Kachel. color = CSS-Farbe/Variable. href optional. #}
+{% macro stat(label, value, sub, icon, color, href) %}
+{% import _self as ui %}
+{% set tag = href ? 'a' : 'div' %}
+<{{ tag }}{% if href %} href="{{ href }}"{% endif %} class="dsp-kpi dsx-stat" style="--k:{{ color|default('var(--ds-accent)') }}">
+    <span class="dsp-kpi-ico">{{ ui.icon(icon|default('activity')) }}</span>
+    <span class="dsp-kpi-label">{{ label }}</span>
+    <span class="dsp-kpi-val">{{ value }}</span>
+    <span class="dsp-kpi-sub">{{ sub|default('')|raw }}</span>
+</{{ tag }}>
+{% endmacro %}
+
+{# Leerer Zustand. action = fertiges HTML (|raw). #}
+{% macro empty(title, text, icon, action) %}
+{% import _self as ui %}
+<div class="dsp-empty">
+    <div class="dsp-empty-ico">{{ ui.icon(icon|default('inbox')) }}</div>
+    <div class="dsp-empty-t">{{ title }}</div>
+    {% if text %}<div class="dsp-empty-s">{{ text|raw }}</div>{% endif %}
+    {% if action %}<div class="mt-3">{{ action|raw }}</div>{% endif %}
+</div>
+{% endmacro %}
+
+{# Status-Abzeichen. tone: green|amber|red|blue|violet|gray|sky #}
+{% macro badge(label, tone) %}<span class="dsx-badge is-{{ tone|default('gray') }}">{{ label }}</span>{% endmacro %}
+
+{# Kartenkopf (innerhalb .dsp-card). right = fertiges HTML. #}
+{% macro cardhead(title, icon, count, right) %}
+{% import _self as ui %}
+<header class="dsp-card-h">
+    <h2>{{ ui.icon(icon|default('circle')) }}{{ title }}{% if count is not null and count is defined and count != '' %} <span class="dsp-count">{{ count }}</span>{% endif %}</h2>
+    {% if right %}<div class="dsx-card-right">{{ right|raw }}</div>{% endif %}
+</header>
+{% endmacro %}
+
+{# Auslastungsbalken #}
+{% macro fill(cur, max, mode) %}
+{% set pct = max > 0 ? min(100, (cur * 100 / max)|round) : 0 %}
+{% if mode == 'quota' %}{% set cls = 'is-quota ' ~ (pct >= 80 ? 'q-good' : (pct >= 50 ? 'q-mid' : 'q-low')) %}{% else %}{% set cls = pct >= 100 ? 'is-full' : (pct >= 75 ? 'is-high' : '') %}{% endif %}
+<span class="dsp-fill-bar {{ cls }}"><i style="width:{{ pct }}%"></i></span>
+{% endmacro %}
+
+{#
+  Hundeauswahl mit Suchfeld (Name, Rasse, Halter). Sendet `name` = Hund-ID.
+  options = dog_options aus CourseRepository::dogOptions(); exclude = [ids]
+#}
+{% macro dogpicker(name, options, exclude, required) %}
+{% set _uid = 'dp' ~ random(99999) %}
+{% set _avail = options|filter(d => d.id not in (exclude|default([])))|length %}
+<div class="dsx-dogpick" data-dogpick>
+    <input type="search" class="form-control mb-2" placeholder="Hund oder Halter suchen…" data-dogpick-q aria-label="Hund suchen" autocomplete="off">
+    <select name="{{ name }}" class="form-select" size="7" {% if required %}required{% endif %} data-dogpick-sel id="{{ _uid }}">
+        {% for d in options %}
+            {% if d.id not in (exclude|default([])) %}
+            <option value="{{ d.id }}" data-s="{{ (d.name ~ ' ' ~ d.breed ~ ' ' ~ d.owner_name)|lower }}">{{ d.name }}{% if d.breed %} · {{ d.breed }}{% endif %}{% if d.owner_name %} — {{ d.owner_name }}{% endif %}</option>
+            {% endif %}
+        {% endfor %}
+    </select>
+    <div class="form-text" data-dogpick-empty {% if _avail > 0 %}hidden{% endif %}>{% if _avail == 0 %}Alle Hunde sind bereits eingetragen.{% else %}Kein Hund gefunden.{% endif %} <a href="/patienten?neu=1">Neuen Hund anlegen →</a></div>
+</div>
+<script>
+(function(){var w=document.currentScript.previousElementSibling;if(!w||w.dataset.ready)return;w.dataset.ready=1;
+var q=w.querySelector('[data-dogpick-q]'),s=w.querySelector('[data-dogpick-sel]'),e=w.querySelector('[data-dogpick-empty]');
+q.addEventListener('input',function(){var t=q.value.toLowerCase().trim(),n=0,first=null;
+for(var i=0;i<s.options.length;i++){var o=s.options[i],ok=!t||o.dataset.s.indexOf(t)>-1;o.hidden=!ok;if(ok){n++;if(!first)first=o;}}
+e.hidden=n>0;if(first&&(!s.value||s.selectedOptions[0].hidden))first.selected=true;});
+q.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();s.focus();}});})();
+</script>
+{% endmacro %}

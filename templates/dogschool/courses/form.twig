@@ -2,14 +2,9 @@
 {% set active_nav = 'courses' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/kurse{% if not is_new %}/{{ course.id }}{% endif %}" class="btn btn-link btn-sm mb-2">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="vertical-align:-2px;"><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="15 18 9 12 15 6"/></svg>
-            Zurück
-        </a>
-        <h1 class="page-title">{% if is_new %}Neuer Kurs{% else %}Kurs bearbeiten{% endif %}</h1>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+<div class="dsx mb-3" style="padding-bottom:0">
+{{ ui.head(is_new ? 'Neuer Kurs' : 'Kurs bearbeiten', is_new ? 'Kurs anlegen – Termine werden aus Startdatum, Wochentag und Einheiten automatisch erzeugt.' : course.name, 'users', null, is_new ? [{label:'Kurse', href:'/kurse'}] : [{label:'Kurse', href:'/kurse'}, {label: course.name, href: '/kurse/' ~ course.id}]) }}
 </div>
 
 {% if is_new %}
@@ -112,6 +107,12 @@
                     <input type="number" name="max_participants" min="1" value="{{ course.max_participants|default(8) }}" class="form-control">
                 </div>
             </div>
+            {% if is_new %}
+            <div class="dsx-preview mt-3" id="course-preview" hidden>
+                <div class="dsx-preview-h">{{ ui.icon('calendar') }} Vorschau der Termine</div>
+                <div class="dsx-preview-list" id="course-preview-list"></div>
+            </div>
+            {% endif %}
         </div>
     </div>
 
@@ -153,6 +154,26 @@
 {% endblock %}
 
 {% block scripts %}
+<script>
+/* Live-Vorschau der automatisch erzeugten Termine (gleiche Logik wie CourseRepository::generateSessions) */
+(function () {
+    var box = document.getElementById('course-preview'); if (!box) return;
+    var f = box.closest('form'), list = document.getElementById('course-preview-list');
+    var wdn = ['So','Mo','Di','Mi','Do','Fr','Sa'];
+    function render() {
+        var sd = f.querySelector('[name=start_date]'), wd = f.querySelector('[name=weekday]'), n = f.querySelector('[name=num_sessions]'), t = f.querySelector('[name=start_time]');
+        if (!sd || !sd.value || !n || +n.value < 1) { box.hidden = true; return; }
+        var d = new Date(sd.value + 'T12:00:00'), total = Math.min(+n.value, 52), out = [];
+        for (var i = 1; i <= total; i++) {
+            if (wd && wd.value !== '') { while (d.getDay() !== +wd.value) d.setDate(d.getDate() + 1); }
+            out.push('<span><b>' + i + '.</b> ' + wdn[d.getDay()] + ' ' + String(d.getDate()).padStart(2,'0') + '.' + String(d.getMonth()+1).padStart(2,'0') + '.' + (t && t.value ? ' · ' + t.value : '') + '</span>');
+            d.setDate(d.getDate() + 7);
+        }
+        list.innerHTML = out.join(''); box.hidden = false;
+    }
+    f.addEventListener('input', render); f.addEventListener('change', render); render();
+})();
+</script>
 <script>
 async function kiGenerieren(type) {
     const prompt = document.getElementById('ki-prompt')?.value?.trim();

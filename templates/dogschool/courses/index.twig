@@ -2,125 +2,92 @@
 {% set active_nav = 'courses' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <h1 class="page-title">Kurse</h1>
-        <p class="page-subtitle">{{ pagination.total }} {% if pagination.total == 1 %}Kurs{% else %}Kurse{% endif %}</p>
-    </div>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ci-modal-new-course">
-        <svg width="16" height="16" fill="none" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        Neuer Kurs
-    </button>
-</div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _lvl = {'anfaenger':'Anfänger','fortgeschritten':'Fortgeschritten','experte':'Experte','alle':'Alle Niveaus'} %}
+{% set _wd = {0:'So',1:'Mo',2:'Di',3:'Mi',4:'Do',5:'Fr',6:'Sa'} %}
+{% set _wdD = {'Mon':'Mo','Tue':'Di','Wed':'Mi','Thu':'Do','Fri':'Fr','Sat':'Sa','Sun':'So'} %}
+{% set _tone = {'active':'green','full':'amber','completed':'gray','draft':'blue','paused':'amber','cancelled':'red'} %}
+{% set _sc = status_counts ?? {} %}
+<div class="dsx">
 
-<div class="card mb-3">
-    <div class="card-body">
-        <form method="GET" action="/kurse" class="d-flex flex-wrap gap-2 align-items-end">
-            <div style="flex: 1 1 240px;">
-                <label class="form-label" style="font-size:0.8rem;">Suche</label>
-                <input type="text" name="q" value="{{ filter_q|default('') }}" placeholder="Kursname, Ort, Beschreibung…" class="form-control form-control-sm">
-            </div>
-            <div style="width: 220px;">
-                <label class="form-label" style="font-size:0.8rem;">Status</label>
-                <select name="status" class="form-select form-select-sm">
-                    {% for key, label in status_list %}
-                    <option value="{{ key }}" {% if filter_status == key %}selected{% endif %}>{{ label }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-            <div>
-                <button type="submit" class="btn btn-secondary btn-sm">Filtern</button>
-                {% if filter_q or filter_status %}
-                <a href="/kurse" class="btn btn-link btn-sm">Zurücksetzen</a>
-                {% endif %}
-            </div>
-        </form>
-    </div>
+{{ ui.head('Kurse',
+    '<b>' ~ pagination.total ~ '</b> ' ~ (pagination.total == 1 ? 'Kurs' : 'Kurse') ~ (filter_status or filter_q ? ' im Filter' : '') ~ ((_sc.active ?? 0) > 0 ? ' · ' ~ _sc.active ~ ' aktiv' : ''),
+    'users',
+    '<a href="/kursarten" class="btn btn-outline-secondary btn-sm">Kursarten</a><button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ci-modal-new-course">+ Neuer Kurs</button>'
+) }}
+
+<div class="dsx-bar">
+    <nav class="dsx-seg" aria-label="Status">
+        {% for key, label in status_list %}
+            {% set n = _sc[key] ?? 0 %}
+            {% if key == '' or n > 0 or filter_status == key %}
+            <a href="/kurse?status={{ key }}{% if filter_q %}&q={{ filter_q|url_encode }}{% endif %}" class="{{ filter_status == key ? 'is-active' : '' }}">{{ label }} <span class="dsx-n">{{ n }}</span></a>
+            {% endif %}
+        {% endfor %}
+    </nav>
+    <form method="GET" action="/kurse" class="dsx-search" role="search">
+        {{ ui.icon('search') }}
+        <input type="search" name="q" value="{{ filter_q|default('') }}" placeholder="Kurs, Ort, Beschreibung suchen…" class="form-control" aria-label="Kurse suchen">
+        {% if filter_status %}<input type="hidden" name="status" value="{{ filter_status }}">{% endif %}
+    </form>
 </div>
 
 {% if pagination.items|length == 0 %}
-    <div class="card">
-        <div class="card-body text-center py-5" style="color:var(--bs-secondary-color);">
-            <svg width="40" height="40" fill="none" viewBox="0 0 24 24" style="opacity:0.3;margin-bottom:12px;"><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4" stroke="currentColor" stroke-width="1.5"/><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <div style="font-size:0.95rem;margin-bottom:4px;">
-                {% if filter_q or filter_status %}Keine Kurse passen zum Filter.{% else %}Noch keine Kurse angelegt.{% endif %}
-            </div>
-            <div style="font-size:0.85rem;opacity:0.7;margin-bottom:16px;">Lege deinen ersten Kurs an, um Teilnehmer einzuschreiben.</div>
-            <a href="/kurse/neu" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#ci-modal-new-course">Neuen Kurs anlegen</a>
-        </div>
-    </div>
+    <section class="dsp-card">
+    {% if filter_q or filter_status %}
+        {{ ui.empty('Keine Kurse passen zum Filter', 'Ändere die Suche oder zeige alle Kurse.', 'search', '<a href="/kurse" class="btn btn-sm btn-outline-primary">Alle Kurse zeigen</a>') }}
+    {% else %}
+        {{ ui.empty('Noch keine Kurse angelegt', 'Lege deinen ersten Kurs an – Termine werden automatisch erzeugt, danach schreibst du die Hunde ein.', 'users', '<button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#ci-modal-new-course">Ersten Kurs anlegen</button>') }}
+    {% endif %}
+    </section>
 {% else %}
-    <div class="card">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead>
-                    <tr>
-                        <th>Kurs</th>
-                        <th>Art</th>
-                        <th>Start</th>
-                        <th>Teilnehmer</th>
-                        <th>Warteliste</th>
-                        <th>Status</th>
-                        <th style="width:80px;"></th>
-                    </tr>
-                </thead>
-                <tbody>
-                {% for c in pagination.items %}
-                    <tr>
-                        <td>
-                            <a href="/kurse/{{ c.id }}" class="fw-semibold" style="color:var(--bs-body-color);text-decoration:none;">
-                                {{ c.name }}
-                            </a>
-                            {% if c.location %}<div class="small" style="color:var(--bs-secondary-color);">{{ c.location }}</div>{% endif %}
-                        </td>
-                        <td>{{ type_list[c.type] ?? c.type }}</td>
-                        <td>{{ c.start_date ? c.start_date|date('d.m.Y') : '–' }}</td>
-                        <td>
-                            <span class="fw-semibold">{{ c.enrolled_count ?? 0 }}</span>
-                            <span style="color:var(--bs-secondary-color);">/ {{ c.max_participants }}</span>
-                        </td>
-                        <td>
-                            {% if (c.waitlist_count ?? 0) > 0 %}
-                                <span class="badge" style="background:rgba(251,191,36,0.15);color:#fbbf24;border:1px solid rgba(251,191,36,0.3);">{{ c.waitlist_count }}</span>
-                            {% else %}
-                                <span style="color:var(--bs-secondary-color);">–</span>
-                            {% endif %}
-                        </td>
-                        <td>
-                            {% set badge_color = {
-                                'active':    '#22c55e',
-                                'full':      '#fbbf24',
-                                'completed': '#64748b',
-                                'draft':     '#94a3b8',
-                                'paused':    '#f97316',
-                                'cancelled': '#ef4444'
-                            }[c.status] ?? '#64748b' %}
-                            <span class="badge" style="background:{{ badge_color }}22;color:{{ badge_color }};border:1px solid {{ badge_color }}44;">
-                                {{ status_list[c.status] ?? c.status }}
-                            </span>
-                        </td>
-                        <td class="text-end">
-                            <a href="/kurse/{{ c.id }}" class="btn btn-sm btn-link">Öffnen</a>
-                        </td>
-                    </tr>
-                {% endfor %}
-                </tbody>
-            </table>
-        </div>
+    <div class="dsx-cards">
+    {% for c in pagination.items %}
+        {% set _cnt = c.enrolled_count ?? 0 %}
+        {% set _free = c.max_participants - _cnt %}
+        <a href="/kurse/{{ c.id }}" class="dsx-tile"{% if c.status in ['cancelled','completed'] %} style="--tile:var(--ds-line-2)"{% elseif c.status == 'full' %} style="--tile:linear-gradient(90deg,var(--ds-warm),var(--ds-rose))"{% endif %}>
+            <div class="dsx-tile-top">
+                <div style="min-width:0">
+                    <div class="dsx-tile-title">{{ c.name }}</div>
+                    <div class="dsx-tile-sub">{{ type_list[c.type] ?? c.type }}{% if c.level %} · {{ _lvl[c.level] ?? c.level|capitalize }}{% endif %}</div>
+                </div>
+                {{ ui.badge(status_list[c.status] ?? c.status, _tone[c.status] ?? 'gray') }}
+            </div>
+            <div class="dsx-meta">
+                {% if c.weekday is not null and c.weekday != '' %}<span>{{ ui.icon('repeat') }}{{ _wd[c.weekday] ?? '' }}{% if c.start_time %} {{ c.start_time|slice(0,5) }} Uhr{% endif %}</span>{% endif %}
+                {% if c.location %}<span>{{ ui.icon('map-pin') }}{{ c.location }}</span>{% endif %}
+                {% if c.next_session %}<span>{{ ui.icon('calendar') }}nächster: {{ _wdD[c.next_session|date('D')] }} {{ c.next_session|date('d.m.') }}</span>
+                {% elseif c.start_date %}<span>{{ ui.icon('calendar') }}Start {{ c.start_date|date('d.m.Y') }}</span>{% endif %}
+            </div>
+            <div class="dsx-tile-fill">
+                <span><b>{{ _cnt }}</b> / {{ c.max_participants }} Plätze belegt</span>
+                <span>{% if _free > 0 %}{{ _free }} frei{% else %}<b style="color:var(--ds-rose)">voll</b>{% endif %}</span>
+                {{ ui.fill(_cnt, c.max_participants) }}
+            </div>
+            <div class="dsx-tile-foot">
+                <span>{% if c.sessions_total > 0 %}Termin <b>{{ min(c.sessions_done + 1, c.sessions_total) }}</b> von {{ c.sessions_total }}{% else %}noch keine Termine{% endif %}</span>
+                <span>
+                    {% if (c.waitlist_count ?? 0) > 0 %}{{ ui.badge(c.waitlist_count ~ ' wartend', 'amber') }}{% endif %}
+                    {% if (c.price_cents ?? 0) > 0 %}<b>{{ (c.price_cents / 100)|number_format(2, ',', '.') }} €</b>{% endif %}
+                </span>
+            </div>
+        </a>
+    {% endfor %}
     </div>
 
     {% if pagination.last_page > 1 %}
-    <nav class="mt-3 d-flex justify-content-center">
+    <nav class="d-flex justify-content-center">
         <ul class="pagination pagination-sm mb-0">
             {% for p in 1..pagination.last_page %}
                 <li class="page-item {% if p == pagination.page %}active{% endif %}">
-                    <a class="page-link" href="/kurse?page={{ p }}{% if filter_q %}&q={{ filter_q }}{% endif %}{% if filter_status %}&status={{ filter_status }}{% endif %}">{{ p }}</a>
+                    <a class="page-link" href="/kurse?page={{ p }}{% if filter_q %}&q={{ filter_q|url_encode }}{% endif %}{% if filter_status %}&status={{ filter_status }}{% endif %}">{{ p }}</a>
                 </li>
             {% endfor %}
         </ul>
     </nav>
     {% endif %}
 {% endif %}
+</div>
 {# ── Modal: Neuer Kurs ── #}
 <div class="modal fade" id="ci-modal-new-course" tabindex="-1" aria-labelledby="ci-modal-new-course-label" aria-hidden="true">
     <div class="modal-dialog modal-lg">

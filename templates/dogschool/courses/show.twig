@@ -2,226 +2,239 @@
 {% set active_nav = 'courses' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/kurse" class="btn btn-link btn-sm mb-2">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="vertical-align:-2px;"><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="15 18 9 12 15 6"/></svg>
-            Alle Kurse
-        </a>
-        <h1 class="page-title">{{ course.name }}</h1>
-        <p class="page-subtitle">
-            {{ type_list[course.type] ?? course.type }}
-            {% if course.location %} · {{ course.location }}{% endif %}
-            {% if course.start_date %} · Start {{ course.start_date|date('d.m.Y') }}{% endif %}
-        </p>
-    </div>
-    <div class="d-flex gap-2">
-        <button type="button" class="btn btn-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cs-modal-edit-course">Bearbeiten</button>
-        <form action="/kurse/{{ course.id }}/loeschen" method="POST" style="margin:0;" onsubmit="return confirm('Kurs wirklich löschen? Alle Teilnehmerdaten gehen verloren.');">
-            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-            <button type="submit" class="btn btn-danger btn-sm">Löschen</button>
-        </form>
-    </div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _lvl = {'anfaenger':'Anfänger','fortgeschritten':'Fortgeschritten','experte':'Experte','alle':'Alle Niveaus'} %}
+{% set _wd = {0:'Sonntag',1:'Montag',2:'Dienstag',3:'Mittwoch',4:'Donnerstag',5:'Freitag',6:'Samstag'} %}
+{% set _wdS = {'Mon':'Mo','Tue':'Di','Wed':'Mi','Thu':'Do','Fri':'Fr','Sat':'Sa','Sun':'So'} %}
+{% set _tone = {'active':'green','full':'amber','completed':'gray','draft':'blue','paused':'amber','cancelled':'red'} %}
+{% set _enr = {'active':['Aktiv','green'],'completed':['Abgeschlossen','gray'],'cancelled':['Storniert','red'],'transferred':['Gewechselt','amber'],'no_show':['Nicht erschienen','gray']} %}
+{% set _ses = {'planned':['Geplant','blue'],'held':['Stattgefunden','green'],'cancelled':['Abgesagt','red']} %}
+{% set _wl  = {'waiting':['Wartet','amber'],'offered':['Angeboten','blue'],'accepted':['Nachgerückt','green'],'declined':['Abgelehnt','gray'],'expired':['Abgelaufen','gray']} %}
+{% set _quota = attendance_quota ?? {} %}
+{% set _today = 'now'|date('Y-m-d') %}
+{% set _active = enrollments|filter(e => e.status == 'active') %}
+{% set _emails = _active|map(e => e.owner_email)|filter(m => m)|join(',') %}
+{% set _nextS = sessions|filter(x => x.session_date >= _today and x.status != 'cancelled')|first %}
+{% set _done = sessions|filter(x => x.status == 'held' or (x.session_date < _today and x.status != 'cancelled'))|length %}
+{% set _total = sessions|filter(x => x.status != 'cancelled')|length %}
+
+<div class="dsx">
+
+{% set _sub %}
+    {{ type_list[course.type] ?? course.type }}
+    {% if course.weekday is not null and course.weekday != '' %} · {{ _wd[course.weekday] ?? '' }}s{% if course.start_time %} {{ course.start_time|slice(0,5) }} Uhr{% endif %}{% endif %}
+    {% if course.location %} · {{ course.location }}{% endif %}
+    &nbsp;{{ ui.badge(status_list[course.status] ?? course.status, _tone[course.status] ?? 'gray') }}
+{% endset %}
+{% set _act %}
+    {% if _emails %}<a href="mailto:?bcc={{ _emails|url_encode }}&subject={{ ('Kurs: ' ~ course.name)|url_encode }}" class="btn btn-outline-secondary btn-sm" title="E-Mail an alle aktiven Teilnehmer (BCC)">{{ ui.icon('mail') }} Alle anschreiben</a>{% endif %}
+    <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#cs-modal-edit-course">{{ ui.icon('edit-2') }} Bearbeiten</button>
+    <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#modal-enroll">{{ ui.icon('user-plus') }} Hund einschreiben</button>
+{% endset %}
+{{ ui.head(course.name, _sub, 'users', _act, [{label:'Kurse', href:'/kurse'}]) }}
+
+<div class="dsx-stats">
+    {{ ui.stat('Teilnehmer', (course.enrolled_count ?? 0) ~ ' / ' ~ course.max_participants, free_spots > 0 ? '<b>' ~ free_spots ~ '</b> ' ~ (free_spots == 1 ? 'Platz' : 'Plätze') ~ ' frei' : '<b class="down">ausgebucht</b>', 'users', 'var(--ds-accent)') }}
+    {{ ui.stat('Fortschritt', _total > 0 ? (min(_done, _total) ~ ' / ' ~ _total) : '–', _total > 0 ? 'Termine stattgefunden' : 'noch keine Termine', 'flag', 'var(--ds-teal)') }}
+    {{ ui.stat('Nächster Termin', _nextS ? (_wdS[_nextS.session_date|date('D')] ~ ' ' ~ _nextS.session_date|date('d.m.')) : '–', _nextS and _nextS.start_time ? _nextS.start_time|slice(0,5) ~ ' Uhr' ~ (_nextS.topic ? ' · ' ~ _nextS.topic : '') : '', 'calendar', 'var(--ds-sky)') }}
+    {% if features.dogschool_waitlist ?? false %}
+    {{ ui.stat('Warteliste', course.waitlist_count ?? 0, (course.waitlist_count ?? 0) > 0 ? 'Hunde warten auf einen Platz' : 'niemand wartet', 'clock', 'var(--ds-warm)') }}
+    {% endif %}
+    {{ ui.stat('Kursgebühr', ((course.price_cents ?? 0) / 100)|number_format(2, ',', '.') ~ ' €', _active|length > 0 and (course.price_cents ?? 0) > 0 ? 'Volumen ' ~ ((course.price_cents * _active|length) / 100)|number_format(0, ',', '.') ~ ' €' : 'pro Teilnehmer', 'tag', '#22c55e') }}
 </div>
 
-<div class="row g-3 mb-3">
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);letter-spacing:0.05em;">Teilnehmer</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ course.enrolled_count ?? 0 }}<span style="font-size:1rem;color:var(--bs-secondary-color);"> / {{ course.max_participants }}</span></div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);letter-spacing:0.05em;">Freie Plätze</div>
-            <div class="fw-bold" style="font-size:1.75rem;color:{% if free_spots > 0 %}#22c55e{% else %}#fbbf24{% endif %};">{{ free_spots }}</div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);letter-spacing:0.05em;">Warteliste</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ course.waitlist_count ?? 0 }}</div>
-        </div></div>
-    </div>
-    <div class="col-md-3">
-        <div class="card"><div class="card-body">
-            <div class="text-uppercase small mb-1" style="color:var(--bs-secondary-color);letter-spacing:0.05em;">Kursgebühr</div>
-            <div class="fw-bold" style="font-size:1.75rem;">{{ ((course.price_cents ?? 0) / 100)|number_format(2, ',', '.') }} €</div>
-        </div></div>
-    </div>
-</div>
+<div class="dsx-split">
+<div class="dsx-stack">
 
-<div class="row g-3">
-    <div class="col-lg-7">
-        {# ── Teilnehmer ── #}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Teilnehmer</span>
-                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-enroll">
-                    <svg width="13" height="13" fill="none" viewBox="0 0 24 24" style="vertical-align:-2px;"><line x1="12" y1="5" x2="12" y2="19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="5" y1="12" x2="19" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                    Einschreiben
-                </button>
-            </div>
-            <div class="card-body px-0 py-0">
-                {% if enrollments|length == 0 %}
-                    <div class="text-center py-5" style="color:var(--bs-secondary-color);">
-                        <div style="font-size:0.9rem;">Noch keine Teilnehmer.</div>
-                    </div>
-                {% else %}
-                    <table class="table table-hover mb-0">
-                        <thead>
-                            <tr><th>Hund</th><th>Halter</th><th>Status</th><th>Eingeschrieben</th><th></th></tr>
-                        </thead>
-                        <tbody>
-                        {% for e in enrollments %}
-                            <tr>
-                                <td>
-                                    <a href="/patienten/{{ e.patient_id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:600;">{{ e.patient_name }}</a>
-                                    {% if e.patient_breed %}<div class="small" style="color:var(--bs-secondary-color);">{{ e.patient_breed }}</div>{% endif %}
-                                </td>
-                                <td>
-                                    {{ e.owner_first_name }} {{ e.owner_last_name }}
-                                    {% if e.owner_email %}<div class="small" style="color:var(--bs-secondary-color);">{{ e.owner_email }}</div>{% endif %}
-                                </td>
-                                <td>
-                                    {% set status_color = {
-                                        'active':     '#22c55e',
-                                        'completed':  '#64748b',
-                                        'cancelled':  '#ef4444',
-                                        'transferred':'#f97316',
-                                        'no_show':    '#94a3b8'
-                                    }[e.status] ?? '#64748b' %}
-                                    <span class="badge" style="background:{{ status_color }}22;color:{{ status_color }};border:1px solid {{ status_color }}44;">{{ e.status }}</span>
-                                </td>
-                                <td class="small" style="color:var(--bs-secondary-color);">{{ e.enrolled_at|date('d.m.Y') }}</td>
-                                <td class="text-end">
-                                    {% if (features.dogschool_invoicing ?? false) %}
-                                        {% if e.invoice_id %}
-                                            <a href="/rechnungen/{{ e.invoice_id }}" class="btn btn-sm btn-link" title="Rechnung ansehen">
-                                                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="vertical-align:-2px;"><path stroke="currentColor" stroke-width="1.5" d="M9 7h6m-6 4h6m-6 4h4m-7 5V4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v16l-3-2-2 2-2-2-2 2-2-2-3 2Z"/></svg>
-                                                RE {{ e.invoice_id }}
-                                            </a>
-                                        {% else %}
-                                            <form action="/hundeschule/rechnungen/kurs/{{ e.id }}" method="POST" style="display:inline;margin:0;">
-                                                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                                <input type="hidden" name="return_to" value="/kurse/{{ course.id }}">
-                                                <button type="submit" class="btn btn-sm btn-outline-primary">RE erstellen</button>
-                                            </form>
-                                        {% endif %}
-                                    {% endif %}
-                                    <form action="/kurse/{{ course.id }}/teilnehmer/{{ e.id }}/entfernen" method="POST" style="display:inline;margin:0;" onsubmit="return confirm('Teilnehmer entfernen?');">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                        <button type="submit" class="btn btn-sm btn-link" style="color:#ef4444;">×</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
-        </div>
-
-        {# ── Warteliste ── #}
-        {% if (features.dogschool_waitlist ?? false) %}
-        <div class="card mb-3">
-            <div class="card-header px-4 py-3 d-flex align-items-center justify-content-between">
-                <span class="fw-semibold">Warteliste ({{ waitlist|length }})</span>
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-toggle="modal" data-bs-target="#modal-waitlist">+ Zur Warteliste</button>
-            </div>
-            <div class="card-body px-0 py-0">
-                {% if waitlist|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine Einträge.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>#</th><th>Name</th><th>Kontakt</th><th>Status</th><th></th></tr></thead>
-                        <tbody>
-                        {% for w in waitlist %}
-                            <tr>
-                                <td>{{ w.position }}</td>
-                                <td>
-                                    {% if w.patient_id %}{{ w.patient_name }} ({{ w.owner_first_name }} {{ w.owner_last_name }}){% else %}{{ w.lead_name }}{% endif %}
-                                </td>
-                                <td class="small" style="color:var(--bs-secondary-color);">
-                                    {{ w.owner_email ?? w.lead_email }}
-                                    {% if w.owner_phone or w.lead_phone %}· {{ w.owner_phone ?? w.lead_phone }}{% endif %}
-                                </td>
-                                <td><span class="badge bg-secondary">{{ w.status }}</span></td>
-                                <td class="text-end">
-                                    <form action="/kurse/{{ course.id }}/warteliste/{{ w.id }}/entfernen" method="POST" style="display:inline;margin:0;">
-                                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
-                                        <button type="submit" class="btn btn-sm btn-link" style="color:#ef4444;">Entfernen</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
-                {% endif %}
-            </div>
+    {# ── Teilnehmer ── #}
+    <section class="dsp-card">
+        {{ ui.cardhead('Teilnehmer', 'heart', _active|length, '<button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-enroll">+ Einschreiben</button>') }}
+        {% if enrollments|length == 0 %}
+            {{ ui.empty('Noch keine Teilnehmer', 'Schreibe den ersten Hund ein – der Halter bekommt automatisch eine Bestätigung per E-Mail.', 'heart', '<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-enroll">Hund einschreiben</button>') }}
+        {% else %}
+        <div class="dsx-scroll">
+        <table class="dsx-table dsx-table-stack">
+            <thead><tr><th>Hund &amp; Halter</th><th>Anwesenheit</th><th>Status</th><th class="num"></th></tr></thead>
+            <tbody>
+            {% for e in enrollments %}
+                {% set q = _quota[e.id] ?? null %}
+                <tr{% if e.status != 'active' %} style="opacity:.6"{% endif %}>
+                    <td>
+                        <div class="dsx-who">
+                            <a href="/patienten/{{ e.patient_id }}" class="dsx-av" style="text-decoration:none">{{ (e.patient_name ?? '?')|slice(0,2)|upper }}</a>
+                            <span style="min-width:0">
+                                <a href="/patienten/{{ e.patient_id }}" style="text-decoration:none"><b>{{ e.patient_name }}</b></a>
+                                <small>{{ e.owner_first_name }} {{ e.owner_last_name }}
+                                    {% if e.owner_phone %} · <a href="tel:{{ e.owner_phone|replace({' ':''}) }}" title="Anrufen">{{ e.owner_phone }}</a>{% endif %}
+                                    {% if e.owner_email %} · <a href="mailto:{{ e.owner_email }}">E-Mail</a>{% endif %}
+                                </small>
+                            </span>
+                        </div>
+                    </td>
+                    <td style="min-width:120px">
+                        {% if q and q.marked > 0 %}
+                            <b>{{ q.pct }} %</b> <small style="display:inline">({{ q.present }}/{{ q.marked }})</small>
+                            {{ ui.fill(q.present, q.marked, 'quota') }}
+                        {% else %}<small>noch nicht erfasst</small>{% endif %}
+                    </td>
+                    <td>
+                        <form action="/kurse/{{ course.id }}/teilnehmer/{{ e.id }}/status" method="POST" class="m-0">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <select name="status" class="form-select form-select-sm dsx-inline-sel" onchange="this.form.submit()" aria-label="Status von {{ e.patient_name }}">
+                                {% for k, v in _enr %}<option value="{{ k }}" {% if e.status == k %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+                            </select>
+                        </form>
+                    </td>
+                    <td class="num" style="white-space:nowrap">
+                        {% if features.dogschool_invoicing ?? false %}
+                            {% if e.invoice_id %}
+                                <a href="/rechnungen/{{ e.invoice_id }}" class="btn btn-sm btn-link" title="Rechnung ansehen">{{ ui.icon('file-text') }} ansehen</a>
+                            {% else %}
+                                <form action="/hundeschule/rechnungen/kurs/{{ e.id }}" method="POST" class="d-inline m-0">
+                                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                                    <input type="hidden" name="return_to" value="/kurse/{{ course.id }}">
+                                    <button type="submit" class="btn btn-sm btn-outline-primary" title="Rechnung für diese Kursteilnahme erstellen">{{ ui.icon('file-plus') }} Rechnung</button>
+                                </form>
+                            {% endif %}
+                        {% endif %}
+                        <form action="/kurse/{{ course.id }}/teilnehmer/{{ e.id }}/entfernen" method="POST" class="d-inline m-0" onsubmit="return confirm('{{ e.patient_name|e('js') }} aus dem Kurs entfernen?');">
+                            <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                            <button type="submit" class="btn btn-sm btn-link text-danger" title="Aus dem Kurs entfernen" aria-label="Entfernen">{{ ui.icon('trash-2') }}</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
         </div>
         {% endif %}
-    </div>
+    </section>
 
-    <div class="col-lg-5">
-        {# ── Kurs-Termine ── #}
-        <div class="card">
-            <div class="card-header px-4 py-3">
-                <span class="fw-semibold">Termine</span>
-            </div>
-            <div class="card-body px-0 py-0">
-                {% if sessions|length == 0 %}
-                    <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Noch keine Termine generiert.</div>
-                {% else %}
-                    <table class="table table-sm mb-0">
-                        <thead><tr><th>#</th><th>Datum</th><th>Zeit</th><th>Status</th><th></th></tr></thead>
-                        <tbody>
-                        {% for s in sessions %}
-                            <tr>
-                                <td>{{ s.session_number }}</td>
-                                <td>{{ s.session_date|date('d.m.Y') }}</td>
-                                <td>{{ s.start_time|slice(0, 5) }}</td>
-                                <td>
-                                    {% set sc = {'planned':'#60a5fa','held':'#22c55e','cancelled':'#ef4444'}[s.status] ?? '#64748b' %}
-                                    <span class="badge" style="background:{{ sc }}22;color:{{ sc }};border:1px solid {{ sc }}44;">{{ s.status }}</span>
-                                </td>
-                                <td class="text-end">
-                                    {% if (features.dogschool_attendance ?? false) %}
-                                    <a href="/anwesenheit/session/{{ s.id }}" class="btn btn-sm btn-link">Anwesenheit</a>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                        {% endfor %}
-                        </tbody>
-                    </table>
+    {# ── Warteliste ── #}
+    {% if features.dogschool_waitlist ?? false %}
+    <section class="dsp-card">
+        {{ ui.cardhead('Warteliste', 'clock', waitlist|filter(w => w.status in ['waiting','offered'])|length, '<button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modal-waitlist">+ Eintragen</button>') }}
+        {% if waitlist|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm"><div class="dsp-empty-s">Niemand wartet auf einen Platz.</div></div>
+        {% else %}
+        <ul class="dsp-list">
+        {% for w in waitlist %}
+            <li>
+                <div class="dsx-who">
+                    <span class="dsx-av" style="background:var(--ds-surface-2);color:var(--ds-tx-2)">{{ w.position }}</span>
+                    <div style="min-width:0">
+                        <b>{% if w.patient_id %}{{ w.patient_name }} <span style="font-weight:500;color:var(--ds-tx-2)">({{ w.owner_first_name }} {{ w.owner_last_name }})</span>{% else %}{{ w.lead_name }}{% endif %}</b>
+                        <small>{{ w.owner_email ?? w.lead_email }}{% if w.owner_phone or w.lead_phone %} · {{ w.owner_phone ?? w.lead_phone }}{% endif %}</small>
+                    </div>
+                </div>
+                <div class="d-flex align-items-center gap-1">
+                    {{ ui.badge((_wl[w.status] ?? [w.status,'gray'])[0], (_wl[w.status] ?? [w.status,'gray'])[1]) }}
+                    {% if w.patient_id and w.status in ['waiting','offered'] %}
+                    <form action="/kurse/{{ course.id }}/warteliste/{{ w.id }}/nachruecken" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm btn-primary" {% if free_spots <= 0 %}onclick="return confirm('Der Kurs ist voll. Trotzdem nachrücken lassen?');"{% endif %}>Nachrücken</button>
+                    </form>
+                    {% endif %}
+                    <form action="/kurse/{{ course.id }}/warteliste/{{ w.id }}/entfernen" method="POST" class="m-0">
+                        <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                        <button type="submit" class="btn btn-sm btn-link text-danger" aria-label="Entfernen" title="Entfernen">{{ ui.icon('x') }}</button>
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+        </ul>
+        {% endif %}
+    </section>
+    {% endif %}
+</div>
+
+<div class="dsx-stack">
+    {# ── Termine ── #}
+    <section class="dsp-card" id="termine">
+        {{ ui.cardhead('Termine', 'calendar', _total, '<button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modal-session-add">+ Termin</button>') }}
+        {% if sessions|length == 0 %}
+            <div class="dsp-empty dsp-empty-sm">
+                <div class="dsp-empty-t">Noch keine Termine</div>
+                <div class="dsp-empty-s">{% if course.start_date and course.num_sessions %}Aus Startdatum, Wochentag und {{ course.num_sessions }} Einheiten automatisch erzeugen:{% else %}Trage im Kurs Startdatum, Wochentag und Anzahl Einheiten ein – oder füge Termine einzeln hinzu.{% endif %}</div>
+                {% if course.start_date and course.num_sessions %}
+                <form action="/kurse/{{ course.id }}/termine/generieren" method="POST" class="mt-2">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                    <button type="submit" class="btn btn-sm btn-primary">{{ course.num_sessions }} Termine erzeugen</button>
+                </form>
                 {% endif %}
             </div>
+        {% else %}
+        <ol class="dsx-sessions">
+        {% for s in sessions %}
+            {% set _past = s.session_date < _today %}
+            {% set _st = _ses[s.status] ?? [s.status,'gray'] %}
+            <li class="dsx-ses{% if _past %} is-past{% endif %}{% if s.status == 'cancelled' %} is-cancelled{% endif %}{% if _nextS and s.id == _nextS.id %} is-next{% endif %}">
+                <div class="dsx-ses-date">
+                    <span>{{ _wdS[s.session_date|date('D')] }}</span>
+                    <b>{{ s.session_date|date('d') }}</b>
+                    <span>{{ s.session_date|date('m.y') }}</span>
+                </div>
+                <div class="dsx-ses-body">
+                    <div class="dsx-ses-t">Einheit {{ s.session_number }}{% if s.start_time %} · {{ s.start_time|slice(0,5) }} Uhr{% endif %}</div>
+                    <div class="dsx-ses-s">{{ s.topic ?: (s.status == 'cancelled' ? 'abgesagt' : 'kein Thema') }}</div>
+                </div>
+                <div class="dsx-ses-act">
+                    {% if s.status == 'cancelled' %}{{ ui.badge(_st[0], _st[1]) }}{% endif %}
+                    {% if (features.dogschool_attendance ?? false) and s.status != 'cancelled' and s.session_date <= _today %}
+                        <a href="/anwesenheit/session/{{ s.id }}" class="btn btn-sm {{ s.status == 'held' ? 'btn-outline-secondary' : 'btn-primary' }}">{{ s.status == 'held' ? 'Anwesenheit' : 'Erfassen' }}</a>
+                    {% endif %}
+                    <button type="button" class="btn btn-sm btn-link" title="Termin bearbeiten" aria-label="Termin bearbeiten"
+                        data-bs-toggle="modal" data-bs-target="#modal-session-edit"
+                        data-sid="{{ s.id }}" data-date="{{ s.session_date }}" data-time="{{ s.start_time|slice(0,5) }}" data-topic="{{ s.topic }}" data-status="{{ s.status }}" data-nr="{{ s.session_number }}">{{ ui.icon('edit-2') }}</button>
+                </div>
+            </li>
+        {% endfor %}
+        </ol>
+        {% endif %}
+    </section>
+
+    {# ── Kursdaten ── #}
+    <section class="dsp-card">
+        {{ ui.cardhead('Kursdaten', 'info') }}
+        <dl class="dsx-dl">
+            <dt>Art</dt><dd>{{ type_list[course.type] ?? course.type }}</dd>
+            {% if course.level %}<dt>Niveau</dt><dd>{{ _lvl[course.level] ?? course.level|capitalize }}</dd>{% endif %}
+            <dt>Start</dt><dd>{{ course.start_date ? course.start_date|date('d.m.Y') : '–' }}</dd>
+            <dt>Dauer je Einheit</dt><dd>{{ course.duration_minutes ?? 60 }} Min.</dd>
+            <dt>Einheiten</dt><dd>{{ course.num_sessions ?? '–' }}</dd>
+            <dt>Ort</dt><dd>{{ course.location ?: '–' }}</dd>
+        </dl>
+        {% if course.description or course.notes %}
+        <div class="dsx-pad" style="border-top:1px solid var(--ds-line);font-size:.86rem;color:var(--ds-tx-2);white-space:pre-line">{{ course.description ?: course.notes }}</div>
+        {% endif %}
+        <div class="dsx-pad d-flex justify-content-end" style="border-top:1px solid var(--ds-line)">
+            <form action="/kurse/{{ course.id }}/loeschen" method="POST" class="m-0" onsubmit="return confirm('Kurs wirklich löschen? Alle Teilnehmer- und Anwesenheitsdaten gehen verloren.');">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="btn btn-sm btn-link text-danger">{{ ui.icon('trash-2') }} Kurs löschen</button>
+            </form>
         </div>
-    </div>
+    </section>
+</div>
+</div>
 </div>
 
 {# ── Modal: Einschreiben ── #}
-<div class="modal fade" id="modal-enroll" tabindex="-1" aria-hidden="true">
+<div class="modal fade" id="modal-enroll" tabindex="-1" aria-hidden="true" aria-labelledby="modal-enroll-l">
     <div class="modal-dialog">
         <div class="modal-content">
             <form action="/kurse/{{ course.id }}/einschreiben" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <div class="modal-header">
-                    <h5 class="modal-title">Teilnehmer einschreiben</h5>
-                    <button type="button" class="modal-close" data-bs-dismiss="modal">
-                        <svg width="14" height="14" fill="none" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" stroke-width="2"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" stroke-width="2"/></svg>
-                    </button>
+                    <h5 class="modal-title" id="modal-enroll-l">Hund einschreiben</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="mb-3">
-                        <label class="form-label">Hund (Patient-ID)</label>
-                        <input type="number" name="patient_id" required class="form-control" placeholder="ID des Hundes">
-                        <div class="form-text">Der Halter wird automatisch ermittelt. Tipp: ID findest du in der Patientenliste.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">Notizen (optional)</label>
-                        <textarea name="notes" rows="2" class="form-control"></textarea>
-                    </div>
+                    {% if free_spots <= 0 %}<div class="alert alert-warning py-2 small">Der Kurs ist voll – der Hund kommt automatisch auf die Warteliste.</div>{% endif %}
+                    <label class="form-label">Hund</label>
+                    {{ ui.dogpicker('patient_id', dog_options ?? [], _active|map(e => e.patient_id), true) }}
+                    <div class="form-text">Der Halter wird automatisch übernommen und bekommt eine Bestätigung per E-Mail.</div>
+                    <label class="form-label mt-3">Notizen (optional)</label>
+                    <textarea name="notes" rows="2" class="form-control"></textarea>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
@@ -233,24 +246,69 @@
 </div>
 
 {# ── Modal: Warteliste ── #}
-{% if (features.dogschool_waitlist ?? false) %}
-<div class="modal fade" id="modal-waitlist" tabindex="-1" aria-hidden="true">
+{% if features.dogschool_waitlist ?? false %}
+<div class="modal fade" id="modal-waitlist" tabindex="-1" aria-hidden="true" aria-labelledby="modal-waitlist-l">
     <div class="modal-dialog">
         <div class="modal-content">
             <form action="/kurse/{{ course.id }}/warteliste" method="POST">
                 <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
                 <div class="modal-header">
-                    <h5 class="modal-title">Zur Warteliste hinzufügen</h5>
-                    <button type="button" class="modal-close" data-bs-dismiss="modal">×</button>
+                    <h5 class="modal-title" id="modal-waitlist-l">Auf die Warteliste setzen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="small" style="color:var(--bs-secondary-color);">Entweder bestehenden Hund per ID eintragen, oder Interessent mit Name+Kontakt.</p>
-                    <div class="mb-2"><label class="form-label small">Hund-ID (optional)</label><input type="number" name="patient_id" class="form-control form-control-sm"></div>
-                    <hr>
-                    <div class="mb-2"><label class="form-label small">Name (Interessent)</label><input type="text" name="lead_name" class="form-control form-control-sm"></div>
-                    <div class="mb-2"><label class="form-label small">E-Mail</label><input type="email" name="lead_email" class="form-control form-control-sm"></div>
-                    <div class="mb-2"><label class="form-label small">Telefon</label><input type="text" name="lead_phone" class="form-control form-control-sm"></div>
-                    <div class="mb-2"><label class="form-label small">Notizen</label><textarea name="notes" rows="2" class="form-control form-control-sm"></textarea></div>
+                    <ul class="nav nav-pills mb-3 small" role="tablist">
+                        <li class="nav-item"><button type="button" class="nav-link active" data-bs-toggle="pill" data-bs-target="#wl-dog">Hund aus dem Bestand</button></li>
+                        <li class="nav-item"><button type="button" class="nav-link" data-bs-toggle="pill" data-bs-target="#wl-lead">Neuer Interessent</button></li>
+                    </ul>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="wl-dog">
+                            {{ ui.dogpicker('patient_id', dog_options ?? [], _active|map(e => e.patient_id), false) }}
+                        </div>
+                        <div class="tab-pane fade" id="wl-lead">
+                            <div class="mb-2"><label class="form-label small">Name</label><input type="text" name="lead_name" class="form-control form-control-sm"></div>
+                            <div class="row g-2">
+                                <div class="col-6"><label class="form-label small">E-Mail</label><input type="email" name="lead_email" class="form-control form-control-sm"></div>
+                                <div class="col-6"><label class="form-label small">Telefon</label><input type="text" name="lead_phone" class="form-control form-control-sm"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <label class="form-label small mt-3">Notizen</label>
+                    <textarea name="notes" rows="2" class="form-control form-control-sm"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary">Eintragen</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+/* Warteliste: je nach Reiter nur Hund ODER Interessent senden */
+document.getElementById('modal-waitlist')?.querySelector('form').addEventListener('submit', function () {
+    var lead = document.getElementById('wl-lead').classList.contains('active');
+    this.querySelectorAll(lead ? '#wl-dog select' : '#wl-lead input').forEach(function (el) { el.disabled = true; });
+});
+</script>
+{% endif %}
+
+{# ── Modal: Termin hinzufügen ── #}
+<div class="modal fade" id="modal-session-add" tabindex="-1" aria-hidden="true" aria-labelledby="modal-session-add-l">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/kurse/{{ course.id }}/termine" method="POST">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-session-add-l">Termin hinzufügen</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2">
+                        <div class="col-7"><label class="form-label">Datum</label><input type="date" name="session_date" required class="form-control" value="{{ _nextS ? _nextS.session_date|date_modify('+7 days')|date('Y-m-d') : _today }}"></div>
+                        <div class="col-5"><label class="form-label">Uhrzeit</label><input type="time" name="start_time" class="form-control" value="{{ course.start_time|slice(0,5) }}"></div>
+                        <div class="col-12"><label class="form-label">Thema (optional)</label><input type="text" name="topic" class="form-control" placeholder="z. B. Rückruf unter Ablenkung"></div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
@@ -260,7 +318,51 @@
         </div>
     </div>
 </div>
-{% endif %}
+
+{# ── Modal: Termin bearbeiten ── #}
+<div class="modal fade" id="modal-session-edit" tabindex="-1" aria-hidden="true" aria-labelledby="modal-session-edit-l">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="POST" id="session-edit-form">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modal-session-edit-l">Termin bearbeiten</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Schließen"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2">
+                        <div class="col-7"><label class="form-label">Datum</label><input type="date" name="session_date" required class="form-control"></div>
+                        <div class="col-5"><label class="form-label">Uhrzeit</label><input type="time" name="start_time" class="form-control"></div>
+                        <div class="col-12"><label class="form-label">Thema</label><input type="text" name="topic" class="form-control"></div>
+                        <div class="col-12"><label class="form-label">Status</label>
+                            <select name="status" class="form-select">
+                                {% for k, v in _ses %}<option value="{{ k }}">{{ v[0] }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-link text-danger me-auto" formaction="" id="session-delete-btn" formnovalidate onclick="return confirm('Termin endgültig löschen? Erfasste Anwesenheit dieses Termins wird ebenfalls gelöscht.');">Löschen</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Abbrechen</button>
+                    <button type="submit" class="btn btn-primary">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+document.getElementById('modal-session-edit').addEventListener('show.bs.modal', function (ev) {
+    var b = ev.relatedTarget; if (!b) return;
+    var f = document.getElementById('session-edit-form'), base = '/kurse/{{ course.id }}/termine/' + b.dataset.sid;
+    f.action = base;
+    document.getElementById('session-delete-btn').setAttribute('formaction', base + '/loeschen');
+    f.session_date.value = b.dataset.date || '';
+    f.start_time.value = b.dataset.time || '';
+    f.topic.value = b.dataset.topic || '';
+    f.status.value = b.dataset.status || 'planned';
+    document.getElementById('modal-session-edit-l').textContent = 'Einheit ' + b.dataset.nr + ' bearbeiten';
+});
+</script>
 
 {# ── Modal: Kurs bearbeiten ── #}
 <div class="modal fade" id="cs-modal-edit-course" tabindex="-1" aria-labelledby="cs-modal-edit-course-label" aria-hidden="true">

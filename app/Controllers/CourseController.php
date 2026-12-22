@@ -77,6 +77,7 @@ class CourseController extends Controller
                 'cancelled' => 'Abgesagt',
             ],
             'type_list'    => $this->courseTypes(),
+            'status_counts'=> $this->courses->countsByStatus(),
         ]);
     }
 
@@ -108,7 +109,137 @@ class CourseController extends Controller
             'type_list'    => $this->courseTypes(),
             'free_spots'   => max(0, (int)$course['max_participants'] - (int)$course['enrolled_count']),
             'features'     => $this->dogschoolFeatures(),
+            'dog_options'  => $this->courses->dogOptions(),
+            'attendance_quota' => $this->courses->attendanceQuotaForCourse($id),
+            'status_list'  => [
+                'active' => 'Aktiv', 'full' => 'Voll', 'draft' => 'Entwurf', 'paused' => 'Pausiert',
+                'completed' => 'Abgeschlossen', 'cancelled' => 'Abgesagt',
+            ],
         ]);
+    }
+
+    /* ═════════════════════════ Kurstermine verwalten (Premium) ═════════════════════════ */
+
+    private function validDate(string $d): bool
+    {
+        return (bool)preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && strtotime($d) !== false;
+    }
+
+    public function sessionAdd(array $params = []): void
+    {
+        $this->requireFeature('dogschool_courses');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $course   = $this->courses->findById($courseId);
+        $date     = (string)$this->post('session_date', '');
+        if (!$course || !$this->validDate($date)) {
+            $this->flash('error', 'Bitte ein gültiges Datum angeben.');
+            $this->redirect("/kurse/{$courseId}");
+            return;
+        }
+        $time = (string)$this->post('start_time', '') ?: (string)($course['start_time'] ?? '');
+        $next = (int)$this->db->safeFetchColumn(
+            "SELECT COALESCE(MAX(session_number),0)+1 FROM `{$this->db->prefix('dogschool_course_sessions')}` WHERE course_id = ?",
+            [$courseId]
+        );
+        $this->courses->createSession([
+            'course_id'        => $courseId,
+            'session_number'   => max(1, $next),
+            'session_date'     => $date,
+            'start_time'       => $time !== '' ? $time : null,
+            'duration_minutes' => (int)($course['duration_minutes'] ?? 60) ?: 60,
+            'topic'            => trim((string)$this->post('topic', '')) ?: null,
+            'status'           => 'planned',
+        ]);
+        $this->flash('success', 'Termin hinzugefügt.');
+        $this->redirect("/kurse/{$courseId}#termine");
+    }
+
+    public function sessionUpdate(array $params = []): void
+    {
+        $this->requireFeature('dogschool_courses');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $sid      = (int)($params['session_id'] ?? 0);
+        $session  = $this->courses->findSession($sid);
+        if (!$session || (int)$session['course_id'] !== $courseId) {
+            $this->flash('error', 'Termin nicht gefunden.');
+            $this->redirect("/kurse/{$courseId}");
+            return;
+        }
+        $data = [];
+        $date = (string)$this->post('session_date', '');
+        if ($date !== '' && $this->validDate($date)) { $data['session_date'] = $date; }
+        $time = (string)$this->post('start_time', '');
+        if (preg_match('/^\d{2}:\d{2}/', $time)) { $data['start_time'] = $time; }
+        if ($this->post('topic', null) !== null) { $data['topic'] = trim((string)$this->post('topic', '')) ?: null; }
+        $status = (string)$this->post('status', '');
+        if (in_array($status, ['planned', 'held', 'cancelled'], true)) { $data['status'] = $status; }
+        if ($data) {
+            $this->courses->updateSession($sid, $data);
+        }
+        $this->flash('success', ($data['status'] ?? '') === 'cancelled' ? 'Termin abgesagt.' : 'Termin gespeichert.');
+        $this->redirect("/kurse/{$courseId}#termine");
+    }
+
+    public function sessionDelete(array $params = []): void
+    {
+        $this->requireFeature('dogschool_courses');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $sid      = (int)($params['session_id'] ?? 0);
+        $session  = $this->courses->findSession($sid);
+        if ($session && (int)$session['course_id'] === $courseId) {
+            $this->db->safeExecute("DELETE FROM `{$this->db->prefix('dogschool_attendance')}` WHERE session_id = ?", [$sid]);
+            $this->courses->deleteSession($sid);
+            $this->flash('success', 'Termin gelöscht.');
+        }
+        $this->redirect("/kurse/{$courseId}#termine");
+    }
+
+    public function sessionsGenerate(array $params = []): void
+    {
+        $this->requireFeature('dogschool_courses');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $n = $this->courses->generateSessions($courseId);
+        $this->flash($n > 0 ? 'success' : 'warning', $n > 0
+            ? "{$n} Termine erzeugt."
+            : 'Keine Termine erzeugt – bitte Startdatum und Anzahl Einheiten im Kurs eintragen (oder es gibt bereits Termine).');
+        $this->redirect("/kurse/{$courseId}#termine");
+    }
+
+    /** Wartelisten-Eintrag (bestehender Hund) direkt in den Kurs übernehmen. */
+    public function waitlistPromote(array $params = []): void
+    {
+        $this->requireFeature('dogschool_waitlist');
+        $this->validateCsrf();
+        $courseId = (int)($params['id'] ?? 0);
+        $waitId   = (int)($params['wait_id'] ?? 0);
+        $w = $this->db->safeFetch(
+            "SELECT * FROM `{$this->db->prefix('dogschool_waitlist')}` WHERE id = ? AND course_id = ?",
+            [$waitId, $courseId]
+        );
+        if (!$w || empty($w['patient_id'])) {
+            $this->flash('error', 'Nur Einträge mit Hund aus dem Bestand können direkt nachrücken. Lege den Interessenten zuerst als Hund an.');
+            $this->redirect("/kurse/{$courseId}");
+            return;
+        }
+        $ownerId = (int)($w['owner_id'] ?? 0);
+        if ($ownerId === 0) {
+            $p = $this->patients->findById((int)$w['patient_id']);
+            $ownerId = (int)($p['owner_id'] ?? 0);
+        }
+        if ($ownerId === 0) {
+            $this->flash('error', 'Zu diesem Hund ist kein Halter hinterlegt.');
+            $this->redirect("/kurse/{$courseId}");
+            return;
+        }
+        $ok = $this->courses->enroll($courseId, (int)$w['patient_id'], $ownerId, []);
+        $this->courses->updateWaitlistStatus($waitId, 'accepted');
+        $this->courses->recalculateStatus($courseId);
+        $this->flash($ok === false ? 'warning' : 'success', $ok === false ? 'Hund war bereits eingeschrieben – Warteliste aktualisiert.' : 'Hund ist nachgerückt und eingeschrieben.');
+        $this->redirect("/kurse/{$courseId}");
     }
 
     /* ═════════════════════════ Formular ═════════════════════════ */

@@ -744,6 +744,11 @@ $router->post('/kurse/{id}/teilnehmer/{enrollment_id}/entfernen',[CourseControll
 // Warteliste (pro Kurs)
 $router->post('/kurse/{id}/warteliste',               [CourseController::class, 'waitlistAdd'],    ['auth', 'feature:dogschool_waitlist']);
 $router->post('/kurse/{id}/warteliste/{wait_id}/entfernen', [CourseController::class, 'waitlistRemove'], ['auth', 'feature:dogschool_waitlist']);
+$router->post('/kurse/{id}/warteliste/{wait_id}/nachruecken', [CourseController::class, 'waitlistPromote'], ['auth', 'feature:dogschool_waitlist']);
+$router->post('/kurse/{id}/termine',                    [CourseController::class, 'sessionAdd'],       ['auth', 'feature:dogschool_courses']);
+$router->post('/kurse/{id}/termine/generieren',         [CourseController::class, 'sessionsGenerate'], ['auth', 'feature:dogschool_courses']);
+$router->post('/kurse/{id}/termine/{session_id}',       [CourseController::class, 'sessionUpdate'],    ['auth', 'feature:dogschool_courses']);
+$router->post('/kurse/{id}/termine/{session_id}/loeschen', [CourseController::class, 'sessionDelete'], ['auth', 'feature:dogschool_courses']);
 
 // Warteliste (globale Übersicht)
 $router->get('/warteliste',                           [CourseController::class, 'waitlistIndex'], ['auth', 'feature:dogschool_waitlist']);

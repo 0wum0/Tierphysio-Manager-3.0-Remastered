@@ -2,71 +2,96 @@
 {% set active_nav = 'attendance' %}
 
 {% block content %}
-<div class="page-header">
-    <div>
-        <a href="/anwesenheit" class="btn btn-link btn-sm mb-2">
-            <svg width="14" height="14" fill="none" viewBox="0 0 24 24" style="vertical-align:-2px;"><polyline stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="15 18 9 12 15 6"/></svg>
-            Übersicht
-        </a>
-        <h1 class="page-title">Anwesenheit: {{ session.course_name }}</h1>
-        <p class="page-subtitle">
-            Einheit {{ session.session_number }} ·
-            {{ session.session_date|date('d.m.Y') }} ·
-            {{ session.start_time|slice(0, 5) }} Uhr
-        </p>
-    </div>
-    <a href="/kurse/{{ session.course_id }}" class="btn btn-secondary btn-sm">Zum Kurs</a>
-</div>
+{% import 'dogschool/_ui.twig' as ui %}
+{% set _wd = {'Mon':'Montag','Tue':'Dienstag','Wed':'Mittwoch','Thu':'Donnerstag','Fri':'Freitag','Sat':'Samstag','Sun':'Sonntag'} %}
+{% set _main = {'present':['Da','check','green'],'late':['Später','clock','amber'],'excused':['Entsch.','info','blue'],'absent':['Fehlt','x','red']} %}
+{% set _marked = rows|filter(r => r.attendance_id)|length %}
+<div class="dsx">
 
-<form method="POST" action="/anwesenheit/session/{{ session.id }}">
+{% set _sub %}{{ _wd[session.session_date|date('D')] }}, {{ session.session_date|date('d.m.Y') }}{% if session.start_time %} · {{ session.start_time|slice(0,5) }} Uhr{% endif %} · Einheit {{ session.session_number }}{% if session_total %} von {{ session_total }}{% endif %}{% endset %}
+{% set _act %}
+    {% if prev %}<a href="/anwesenheit/session/{{ prev.id }}" class="btn btn-outline-secondary btn-sm" title="Vorheriger Termin">{{ ui.icon('chevron-left') }} {{ prev.session_date|date('d.m.') }}</a>{% endif %}
+    {% if next %}<a href="/anwesenheit/session/{{ next.id }}" class="btn btn-outline-secondary btn-sm" title="Nächster Termin">{{ next.session_date|date('d.m.') }} {{ ui.icon('chevron-right') }}</a>{% endif %}
+    <a href="/kurse/{{ session.course_id }}" class="btn btn-outline-secondary btn-sm">Zum Kurs</a>
+{% endset %}
+{{ ui.head(session.course_name, _sub, 'check-square', _act, [{label:'Anwesenheit', href:'/anwesenheit'}]) }}
+
+<form method="POST" action="/anwesenheit/session/{{ session.id }}" id="att-form">
     <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
 
-    <div class="card">
-        <div class="card-body px-0 py-0">
-            {% if rows|length == 0 %}
-                <div class="text-center py-5" style="color:var(--bs-secondary-color);">
-                    Keine aktiven Teilnehmer. Schreibe zuerst Hunde in den Kurs ein.
-                </div>
-            {% else %}
-                <table class="table mb-0">
-                    <thead>
-                        <tr>
-                            <th>Hund</th>
-                            <th>Halter</th>
-                            <th style="width:200px;">Status</th>
-                            <th>Notiz</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    {% for r in rows %}
-                        <tr>
-                            <td>
-                                <a href="/patienten/{{ r.patient_id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:600;">{{ r.patient_name }}</a>
-                                {% if r.patient_breed %}<div class="small" style="color:var(--bs-secondary-color);">{{ r.patient_breed }}</div>{% endif %}
-                            </td>
-                            <td class="small" style="color:var(--bs-secondary-color);">{{ r.owner_first_name }} {{ r.owner_last_name }}</td>
-                            <td>
-                                <select name="attendance[{{ r.enrollment_id }}]" class="form-select form-select-sm">
-                                    {% for key, label in statuses %}
-                                    <option value="{{ key }}" {% if (r.attendance_status|default('present')) == key %}selected{% endif %}>{{ label }}</option>
-                                    {% endfor %}
-                                </select>
-                            </td>
-                            <td>
-                                <input type="text" name="notes[{{ r.enrollment_id }}]" value="{{ r.attendance_notes|default('') }}" class="form-control form-control-sm" placeholder="Optional">
-                            </td>
-                        </tr>
-                    {% endfor %}
-                    </tbody>
-                </table>
-            {% endif %}
-        </div>
+{% if rows|length == 0 %}
+    <section class="dsp-card">
+        {{ ui.empty('Keine aktiven Teilnehmer', 'Schreibe zuerst Hunde in den Kurs ein.', 'users', '<a href="/kurse/' ~ session.course_id ~ '" class="btn btn-sm btn-primary">Zum Kurs</a>') }}
+    </section>
+{% else %}
+    <div class="dsx-att-bar">
+        <div class="dsx-att-count"><b id="att-n">0</b> von {{ rows|length }} da</div>
+        <div class="dsx-att-meter"><i id="att-bar"></i></div>
+        {% if _marked == 0 %}<span class="dsx-badge is-amber">noch nicht erfasst</span>{% else %}<span class="dsx-badge is-green">erfasst</span>{% endif %}
+        <button type="button" class="btn btn-sm btn-outline-primary" id="att-all">{{ ui.icon('check-circle') }} Alle da</button>
     </div>
 
-    {% if rows|length > 0 %}
-    <div class="d-flex justify-content-end gap-2 mt-3">
-        <button type="submit" class="btn btn-primary">Anwesenheit speichern</button>
+    <div class="dsx-att-grid">
+    {% for r in rows %}
+        {% set cur = r.attendance_status|default('present') %}
+        <article class="dsx-att" data-att>
+            <div class="dsx-who">
+                <span class="dsx-av">{{ (r.patient_name ?? '?')|slice(0,2)|upper }}</span>
+                <div style="min-width:0">
+                    <a href="/patienten/{{ r.patient_id }}" class="dsx-att-name">{{ r.patient_name }}</a>
+                    <small>{{ r.owner_first_name }} {{ r.owner_last_name }}{% if r.patient_breed %} · {{ r.patient_breed }}{% endif %}</small>
+                </div>
+            </div>
+            <div class="dsx-att-opts" role="radiogroup" aria-label="Anwesenheit {{ r.patient_name }}">
+                {% for k, v in _main %}
+                <label class="dsx-att-opt is-{{ v[2] }}">
+                    <input type="radio" name="attendance[{{ r.enrollment_id }}]" value="{{ k }}" {% if cur == k %}checked{% endif %}>
+                    <span>{{ ui.icon(v[1]) }}{{ v[0] }}</span>
+                </label>
+                {% endfor %}
+                {% if cur not in _main|keys %}
+                <label class="dsx-att-opt is-gray">
+                    <input type="radio" name="attendance[{{ r.enrollment_id }}]" value="{{ cur }}" checked>
+                    <span>{{ statuses[cur] ?? cur }}</span>
+                </label>
+                {% endif %}
+            </div>
+            <input type="text" name="notes[{{ r.enrollment_id }}]" value="{{ r.attendance_notes|default('') }}" class="form-control form-control-sm dsx-att-note" placeholder="Notiz zum Hund (optional)">
+        </article>
+    {% endfor %}
     </div>
-    {% endif %}
+
+    <section class="dsp-card">
+        {{ ui.cardhead('Trainingsnotiz zum Termin', 'edit-3') }}
+        <div class="dsx-pad">
+            <label class="form-label small">Thema</label>
+            <input type="text" name="session_topic" class="form-control mb-2" value="{{ session.topic|default('') }}" placeholder="z. B. Leinenführigkeit, Rückruf">
+            <label class="form-label small">Was habt ihr gemacht? Was steht beim nächsten Mal an?</label>
+            <textarea name="session_notes" rows="3" class="form-control">{{ session.notes|default('') }}</textarea>
+        </div>
+    </section>
+
+    <div class="dsx-savebar">
+        <span class="dsp-muted">„Später“, „Entschuldigt“ und „Fehlt“ zählen in der Quote getrennt; „Später“ zählt als anwesend.</span>
+        <button type="submit" class="btn btn-primary">{{ ui.icon('save') }} Anwesenheit speichern</button>
+    </div>
+{% endif %}
 </form>
+</div>
+
+<script>
+(function () {
+    var f = document.getElementById('att-form'); if (!f) return;
+    function upd() {
+        var cards = f.querySelectorAll('[data-att]'), n = 0;
+        cards.forEach(function (c) { var v = c.querySelector('input[type=radio]:checked'); if (v && (v.value === 'present' || v.value === 'late' || v.value === 'left_early')) n++; });
+        var el = document.getElementById('att-n'); if (el) el.textContent = n;
+        var bar = document.getElementById('att-bar'); if (bar) bar.style.width = (cards.length ? n * 100 / cards.length : 0) + '%';
+    }
+    f.addEventListener('change', upd);
+    var all = document.getElementById('att-all');
+    if (all) all.addEventListener('click', function () { f.querySelectorAll('input[type=radio][value=present]').forEach(function (r) { r.checked = true; }); upd(); });
+    upd();
+})();
+</script>
 {% endblock %}

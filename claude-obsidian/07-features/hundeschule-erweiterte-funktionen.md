@@ -85,3 +85,24 @@ Warteliste-Ansicht, Stats-Dashboard, Reminder-Service über das Cron-Pixel-Syste
 - Kalender-Deep-Link, Assistent „Neuer Hund“.
 - Therapeuten-Ansicht unverändert; `/kurse` als Praxis leitet weiterhin um.
 - CI 10/10.
+
+## Premium-Update Paket 1 – Kurse & Anwesenheit (22.12.2026)
+
+**Baukasten:** `templates/dogschool/_ui.twig` (Makros `head`, `stat`, `empty`, `badge`, `cardhead`, `fill(cur,max,'quota')`, `dogpicker`) + CSS-Bausteine `.dsx-*` in `public/assets/css/dogschool-premium.css` (Teil 3). Alle weiteren Hundeschul-Seiten (Pakete 2–4) sollen diese Bausteine nutzen.
+
+**Kursliste `/kurse`:** Kacheln statt Tabelle; Status-Reiter mit Zählern (`CourseRepository::countsByStatus`), Suche, Füllstand, nächster Termin, „Termin X von Y“ (`listPaginated` reichert `next_session`, `sessions_total`, `sessions_done` an).
+
+**Kursdetail `/kurse/{id}`:**
+- Teilnehmer mit Anwesenheitsquote (`attendanceQuotaForCourse`), Status-Dropdown (deutsch), Rechnung erstellen/ansehen, Entfernen; auf dem Handy als Karten.
+- Einschreiben + Warteliste mit **Hundesuche** (`dogpicker`, Daten aus `CourseRepository::dogOptions`) statt Eingabe der Patienten-ID.
+- Warteliste: „Nachrücken“ → `POST /kurse/{id}/warteliste/{wait_id}/nachruecken` (schreibt ein, Status `accepted`, `recalculateStatus`).
+- Termine verwalten: `POST /kurse/{id}/termine` (hinzufügen), `/termine/{sid}` (Datum/Zeit/Thema/Status), `/termine/{sid}/loeschen` (inkl. Anwesenheit), `/termine/generieren` (wenn noch keine Termine).
+- „Alle anschreiben“ = mailto mit BCC aller aktiven Teilnehmer.
+
+**Kursformular:** Live-Vorschau der automatisch erzeugten Termine (gleiche Logik wie `generateSessions`).
+
+**Anwesenheit:**
+- `/anwesenheit`: KPIs (offen, heute, 7 Tage, Quote 30 Tage), „Zuletzt erfasst“ mit Quote.
+- `/anwesenheit/session/{id}`: große Tipp-Buttons Da/Später/Entsch./Fehlt (Radio-Inputs, `attendance[eid]` unverändert), „Alle da“, Live-Zähler, Blättern zum vorherigen/nächsten Termin, Trainingsnotiz (`session_topic`, `session_notes` → `dogschool_course_sessions.topic/notes`). Seltene Status (left_early, no_show) bleiben erhalten.
+
+Getestet lokal (Playwright): alle Aktionen inkl. DB-Prüfung, Dark/Light, Handy ohne horizontalen Überlauf, CI 10/10.
