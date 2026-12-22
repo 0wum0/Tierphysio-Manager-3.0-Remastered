@@ -87,6 +87,13 @@ class DogschoolDashboardController extends Controller
             error_log('[DogschoolDashboard] course stats failed: ' . $e->getMessage());
         }
 
+        /* ── Kalendertermine (Ticket #37): Termine aus dem TheraPano-Kalender
+         * erscheinen zusätzlich zu den Kurs-Terminen unter „Heute“ / „Nächste 7 Tage“. */
+        $todayAppointments    = $this->calendarAppointments($today, $today);
+        $upcomingAppointments = $this->calendarAppointments($today, $nextWeek);
+        $agendaToday    = $this->buildAgenda($todaySessions, $todayAppointments);
+        $agendaUpcoming = $this->buildAgenda($upcomingSessions, $upcomingAppointments);
+
         /* ── Finanz-KPIs (Rechnungen) ──
          * Invoice-Tabelle existiert in jedem Tenant → KPIs immer laden,
          * auch wenn dogschool_invoicing-Feature nicht aktiv ist (Basic-Plan-
@@ -144,6 +151,8 @@ class DogschoolDashboardController extends Controller
             'active_nav'          => 'dashboard',
             'stats'               => $stats,
             'today_sessions'      => $todaySessions,
+            'agenda_today'        => $agendaToday,
+            'agenda_upcoming'     => $agendaUpcoming,
             'upcoming_sessions'   => $upcomingSessions,
             'open_sessions'       => $openSessions,
             'invoice_stats'       => $invoiceStats,
@@ -152,5 +161,60 @@ class DogschoolDashboardController extends Controller
             'features'            => $features,
             'package_catalog'     => $packageCatalog,
         ]);
+    }
+
+    /** Termine aus dem Kalender (ohne abgesagte und ohne aus Google importierte). */
+    private function calendarAppointments(string $from, string $to): array
+    {
+        $a = $this->db->prefix('appointments');
+        if (!$this->db->tableExists($a)) {
+            return [];
+        }
+        $sel = "SELECT a.id, a.title, a.start_at, a.end_at, a.all_day, a.status,
+                       p.name AS patient_name, CONCAT_WS(' ', o.first_name, o.last_name) AS owner_name
+                  FROM `{$a}` a
+                  LEFT JOIN `{$this->db->prefix('patients')}` p ON p.id = a.patient_id
+                  LEFT JOIN `{$this->db->prefix('owners')}` o ON o.id = COALESCE(a.owner_id, p.owner_id)
+                 WHERE DATE(a.start_at) BETWEEN ? AND ?
+                   AND a.status NOT IN ('cancelled','noshow')";
+        $rows = $this->db->safeFetchAll($sel . " AND COALESCE(a.google_event_id, '') = '' ORDER BY a.start_at", [$from, $to]);
+        if (!$rows && !$this->db->columnExists($a, 'google_event_id')) {
+            $rows = $this->db->safeFetchAll($sel . ' ORDER BY a.start_at', [$from, $to]);
+        }
+        return $rows;
+    }
+
+    /** Kurs-Termine und Kalendertermine zu einer zeitlich sortierten Liste zusammenführen. */
+    private function buildAgenda(array $sessions, array $appointments): array
+    {
+        $items = [];
+        foreach ($sessions as $s) {
+            $items[] = [
+                'kind'  => 'course',
+                'date'  => (string)($s['session_date'] ?? ''),
+                'time'  => substr((string)($s['start_time'] ?? ''), 0, 5),
+                'title' => (string)($s['course_name'] ?? ''),
+                'sub'   => trim(implode(' · ', array_filter([(string)($s['topic'] ?? ''), (string)($s['location'] ?? '')]))),
+                'link'  => '/kurse/' . (int)($s['course_id'] ?? 0),
+                'count' => ($s['enrolled_count'] ?? 0) . '/' . ($s['max_participants'] ?? 0),
+                'session_id' => (int)($s['id'] ?? 0),
+            ];
+        }
+        foreach ($appointments as $a) {
+            $start = strtotime((string)$a['start_at']);
+            $items[] = [
+                'kind'  => 'appointment',
+                'date'  => date('Y-m-d', $start),
+                'time'  => !empty($a['all_day']) ? 'ganztags' : date('H:i', $start),
+                'title' => (string)($a['title'] ?: 'Termin'),
+                'sub'   => trim(implode(' · ', array_filter([(string)($a['patient_name'] ?? ''), trim((string)($a['owner_name'] ?? ''))]))),
+                'link'  => '/kalender',
+                'count' => '',
+                'session_id' => 0,
+            ];
+        }
+        usort($items, fn($x, $y) => strcmp($x['date'] . ($x['time'] === 'ganztags' ? '00:00' : $x['time']),
+                                           $y['date'] . ($y['time'] === 'ganztags' ? '00:00' : $y['time'])));
+        return $items;
     }
 }

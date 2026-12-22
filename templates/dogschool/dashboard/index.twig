@@ -220,31 +220,34 @@
 {% endif %}
 
 <div class="row g-3">
-    {# ── Heute ── #}
+    {# ── Heute: Kurs-Termine + Kalendertermine (Ticket #37) ── #}
+    {% set _today = agenda_today ?? [] %}
+    {% set _next  = agenda_upcoming ?? [] %}
     <div class="col-lg-6">
         <div class="card mb-3">
-            <div class="card-header px-4 py-3">
-                <span class="fw-semibold">Heute ({{ today_sessions|length }})</span>
+            <div class="card-header px-4 py-3 d-flex justify-content-between align-items-center">
+                <span class="fw-semibold">Heute ({{ _today|length }})</span>
+                <a href="/kalender" class="small" style="text-decoration:none;">Kalender öffnen →</a>
             </div>
             <div class="card-body px-0 py-0">
-                {% if today_sessions|length == 0 %}
+                {% if _today|length == 0 %}
                     <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine Termine heute.</div>
                 {% else %}
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>Zeit</th><th>Kurs</th><th>Teilnehmer</th><th></th></tr></thead>
+                        <thead><tr><th>Zeit</th><th>Termin</th><th>Teilnehmer</th><th></th></tr></thead>
                         <tbody>
-                        {% for s in today_sessions %}
+                        {% for s in _today %}
                             <tr>
-                                <td class="fw-semibold">{{ s.start_time|slice(0, 5) }}</td>
+                                <td class="fw-semibold">{{ s.time }}</td>
                                 <td>
-                                    <a href="/kurse/{{ s.course_id }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:500;">{{ s.course_name }}</a>
-                                    {% if s.topic %}<div class="small" style="color:var(--bs-secondary-color);">{{ s.topic }}</div>{% endif %}
-                                    {% if s.location %}<div class="small" style="color:var(--bs-secondary-color);">{{ s.location }}</div>{% endif %}
+                                    <a href="{{ s.link }}" style="color:var(--bs-body-color);text-decoration:none;font-weight:500;">{{ s.title }}</a>
+                                    {% if s.kind == 'appointment' %}<span class="badge bg-secondary ms-1" style="font-size:.65rem;">Kalender</span>{% endif %}
+                                    {% if s.sub %}<div class="small" style="color:var(--bs-secondary-color);">{{ s.sub }}</div>{% endif %}
                                 </td>
-                                <td>{{ s.enrolled_count }}/{{ s.max_participants }}</td>
+                                <td>{{ s.count ?: '—' }}</td>
                                 <td class="text-end">
-                                    {% if features.dogschool_attendance ?? false %}
-                                    <a href="/anwesenheit/session/{{ s.id }}" class="btn btn-sm btn-link">Anwesenheit</a>
+                                    {% if s.kind == 'course' and (features.dogschool_attendance ?? false) %}
+                                    <a href="/anwesenheit/session/{{ s.session_id }}" class="btn btn-sm btn-link">Anwesenheit</a>
                                     {% endif %}
                                 </td>
                             </tr>
@@ -263,18 +266,23 @@
                 <span class="fw-semibold">Nächste 7 Tage</span>
             </div>
             <div class="card-body px-0 py-0">
-                {% if upcoming_sessions|length == 0 %}
+                {% if _next|length == 0 %}
                     <div class="text-center py-4" style="color:var(--bs-secondary-color);font-size:0.9rem;">Keine anstehenden Termine.</div>
                 {% else %}
+                    {% set _wd = {'Mon':'Mo','Tue':'Di','Wed':'Mi','Thu':'Do','Fri':'Fr','Sat':'Sa','Sun':'So'} %}
                     <table class="table table-sm mb-0">
-                        <thead><tr><th>Datum</th><th>Zeit</th><th>Kurs</th><th>Teilnehmer</th></tr></thead>
+                        <thead><tr><th>Datum</th><th>Zeit</th><th>Termin</th><th>Teilnehmer</th></tr></thead>
                         <tbody>
-                        {% for s in upcoming_sessions|slice(0, 15) %}
+                        {% for s in _next|slice(0, 20) %}
                             <tr>
-                                <td class="small">{{ s.session_date|date('D, d.m.') }}</td>
-                                <td>{{ s.start_time|slice(0, 5) }}</td>
-                                <td><a href="/kurse/{{ s.course_id }}" style="color:var(--bs-body-color);text-decoration:none;">{{ s.course_name }}</a></td>
-                                <td>{{ s.enrolled_count }}/{{ s.max_participants }}</td>
+                                <td class="small">{{ _wd[s.date|date('D')] ?? '' }}, {{ s.date|date('d.m.') }}</td>
+                                <td>{{ s.time }}</td>
+                                <td>
+                                    <a href="{{ s.link }}" style="color:var(--bs-body-color);text-decoration:none;">{{ s.title }}</a>
+                                    {% if s.kind == 'appointment' %}<span class="badge bg-secondary ms-1" style="font-size:.65rem;">Kalender</span>{% endif %}
+                                    {% if s.sub %}<div class="small" style="color:var(--bs-secondary-color);">{{ s.sub }}</div>{% endif %}
+                                </td>
+                                <td>{{ s.count ?: '—' }}</td>
                             </tr>
                         {% endfor %}
                         </tbody>
