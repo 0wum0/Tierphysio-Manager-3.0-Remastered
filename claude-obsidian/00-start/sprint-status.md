@@ -119,6 +119,9 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-22 – Bugfix SaaS-Admin: Menü auf dem Handy verdeckt
+- Der Benutzer-Fuß der Seitenleiste lag über der Menüliste (u. a. „Daten-Import“, „GOT-Katalog“ nicht antippbar). Ursache: `#js-primary-nav` scrollte nicht in ihrem Flex-Bereich. Fix in `saas-platform/templates/layouts/base.twig` (nachgestellt und geprüft bei 412 px).
+
 ## 2026-12-22 – Masterplan Phase 6: Apps + Abschlussprüfung
 - ✅ Mobile-API Connect + Tierarzt (gleiche Services/Regeln wie Web), Praxis-App 2.0.7 mit Connect- und Tierarzt-Bildschirmen (nur bei Freischaltung sichtbar).
 - Tests: API 45/45, App 82/82, gesamte Regression grün. Masterplan technisch abgeschlossen; Freischaltung liegt beim Inhaber. Details: [[12-roadmap/connect-tierarzt-masterplan]].
