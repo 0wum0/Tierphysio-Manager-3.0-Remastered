@@ -10,7 +10,8 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 - Phase 2 (Praxisart zentral + sicheres Self-Healing + Datenbank-Status): **erledigt** 2026-12-22, Details unten.
 - Phase 3 (SaaS-Admin, Tarife, Verkauf, Benutzerlimit): **erledigt** 2026-12-22, Details unten. Alles Neue ist AUS, bis der Inhaber freischaltet.
 - Phase 4 (Connect + fallbezogene Halter-Freigabe + PDF-Befundaustausch beidseitig): **erledigt** 2026-12-22, Details unten. Flag `connect` global AUS bis Rechtsprüfung des Freigabetextes.
-- Weitere Phasen (Tierarzt-Module, Apps/Abschluss): offen.
+- Phase 5 (Tierarzt-Fachmodule + GOT aus amtlicher Quelle + GOT-Abrechnung): **erledigt** 2026-12-22, Details unten. Flags `tierarzt_*` global AUS; Praxisart Tierarzt nicht freigeschaltet.
+- Phase 6 (Apps + Abschlussprüfung): offen.
 
 ### Verbindliche Entscheidungen des Inhabers (Folgeprompt 2026-12-22)
 1. Praxisart (auch therapeut↔trainer) ändert **nur der SaaS-Admin** – bei Buchung gesetzt, später nur mit Auswirkungsprüfung + Protokoll. Bestehende Mandanten behalten ihren Typ, keine Datenlöschung.
@@ -18,6 +19,32 @@ zentrales Database-Self-Healing. Oberste Regel: **bestehende Kunden, Daten, Abos
 3. Reihenfolge: Self-Healing/Praxisart → SaaS-Admin/Verkauf/Tarife → Connect inkl. Befundaustausch → Tierarzt-Module → Apps/Abschluss.
 4. GOT nur aus amtlicher Quelle (gesetze-im-internet.de/got_2022), versionierter Import mit Validierung; historische Rechnungen unveränderlich. Rezepte/Bescheinigungen/Arzneimittel/Schweigepflicht erst nach fachlich-rechtlicher Prüfung produktiv.
 5. Abnahmetest Connect: bestehender Therapie-Basic-Tarif ohne Vollportal + kostenloser Tierarzt-Partner + fiktiver Halter tauschen PDF-Befunde in beide Richtungen nach fallbezogener Freigabe; nach Widerruf alles gesperrt.
+
+## Phase 5 – Ergebnis (2026-12-22): Tierarzt-Module + GOT
+### GOT-Katalog (zentral, SaaS-DB, Migration `saas-migrations/011_got_catalog.sql` + Self-Heal)
+- Quelle ausschließlich `https://www.gesetze-im-internet.de/got_2022/xml.zip` (Download-Knopf, nur diese URL) oder Upload genau dieser Datei. Nichts erfunden, nichts korrigiert.
+- `Saas\Services\GotCatalogService::parseZip()` prüft: genau 1 XML, Dokument GOT 2022, Anlage mit 4 Tabellen, Spaltenkopf, laufende Nummern lückenlos 1..N, Anzahl = höchste Nummer, Beträge im amtlichen Format (auch „1 350,00“), jede Tabellenzeile zugeordnet, Inhaltsübersicht ↔ Verzeichnis. XXE-sicher (keine externen Entitäten). Bei Fehler wird nichts gespeichert.
+- Geprüfte Fassung (Build 20230407, Stand: geändert durch Art. 2 V v. 15.3.2023 I Nr. 70): **1006 Positionen**, Kontrollsumme der einfachen Sätze 97 782,70 €, SHA-256 `c7bdcfa9…653feb`, 5 amtliche Hinweistexte (z. B. landwirtschaftliche Nutztiere) als `got_notes`.
+- **Hinweis aus der Quelle selbst:** Inhaltsübersicht nennt „1. Anästhesie und Intensivmedizin“ ab Nr. 283, im Verzeichnis steht die Überschrift vor Nr. 281 (Narkoseprotokolle). Unverändert übernommen, muss beim Aktivieren bestätigt werden.
+- Versionen `got_versions` (Entwurf → aktiv → abgelöst), unveränderlich; Aktivieren nur Superadmin mit Bestätigung „Stichproben verglichen“; Protokoll `got.import` / `got.activate`. Admin-Seite `/admin/got`.
+
+### Tierarzt-Bereich in der Praxis-App (nur Praxisart `tierarzt`, je Modul eigenes Flag)
+- `app/Services/VetService.php`, `app/Controllers/VetController.php`, Templates `templates/vet/*`, Routen `/tierarzt…` (Gate `tierarzt_records` über FeatureRouteMap, Teilmodule zusätzlich serverseitig).
+- Tabellen je Mandant (Self-Heal, additiv): `vet_records`, `vet_vaccinations`, `vet_surgeries`, `vet_lab_results`, `vet_drugs`, `vet_drug_batches`, `vet_drug_usages`, `vet_got_positions`. (Bestehende `vet_reports` = Tierarztbericht der Therapeuten, unberührt.)
+- Akte: Konsultation (Grund, Anamnese, Befund, Diagnose, Therapie, Notdienst-Kennzeichen). Keine Lösch-/Überschreibfunktion – Korrektur als „Berichtigung“ (neuer Eintrag mit Verweis).
+- Impfungen mit Charge + Fälligkeit, Übersicht „fällig/überfällig (30 Tage)“. OP-/Narkoseprotokoll (ASA, Zeiten, Prämedikation/Einleitung/Erhaltung, Überwachung, Komplikationen). Labor/Bildgebung mit Wertetabelle.
+- Arzneimittel & Chargen (Flag `tierarzt_medications`, mit Hinweis „Entwurf – nicht als TÄHAV/TAMG-Nachweis geprüft“): Chargen mit Verfall, Anwendung/Abgabe mindert Bestand atomar, kein Minusbestand, abgelaufene Charge gesperrt.
+- GOT-Abrechnung (`tierarzt_got_billing`): Suche im aktiven Katalog, Position = Kopie von Nummer/Text/einfachem Satz + Katalogversion. Regeln: regulär 1–3-fach (§ 2), Notdienst 2–4-fach nur bei Notdienst-Konsultation + Notdienstgebühr 50 € einmal je Konsultation (§ 4 Abs. 1/2), Erlass nur mit Begründung (§ 4 Abs. 3), Abweichung nur mit bestätigter Textform-Vereinbarung + Begründung (§ 5). Rechnungsentwurf im bestehenden Rechnungsmodul mit Leistungsdatum, Tierart, Diagnose/Grund, GOT-Nummer, USt (§ 7 Abs. 4); ohne Tierart keine Rechnung. Nach der Rechnung sind die Positionen festgeschrieben. Kein aktiver Katalog → Abrechnung gesperrt.
+
+### Tests (lokal, echte Ergebnisse)
+- `p5got.js` GOT-Import **18/18** (4 manipulierte Dateien abgelehnt, Stichproben Nr. 1/4/87/481/1006, Duplikat, Aktivierung nur mit Bestätigung; Live-Download lieferte identische Prüfsumme).
+- `p5.js` Tierarzt **45/45** (Flags aus/an, alle Module, Faktorregeln §§ 2/4/5, Notdienstgebühr, Rechnung 197,00 + 19 % = 234,43 €, Festschreibung, Tierart-Pflicht, Katalogwechsel ändert alte Positionen nicht, Modul-Flag aus sperrt auch POST, andere Praxisart gesperrt). Keine JS-Fehler.
+- Regression: CI 10/10, Provisionierung 7/7, Strip 6/6, Self-Healing 22/22, Webhook 9/9, Connect 42/42, Praxisart 22/22, Support 19/19, Phase 3 26/26 + 19/19, Hundeschule 8/8, Portal 7/7, Direktnachrichten 7/7, Therapeut 5/5, Smoke 8/9 (bekannt).
+
+### Offen aus Phase 5 (vor Freischaltung)
+- Fachlich-rechtliche Prüfung: Arzneimittel-Dokumentation (TÄHAV/TAMG), Rezepte/Bescheinigungen (nicht gebaut), Rechnungslayout nach § 7 GOT durch Tierarzt/Kammer prüfen lassen.
+- Live: GOT-Katalog im SaaS-Admin importieren und aktivieren; Preise der Tierarzt-Tarife; Flags `tierarzt_*` und Praxisart freischalten.
+- Später: Impf-Erinnerung per Mail/Portal, Anbindung Laborgeräte, PDF-Export der Akte, App (Phase 6).
 
 ## Phase 4 – Ergebnis (2026-12-22): TheraPano Connect
 ### Grundregel

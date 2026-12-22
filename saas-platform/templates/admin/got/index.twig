@@ -1,0 +1,125 @@
+{% extends 'layouts/base.twig' %}
+
+{% block content %}
+{% set stLbl = {'draft': ['Entwurf', 'warn'], 'active': ['Aktiv', 'ok'], 'retired': ['Abgelöst', '']} %}
+<section class="lx-hero">
+  <div class="lx-eyebrow">Tierarzt</div>
+  <h1 class="lx-title">GOT-Katalog</h1>
+  <p class="lx-sub">Gebührenverzeichnis der Gebührenordnung für Tierärztinnen und Tierärzte (GOT 2022). Inhalte stammen ausschließlich aus der amtlichen Fassung auf <a href="{{ source_page }}" target="_blank" rel="noopener">gesetze-im-internet.de</a> und werden unverändert übernommen. Jeder Import ist eine eigene Version mit Prüfsumme und Prüfbericht; bereits abgerechnete Positionen in den Praxen ändern sich nie.</p>
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <span class="lx-chip ok"><i class="bi bi-patch-check"></i>Nur amtliche Quelle</span>
+    <span class="lx-chip"><i class="bi bi-layers"></i>Versioniert, unveränderlich</span>
+    <span class="lx-chip"><i class="bi bi-shield-lock"></i>Aktivieren nur Superadmin</span>
+  </div>
+</section>
+
+{% if last_check %}
+<div class="lx-card lx-gap" data-testid="got-check">
+  <div class="lx-card-h"><div><h3>Prüfbericht des letzten Imports</h3><p>{{ last_check.ok ? 'Bestanden' : 'Nicht bestanden – nichts gespeichert' }}</p></div></div>
+  <div class="lx-card-b"><ul class="list-unstyled mb-0">
+    {% for c in last_check.checks %}<li class="mb-1"><i class="bi {{ c.warn ?? false ? 'bi-exclamation-triangle text-warning' : (c.ok ? 'bi-check-circle text-success' : 'bi-x-circle text-danger') }} me-1"></i>{{ c.text }}</li>{% endfor %}
+  </ul></div>
+</div>
+{% endif %}
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="lx-card">
+      <div class="lx-card-h"><div><h3>Versionen</h3><p>Nur eine Version ist aktiv</p></div></div>
+      <div class="lx-card-b" style="overflow-x:auto">
+        {% if versions is empty %}
+          <p class="text-muted mb-0" data-testid="got-empty">Noch kein Katalog importiert. Ohne aktiven Katalog bleibt die GOT-Abrechnung in den Praxen gesperrt.</p>
+        {% else %}
+        <table class="lx-table" data-testid="got-versions">
+          <thead><tr><th>#</th><th>Stand</th><th class="r">Positionen</th><th>Status</th></tr></thead>
+          <tbody>
+          {% for v in versions %}{% set st = stLbl[v.status] %}
+            <tr {% if sel and sel.id == v.id %}style="background:rgba(99,102,241,.08)"{% endif %}>
+              <td><a href="/admin/got?v={{ v.id }}">{{ v.id }}</a></td>
+              <td class="small">{{ v.imported_at|date('d.m.Y H:i') }}<div class="text-muted">Build {{ v.source_builddate }}</div></td>
+              <td class="r">{{ v.item_count }}</td>
+              <td><span class="lx-chip {{ st[1] }}" data-testid="got-status-{{ v.id }}">{{ st[0] }}</span></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if is_super %}
+    <div class="lx-card lx-gap">
+      <div class="lx-card-h"><div><h3>Neue Fassung importieren</h3><p>Wird vollständig geprüft; bei einem Fehler wird nichts gespeichert</p></div></div>
+      <div class="lx-card-b">
+        <form method="POST" action="/admin/got/import" class="mb-3">
+          {{ csrf_field()|raw }}<input type="hidden" name="mode" value="download">
+          <button class="btn btn-primary btn-sm" data-testid="got-download"><i class="bi bi-cloud-download me-1"></i>Von gesetze-im-internet.de laden</button>
+          <div class="small text-muted mt-1"><code>{{ source_url }}</code></div>
+        </form>
+        <form method="POST" action="/admin/got/import" enctype="multipart/form-data">
+          {{ csrf_field()|raw }}<input type="hidden" name="mode" value="upload">
+          <label class="form-label small">Oder die dort heruntergeladene <code>xml.zip</code> hochladen</label>
+          <div class="d-flex gap-2"><input type="file" name="zip" accept=".zip" class="form-control form-control-sm" required><button class="btn btn-outline-primary btn-sm" data-testid="got-upload">Prüfen &amp; importieren</button></div>
+        </form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-lg-7">
+    {% if sel %}
+    {% set st = stLbl[sel.status] %}
+    <div class="lx-card">
+      <div class="lx-card-h"><div><h3>Version {{ sel.id }} <span class="lx-chip {{ st[1] }}">{{ st[0] }}</span></h3><p>{{ sel.title }}</p></div></div>
+      <div class="lx-card-b">
+        <dl class="row small mb-2">
+          <dt class="col-sm-4">Fundstelle</dt><dd class="col-sm-8">{{ sel.fundstelle }}{% if sel.ausfertigung %} · Ausfertigung {{ sel.ausfertigung|date('d.m.Y') }}{% endif %}</dd>
+          <dt class="col-sm-4">Stand</dt><dd class="col-sm-8">{{ sel.stand }}</dd>
+          <dt class="col-sm-4">Quelle</dt><dd class="col-sm-8"><code>{{ sel.source_url }}</code></dd>
+          <dt class="col-sm-4">SHA-256</dt><dd class="col-sm-8"><code class="small" data-testid="got-sha">{{ sel.source_sha256 }}</code></dd>
+          <dt class="col-sm-4">Positionen / Summe</dt><dd class="col-sm-8">{{ sel.item_count }} / {{ sel.amount_sum|number_format(2, ',', '.') }} € (Kontrollsumme der einfachen Sätze)</dd>
+          <dt class="col-sm-4">Importiert</dt><dd class="col-sm-8">{{ sel.imported_at|date('d.m.Y H:i') }} von {{ sel.imported_by }}</dd>
+          {% if sel.activated_at %}<dt class="col-sm-4">Aktiviert</dt><dd class="col-sm-8">{{ sel.activated_at|date('d.m.Y H:i') }} von {{ sel.activated_by }}</dd>{% endif %}
+        </dl>
+        <details class="mb-2"><summary class="small">Prüfbericht ({{ report.checks|default([])|length }} Prüfungen{% if report.warnings is not empty %}, {{ report.warnings|length }} Hinweis{% endif %})</summary>
+          <ul class="list-unstyled small mt-2 mb-0">
+          {% for c in report.checks|default([]) %}<li class="mb-1"><i class="bi {{ c.warn ?? false ? 'bi-exclamation-triangle text-warning' : (c.ok ? 'bi-check-circle text-success' : 'bi-x-circle text-danger') }} me-1"></i>{{ c.text }}</li>{% endfor %}
+          </ul>
+        </details>
+        {% if is_super and sel.status == 'draft' %}
+        <form method="POST" action="/admin/got/{{ sel.id }}/aktivieren" class="border rounded p-2 mb-2">
+          {{ csrf_field()|raw }}
+          <div class="form-check small"><input class="form-check-input" type="checkbox" name="confirm_sample" value="1" id="cs" required><label class="form-check-label" for="cs">Ich habe Stichproben (Nummer, Text, Betrag) mit der amtlichen Fassung verglichen.</label></div>
+          {% if report.warnings is not empty %}
+          <div class="form-check small"><input class="form-check-input" type="checkbox" name="confirm_warnings" value="1" id="cw" required><label class="form-check-label" for="cw">Ich habe die Hinweise geprüft: {{ report.warnings|join('; ') }}</label></div>
+          {% endif %}
+          <div class="d-flex gap-2 mt-2">
+            <button class="btn btn-success btn-sm" data-testid="got-activate">Diese Version aktivieren</button>
+          </div>
+        </form>
+        <form method="POST" action="/admin/got/{{ sel.id }}/loeschen" onsubmit="return confirm('Entwurf löschen?');">{{ csrf_field()|raw }}<button class="btn btn-outline-danger btn-sm">Entwurf löschen</button></form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="lx-card lx-gap">
+      <div class="lx-card-h"><div><h3>Positionen</h3><p>Suche nach Nummer oder Text</p></div>
+        <form method="GET" action="/admin/got" class="d-flex gap-2"><input type="hidden" name="v" value="{{ sel.id }}"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="z. B. 4 oder Impfung"><button class="btn btn-sm btn-outline-secondary">Suchen</button></form>
+      </div>
+      <div class="lx-card-b" style="overflow-x:auto">
+        <table class="lx-table" data-testid="got-items">
+          <thead><tr><th>Nr.</th><th>Leistung</th><th class="r">Einfacher Satz</th></tr></thead>
+          <tbody>
+          {% for it in items %}
+            <tr><td>{{ it.number }}</td><td class="small">{{ it.description }}<div class="text-muted">{{ it.part }}{% if it.section %} · {{ it.section }}{% endif %}</div></td><td class="r text-nowrap">{{ it.base_amount|number_format(2, ',', '.') }} €</td></tr>
+          {% else %}
+            <tr><td colspan="3" class="text-muted">Keine Treffer.</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

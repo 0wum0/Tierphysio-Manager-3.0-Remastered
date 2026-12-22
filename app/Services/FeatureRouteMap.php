@@ -37,6 +37,7 @@ final class FeatureRouteMap
         '/tierhalter'                   => 'owners',
 
         '/connect'                      => 'connect',   // TheraPano Connect (öffentliche Halter-Seite: /connect-freigabe, ungated)
+        '/tierarzt'                     => 'tierarzt_records', // Tierarzt-Bereich (Praxisart tierarzt); Teilmodule zusätzlich im VetController
 
         '/rechnungen'                   => 'invoices',
         '/api/rechnungen'               => 'invoices',

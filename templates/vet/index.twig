@@ -1,0 +1,89 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-0">Tierarzt</h1>
+        <div class="text-muted small">Akte, Impfungen{{ mods.surgery ? ', OP & Narkose' : '' }}{{ mods.lab ? ', Labor & Bildgebung' : '' }}{{ mods.medications ? ', Arzneimittel' : '' }}{{ mods.got_billing ? ', GOT-Abrechnung' : '' }}</div>
+    </div>
+    {% if mods.medications %}<a href="/tierarzt/medikamente" class="btn btn-outline-primary btn-sm">Arzneimittel &amp; Chargen</a>{% endif %}
+</div>
+
+{% if mods.got_billing and not got %}
+<div class="alert alert-warning" data-testid="got-missing">Es ist noch kein GOT-Katalog aktiv. Die GOT-Abrechnung ist gesperrt, bis der Plattform-Betreiber die amtliche Fassung importiert und freigegeben hat.</div>
+{% endif %}
+
+<div class="row g-3">
+    <div class="col-lg-7">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="fw-semibold">Tiere</span>
+                <form method="GET" action="/tierarzt" class="d-flex gap-2"><input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tier oder Halter suchen" data-testid="vet-search"><button class="btn btn-sm btn-outline-secondary">Suchen</button></form>
+            </div>
+            <div class="list-group list-group-flush" data-testid="vet-patients">
+                {% for p in patients %}
+                <a href="/tierarzt/patient/{{ p.id }}" class="list-group-item list-group-item-action d-flex justify-content-between">
+                    <span><strong>{{ p.name }}</strong>{% if p.species %} <span class="text-muted">· {{ p.species }}</span>{% endif %}</span>
+                    <span class="small text-muted">{{ p.owner_first }} {{ p.owner_last }}</span>
+                </a>
+                {% else %}
+                <div class="list-group-item text-muted">Keine Tiere gefunden.</div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header fw-semibold">Letzte Konsultationen</div>
+            <div class="list-group list-group-flush">
+                {% for r in recent %}
+                <a href="/tierarzt/patient/{{ r.patient_id }}#k{{ r.id }}" class="list-group-item list-group-item-action">
+                    <div class="d-flex justify-content-between"><strong>{{ r.patient_name }}</strong><span class="small text-muted">{{ r.visit_at|date('d.m.Y H:i') }}</span></div>
+                    <div class="small">{{ r.diagnosis ?: r.reason }}{% if r.emergency %} <span class="badge bg-danger">Notdienst</span>{% endif %}{% if r.invoice_id %} <span class="badge bg-secondary">abgerechnet</span>{% endif %}</div>
+                </a>
+                {% else %}
+                <div class="list-group-item text-muted">Noch keine Konsultationen.</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        {% if mods.vaccinations %}
+        <div class="card">
+            <div class="card-header fw-semibold">Fällige Impfungen <span class="text-muted small">(überfällig + 30 Tage)</span></div>
+            <div class="list-group list-group-flush" data-testid="vet-due">
+                {% for v in due %}
+                <a href="/tierarzt/patient/{{ v.patient_id }}#impfungen" class="list-group-item list-group-item-action">
+                    <div class="d-flex justify-content-between"><strong>{{ v.patient_name }}</strong>
+                        <span class="badge {{ v.next_due < 'now'|date('Y-m-d') ? 'bg-danger' : 'bg-warning text-dark' }}">{{ v.next_due|date('d.m.Y') }}</span></div>
+                    <div class="small text-muted">{{ v.vaccine }} · {{ v.owner_first }} {{ v.owner_last }}</div>
+                </a>
+                {% else %}
+                <div class="list-group-item text-muted">Keine fälligen Impfungen.</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if mods.medications %}
+        <div class="card mt-3">
+            <div class="card-header fw-semibold">Chargen mit Ablauf in 60 Tagen</div>
+            <div class="list-group list-group-flush">
+                {% for b in expiring %}
+                <div class="list-group-item d-flex justify-content-between"><span>{{ b.name }} <span class="text-muted small">Ch. {{ b.batch_no }}</span></span><span class="badge {{ b.expires_on < 'now'|date('Y-m-d') ? 'bg-danger' : 'bg-warning text-dark' }}">{{ b.expires_on|date('d.m.Y') }}</span></div>
+                {% else %}
+                <div class="list-group-item text-muted">Keine.</div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {% if got %}
+        <div class="card mt-3"><div class="card-body small">
+            <div class="fw-semibold">GOT-Katalog aktiv</div>
+            <div class="text-muted">{{ got.fundstelle }} · {{ got.stand }}</div>
+        </div></div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

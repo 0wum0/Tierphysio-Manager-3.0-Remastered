@@ -507,7 +507,7 @@
                 {# Kostenloser Connect-Partner: nur Connect (Praxis-Module sind nicht gebucht und serverseitig gesperrt) #}
                 {% set _connect_only = (practice_type ?? '') == 'connect_partner' %}
                 {% if not _connect_only %}
-                <li class="nav-title"><span>{% if is_trainer ?? false %}Hundeschule{% else %}Tierphysio{% endif %}</span></li>
+                <li class="nav-title"><span>{% if is_trainer ?? false %}Hundeschule{% elseif (practice_type ?? '') == 'tierarzt' %}Tierarztpraxis{% else %}Tierphysio{% endif %}</span></li>
 
                 {% if (is_trainer ?? false) and (features.dogschool_dashboard ?? false) %}
                 <li class="{{ (is_active('/hundeschule') == 'active' and is_active('/hundeschule/') != 'active') or is_active('/dashboard') == 'active' ? 'active' : '' }}">
@@ -661,6 +661,24 @@
 
                 {% endif %}
                 {% endif %}{# /_connect_only #}
+
+                {% if (practice_type ?? '') == 'tierarzt' and (features.tierarzt_records ?? false) %}
+                <li class="nav-title"><span>Tierarzt</span></li>
+                <li class="{{ is_active('/tierarzt') == 'active' and is_active('/tierarzt/medikamente') != 'active' ? 'active' : '' }}">
+                    <a href="/tierarzt" data-filter-tags="tierarzt akte konsultation impfung op narkose labor got">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#activity"></use></svg>
+                        <span class="nav-link-text">Tierärztliche Akte</span>
+                    </a>
+                </li>
+                {% if features.tierarzt_medications ?? false %}
+                <li class="{{ is_active('/tierarzt/medikamente') == 'active' ? 'active' : '' }}">
+                    <a href="/tierarzt/medikamente" data-filter-tags="arzneimittel medikamente chargen bestand">
+                        <svg class="sa-icon"><use href="/themes/smart-tierphysio/icons/sprite.svg#package"></use></svg>
+                        <span class="nav-link-text">Arzneimittel &amp; Chargen</span>
+                    </a>
+                </li>
+                {% endif %}
+                {% endif %}
 
                 {% if features.connect ?? false %}
                 <li class="nav-title"><span>Netzwerk</span></li>

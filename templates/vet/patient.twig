@@ -1,0 +1,261 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+{% set kinds = {'labor': 'Labor', 'roentgen': 'Röntgen', 'ultraschall': 'Ultraschall', 'sonstiges': 'Sonstiges'} %}
+<style>
+.vet-tabs{display:flex;gap:.25rem;flex-wrap:wrap;border-bottom:1px solid var(--bs-border-color,#dee2e6);margin-bottom:1rem}
+.vet-tabs button{border:0;background:none;padding:.5rem .9rem;border-bottom:2px solid transparent;color:inherit;opacity:.75}
+.vet-tabs button.on{border-bottom-color:var(--bs-primary,#6366f1);opacity:1;font-weight:600}
+.vet-pane{display:none}.vet-pane.on{display:block}
+.vet-entry{border-left:3px solid var(--bs-primary,#6366f1);padding:.25rem 0 .25rem .9rem;margin-bottom:1rem}
+.vet-entry dt{font-weight:600;font-size:.8rem;opacity:.7;margin-top:.35rem}
+.vet-entry dd{margin:0;white-space:pre-line}
+</style>
+
+<div class="mb-3">
+    <a href="/tierarzt" class="text-muted small">← Tierarzt</a>
+    <h1 class="h3 mb-0" data-testid="vet-patient">{{ p.name }}</h1>
+    <div class="text-muted small">{{ p.species ?: 'Tierart fehlt' }}{% if p.breed %} · {{ p.breed }}{% endif %}{% if p.birth_date %} · geb. {{ p.birth_date|date('d.m.Y') }}{% endif %} · Halter: {{ p.owner_first }} {{ p.owner_last }}</div>
+</div>
+
+<div class="vet-tabs" role="tablist">
+    <button type="button" data-tab="akte">Akte ({{ records|length }})</button>
+    {% if mods.vaccinations %}<button type="button" data-tab="impfungen">Impfungen ({{ vaccinations|length }})</button>{% endif %}
+    {% if mods.surgery %}<button type="button" data-tab="op">OP &amp; Narkose ({{ surgeries|length }})</button>{% endif %}
+    {% if mods.lab %}<button type="button" data-tab="labor">Labor &amp; Bildgebung ({{ labs|length }})</button>{% endif %}
+    {% if mods.medications %}<button type="button" data-tab="arznei">Arzneimittel ({{ usages|length }})</button>{% endif %}
+</div>
+
+{# ═════════ Akte ═════════ #}
+<div class="vet-pane" id="pane-akte">
+    <details class="card mb-3" {{ records is empty ? 'open' : '' }}>
+        <summary class="card-header fw-semibold" style="cursor:pointer">+ Neue Konsultation</summary>
+        <div class="card-body">
+            <form method="POST" action="/tierarzt/patient/{{ p.id }}/konsultation" class="row g-2" data-testid="form-record">
+                {{ csrf_field()|raw }}
+                <div class="col-md-4"><label class="form-label small">Datum/Uhrzeit</label><input type="datetime-local" name="visit_at" value="{{ now }}" class="form-control form-control-sm"></div>
+                <div class="col-md-8"><label class="form-label small">Grund der Konsultation</label><input name="reason" class="form-control form-control-sm" maxlength="500"></div>
+                <div class="col-md-6"><label class="form-label small">Anamnese</label><textarea name="anamnesis" rows="2" class="form-control form-control-sm"></textarea></div>
+                <div class="col-md-6"><label class="form-label small">Befund</label><textarea name="findings" rows="2" class="form-control form-control-sm"></textarea></div>
+                <div class="col-md-6"><label class="form-label small">Diagnose</label><textarea name="diagnosis" rows="2" class="form-control form-control-sm"></textarea></div>
+                <div class="col-md-6"><label class="form-label small">Therapie</label><textarea name="therapy" rows="2" class="form-control form-control-sm"></textarea></div>
+                <div class="col-12"><label class="form-label small">Notizen</label><textarea name="notes" rows="1" class="form-control form-control-sm"></textarea></div>
+                <div class="col-12 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <label class="small"><input type="checkbox" name="emergency" value="1"> Im Rahmen des tierärztlichen Notdienstes (Nacht/Wochenende/Feiertag, § 4 GOT)</label>
+                    <button class="btn btn-primary btn-sm">Speichern</button>
+                </div>
+                <div class="col-12 small text-muted">Einträge der Akte werden nicht gelöscht oder überschrieben. Korrekturen erfolgen als „Berichtigung“.</div>
+            </form>
+        </div>
+    </details>
+
+    {% for r in records %}
+    <div class="card mb-3" id="k{{ r.id }}" data-testid="record-{{ r.id }}">
+        <div class="card-header d-flex justify-content-between flex-wrap gap-2">
+            <span><strong>{{ r.visit_at|date('d.m.Y H:i') }}</strong> · {{ r.reason ?: r.diagnosis }}
+                {% if r.emergency %}<span class="badge bg-danger">Notdienst</span>{% endif %}
+                {% if r.corrects_id %}<span class="badge bg-info text-dark">Berichtigung zu #{{ r.corrects_id }}</span>{% endif %}
+                {% if r.invoice_id %}<a class="badge bg-secondary" href="/rechnungen/{{ r.invoice_id }}">Rechnung</a>{% endif %}</span>
+            <span class="small text-muted">#{{ r.id }} · {{ r.user_name }}</span>
+        </div>
+        <div class="card-body">
+            <dl class="vet-entry mb-2">
+                {% for k, l in {'anamnesis': 'Anamnese', 'findings': 'Befund', 'diagnosis': 'Diagnose', 'therapy': 'Therapie', 'notes': 'Notizen'} %}
+                    {% if attribute(r, k) %}<dt>{{ l }}</dt><dd>{{ attribute(r, k) }}</dd>{% endif %}
+                {% endfor %}
+            </dl>
+            <details class="small mb-2"><summary>Berichtigung erfassen</summary>
+                <form method="POST" action="/tierarzt/patient/{{ p.id }}/konsultation" class="row g-2 mt-1">
+                    {{ csrf_field()|raw }}<input type="hidden" name="corrects_id" value="{{ r.id }}"><input type="hidden" name="visit_at" value="{{ r.visit_at|date('Y-m-d\\TH:i') }}">
+                    <div class="col-md-6"><input name="reason" class="form-control form-control-sm" value="{{ r.reason }}" placeholder="Grund"></div>
+                    <div class="col-md-6"><input name="diagnosis" class="form-control form-control-sm" value="{{ r.diagnosis }}" placeholder="Diagnose"></div>
+                    <div class="col-12"><textarea name="notes" rows="1" class="form-control form-control-sm" placeholder="Was wird berichtigt?"></textarea></div>
+                    <div class="col-12"><button class="btn btn-outline-secondary btn-sm">Berichtigung speichern</button></div>
+                </form>
+            </details>
+
+            {% if mods.got_billing %}
+            <div class="border rounded p-2" data-testid="got-{{ r.id }}">
+                <div class="fw-semibold small mb-1">GOT-Abrechnung</div>
+                {% if r.got is not empty %}
+                <table class="table table-sm small mb-2">
+                    <thead><tr><th>Nr.</th><th>Leistung</th><th class="text-end">Satz</th><th class="text-end">Faktor</th><th class="text-end">Anz.</th><th class="text-end">Betrag</th><th></th></tr></thead>
+                    <tbody>
+                    {% for g in r.got %}
+                        <tr><td>{{ g.got_number }}</td><td>{{ g.description }}{% if g.mode != 'regular' %} <span class="badge bg-light text-dark">{{ g.mode == 'notdienst' ? 'Notdienst' : '§ 5' }}</span>{% endif %}{% if g.reason %}<div class="text-muted">{{ g.reason }}</div>{% endif %}</td>
+                            <td class="text-end">{{ (g.base_amount)|number_format(2, ',', '.') }}</td><td class="text-end">{{ g.factor|number_format(2, ',', '') }}</td><td class="text-end">{{ g.quantity|number_format(0) }}</td><td class="text-end">{{ (g.amount)|number_format(2, ',', '.') }} €</td>
+                            <td class="text-end">{% if not r.invoice_id %}<form method="POST" action="/tierarzt/konsultation/{{ r.id }}/got/{{ g.id }}/loeschen">{{ csrf_field()|raw }}<button class="btn btn-link btn-sm p-0 text-danger" title="Entfernen">×</button></form>{% endif %}</td></tr>
+                    {% endfor %}
+                    {% if r.emergency %}
+                        <tr><td></td><td>Notdienstgebühr (§ 4 Abs. 1 Satz 2 GOT){% if r.emergency_fee_waived %} <span class="text-muted">– nicht berechnet: {{ r.emergency_waive_reason }}</span>{% endif %}</td><td colspan="3"></td><td class="text-end">{{ r.emergency_fee_waived ? '–' : '50,00 €' }}</td><td></td></tr>
+                    {% endif %}
+                    <tr class="fw-semibold"><td colspan="5">Summe netto</td><td class="text-end" data-testid="got-sum-{{ r.id }}">{{ (r.got_sum + (r.emergency and not r.emergency_fee_waived ? 50 : 0))|number_format(2, ',', '.') }} €</td><td></td></tr>
+                    </tbody>
+                </table>
+                {% endif %}
+                {% if r.invoice_id %}
+                    <div class="small text-muted">Abgerechnet – Positionen sind festgeschrieben.</div>
+                {% elseif not got %}
+                    <div class="small text-warning">Kein aktiver GOT-Katalog – Abrechnung gesperrt.</div>
+                {% else %}
+                <form method="POST" action="/tierarzt/konsultation/{{ r.id }}/got" class="row g-2 align-items-end got-form">
+                    {{ csrf_field()|raw }}
+                    <div class="col-md-5 position-relative"><label class="form-label small mb-0">GOT-Nr. oder Suchbegriff</label>
+                        <input name="got_number" class="form-control form-control-sm got-q" autocomplete="off" required placeholder="z. B. 4 oder Untersuchung">
+                        <div class="got-hits list-group position-absolute w-100 shadow-sm" style="z-index:20;max-height:260px;overflow:auto"></div>
+                        <div class="small text-muted got-pick"></div></div>
+                    <div class="col-md-2"><label class="form-label small mb-0">Art</label><select name="mode" class="form-select form-select-sm">{% for k, l in got_modes %}{% if k != 'notdienst' or r.emergency %}<option value="{{ k }}" {{ r.emergency and k == 'notdienst' ? 'selected' : '' }}>{{ l }}</option>{% endif %}{% endfor %}</select></div>
+                    <div class="col-md-1"><label class="form-label small mb-0">Faktor</label><input name="factor" value="{{ r.emergency ? '2' : '1' }}" class="form-control form-control-sm" inputmode="decimal"></div>
+                    <div class="col-md-1"><label class="form-label small mb-0">Anz.</label><input name="quantity" value="1" class="form-control form-control-sm" inputmode="decimal"></div>
+                    <div class="col-md-3"><button class="btn btn-sm btn-outline-primary w-100">Position hinzufügen</button></div>
+                    <div class="col-md-8"><input name="reason" class="form-control form-control-sm" placeholder="Begründung (bei Vereinbarung nach § 5 Pflicht)"></div>
+                    <div class="col-md-4 small"><label><input type="checkbox" name="agreement" value="1"> Vereinbarung in Textform vor der Leistung getroffen (§ 5)</label></div>
+                </form>
+                <div class="d-flex flex-wrap gap-2 mt-2">
+                    {% if r.emergency %}
+                    <form method="POST" action="/tierarzt/konsultation/{{ r.id }}/notdienstgebuehr" class="d-flex gap-1">
+                        {{ csrf_field()|raw }}
+                        {% if r.emergency_fee_waived %}<input type="hidden" name="waive" value="0"><button class="btn btn-sm btn-outline-secondary">Notdienstgebühr wieder berechnen</button>
+                        {% else %}<input type="hidden" name="waive" value="1"><input name="reason" class="form-control form-control-sm" placeholder="Begründung (§ 4 Abs. 3)"><button class="btn btn-sm btn-outline-secondary text-nowrap">Nicht berechnen</button>{% endif %}
+                    </form>
+                    {% endif %}
+                    {% if r.got is not empty %}
+                    <form method="POST" action="/tierarzt/konsultation/{{ r.id }}/rechnung" onsubmit="return confirm('Rechnungsentwurf aus den GOT-Positionen erstellen? Danach sind die Positionen festgeschrieben.');">
+                        {{ csrf_field()|raw }}<button class="btn btn-sm btn-success" data-testid="got-invoice-{{ r.id }}">Rechnungsentwurf erstellen</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{# ═════════ Impfungen ═════════ #}
+{% if mods.vaccinations %}
+<div class="vet-pane" id="pane-impfungen">
+    <div class="card mb-3"><div class="card-header fw-semibold">Impfung eintragen</div><div class="card-body">
+        <form method="POST" action="/tierarzt/patient/{{ p.id }}/impfung" class="row g-2" data-testid="form-vacc">
+            {{ csrf_field()|raw }}
+            <div class="col-md-3"><label class="form-label small">Datum</label><input type="date" name="vaccinated_on" value="{{ today }}" class="form-control form-control-sm"></div>
+            <div class="col-md-5"><label class="form-label small">Impfstoff</label><input name="vaccine" class="form-control form-control-sm" required></div>
+            <div class="col-md-4"><label class="form-label small">Hersteller</label><input name="manufacturer" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small">Charge</label><input name="batch_no" class="form-control form-control-sm"></div>
+            <div class="col-md-5"><label class="form-label small">Gegen</label><input name="diseases" class="form-control form-control-sm" placeholder="z. B. Tollwut"></div>
+            <div class="col-md-4"><label class="form-label small">Nächste Fälligkeit</label><input type="date" name="next_due" class="form-control form-control-sm"></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Eintragen</button></div>
+        </form>
+    </div></div>
+    <div class="card"><div class="table-responsive"><table class="table table-sm mb-0" data-testid="vacc-list">
+        <thead><tr><th>Datum</th><th>Impfstoff</th><th>Gegen</th><th>Charge</th><th>Fällig</th></tr></thead>
+        <tbody>{% for v in vaccinations %}<tr><td>{{ v.vaccinated_on|date('d.m.Y') }}</td><td>{{ v.vaccine }}<div class="small text-muted">{{ v.manufacturer }}</div></td><td>{{ v.diseases }}</td><td>{{ v.batch_no }}</td><td>{{ v.next_due ? v.next_due|date('d.m.Y') : '–' }}</td></tr>{% else %}<tr><td colspan="5" class="text-muted">Keine Impfungen.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
+{% endif %}
+
+{# ═════════ OP & Narkose ═════════ #}
+{% if mods.surgery %}
+<div class="vet-pane" id="pane-op">
+    <details class="card mb-3" {{ surgeries is empty ? 'open' : '' }}><summary class="card-header fw-semibold" style="cursor:pointer">+ OP-/Narkoseprotokoll</summary><div class="card-body">
+        <form method="POST" action="/tierarzt/patient/{{ p.id }}/op" class="row g-2" data-testid="form-op">
+            {{ csrf_field()|raw }}
+            <div class="col-md-3"><label class="form-label small">Datum</label><input type="date" name="surgery_on" value="{{ today }}" class="form-control form-control-sm"></div>
+            <div class="col-md-6"><label class="form-label small">Eingriff</label><input name="procedure_name" class="form-control form-control-sm" required></div>
+            <div class="col-md-3"><label class="form-label small">ASA-Klasse</label><select name="asa_class" class="form-select form-select-sm"><option value="">–</option>{% for a in ['I','II','III','IV','V','E'] %}<option>{{ a }}</option>{% endfor %}</select></div>
+            <div class="col-md-3"><label class="form-label small">Operateur/in</label><input name="surgeon" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small">Narkose</label><input name="anesthetist" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small">Beginn</label><input type="time" name="start_time" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small">Ende</label><input type="time" name="end_time" class="form-control form-control-sm"></div>
+            <div class="col-md-4"><label class="form-label small">Prämedikation</label><textarea name="premedication" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-md-4"><label class="form-label small">Einleitung</label><textarea name="induction" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-md-4"><label class="form-label small">Erhaltung</label><textarea name="maintenance" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-md-6"><label class="form-label small">Überwachung</label><textarea name="monitoring" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-md-6"><label class="form-label small">Komplikationen</label><textarea name="complications" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Speichern</button></div>
+        </form>
+    </div></details>
+    {% for s in surgeries %}
+    <div class="card mb-2"><div class="card-body">
+        <div class="d-flex justify-content-between"><strong>{{ s.procedure_name }}</strong><span class="small text-muted">{{ s.surgery_on|date('d.m.Y') }}{% if s.start_time %} · {{ s.start_time|slice(0,5) }}–{{ s.end_time ? s.end_time|slice(0,5) : '?' }}{% endif %}{% if s.asa_class %} · ASA {{ s.asa_class }}{% endif %}</span></div>
+        <dl class="vet-entry mt-2 mb-0">
+        {% for k, l in {'surgeon': 'Operateur/in', 'anesthetist': 'Narkose', 'premedication': 'Prämedikation', 'induction': 'Einleitung', 'maintenance': 'Erhaltung', 'monitoring': 'Überwachung', 'complications': 'Komplikationen'} %}{% if attribute(s, k) %}<dt>{{ l }}</dt><dd>{{ attribute(s, k) }}</dd>{% endif %}{% endfor %}
+        </dl>
+    </div></div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ═════════ Labor ═════════ #}
+{% if mods.lab %}
+<div class="vet-pane" id="pane-labor">
+    <details class="card mb-3" {{ labs is empty ? 'open' : '' }}><summary class="card-header fw-semibold" style="cursor:pointer">+ Befund erfassen</summary><div class="card-body">
+        <form method="POST" action="/tierarzt/patient/{{ p.id }}/labor" class="row g-2" data-testid="form-lab">
+            {{ csrf_field()|raw }}
+            <div class="col-md-3"><label class="form-label small">Datum</label><input type="date" name="result_on" value="{{ today }}" class="form-control form-control-sm"></div>
+            <div class="col-md-3"><label class="form-label small">Art</label><select name="kind" class="form-select form-select-sm">{% for k, l in kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small">Titel</label><input name="title" class="form-control form-control-sm" required placeholder="z. B. Blutbild"></div>
+            <div class="col-12"><table class="table table-sm small mb-1"><thead><tr><th>Parameter</th><th>Wert</th><th>Einheit</th><th>Referenz</th></tr></thead><tbody>
+                {% for i in 1..6 %}<tr><td><input name="v_name[]" class="form-control form-control-sm"></td><td><input name="v_value[]" class="form-control form-control-sm"></td><td><input name="v_unit[]" class="form-control form-control-sm"></td><td><input name="v_ref[]" class="form-control form-control-sm"></td></tr>{% endfor %}
+            </tbody></table></div>
+            <div class="col-12"><label class="form-label small">Beurteilung</label><textarea name="findings" rows="2" class="form-control form-control-sm"></textarea></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Speichern</button></div>
+        </form>
+    </div></details>
+    {% for l in labs %}
+    <div class="card mb-2"><div class="card-body">
+        <div class="d-flex justify-content-between"><strong>{{ l.title }}</strong><span class="small text-muted">{{ kinds[l.kind] ?? l.kind }} · {{ l.result_on|date('d.m.Y') }}</span></div>
+        {% if l.values is not empty %}<table class="table table-sm small mt-2 mb-1"><tbody>{% for v in l.values %}<tr><td>{{ v.name }}</td><td class="fw-semibold">{{ v.value }}</td><td>{{ v.unit }}</td><td class="text-muted">{{ v.ref }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+        {% if l.findings %}<div class="small" style="white-space:pre-line">{{ l.findings }}</div>{% endif %}
+    </div></div>
+    {% endfor %}
+</div>
+{% endif %}
+
+{# ═════════ Arzneimittel ═════════ #}
+{% if mods.medications %}
+<div class="vet-pane" id="pane-arznei">
+    <div class="alert alert-warning small">Entwurf: Diese Dokumentation ist noch nicht als gesetzlicher Arzneimittel-Nachweis (TÄHAV/TAMG) fachlich-rechtlich geprüft.</div>
+    <div class="card mb-3"><div class="card-header fw-semibold">Anwendung / Abgabe dokumentieren</div><div class="card-body">
+        {% if batches is empty %}<div class="text-muted small">Keine verwendbare Charge vorhanden. <a href="/tierarzt/medikamente">Arzneimittel &amp; Chargen</a></div>{% else %}
+        <form method="POST" action="/tierarzt/patient/{{ p.id }}/arzneimittel" class="row g-2" data-testid="form-usage">
+            {{ csrf_field()|raw }}
+            <div class="col-md-5"><label class="form-label small">Arzneimittel / Charge</label><select name="batch_id" class="form-select form-select-sm">{% for b in batches %}<option value="{{ b.id }}">{{ b.name }} · Ch. {{ b.batch_no }}{% if b.expires_on %} · bis {{ b.expires_on|date('m/Y') }}{% endif %} · {{ b.qty_left|number_format(2, ',', '')|trim('0', 'right')|trim(',', 'right') }} {{ b.unit }}</option>{% endfor %}</select></div>
+            <div class="col-md-2"><label class="form-label small">Menge</label><input name="qty" class="form-control form-control-sm" inputmode="decimal" required></div>
+            <div class="col-md-2"><label class="form-label small">Art</label><select name="kind" class="form-select form-select-sm"><option value="anwendung">Anwendung</option><option value="abgabe">Abgabe</option></select></div>
+            <div class="col-md-3"><label class="form-label small">Zeitpunkt</label><input type="datetime-local" name="used_at" value="{{ now }}" class="form-control form-control-sm"></div>
+            <div class="col-md-6"><label class="form-label small">Dosierung</label><input name="dosage" class="form-control form-control-sm"></div>
+            <div class="col-md-6"><label class="form-label small">Wartezeit (Lebensmittel liefernde Tiere)</label><input name="withdrawal" class="form-control form-control-sm"></div>
+            <div class="col-12"><button class="btn btn-primary btn-sm">Dokumentieren</button></div>
+        </form>{% endif %}
+    </div></div>
+    <div class="card"><div class="table-responsive"><table class="table table-sm mb-0" data-testid="usage-list">
+        <thead><tr><th>Zeitpunkt</th><th>Arzneimittel</th><th>Charge</th><th>Menge</th><th>Art</th><th>Dosierung</th></tr></thead>
+        <tbody>{% for u in usages %}<tr><td>{{ u.used_at|date('d.m.Y H:i') }}</td><td>{{ u.drug_name }}</td><td>{{ u.batch_no }}</td><td>{{ u.qty|number_format(2, ',', '') }} {{ u.unit }}</td><td>{{ u.kind == 'abgabe' ? 'Abgabe' : 'Anwendung' }}</td><td>{{ u.dosage }}{% if u.withdrawal %}<div class="small text-muted">Wartezeit: {{ u.withdrawal }}</div>{% endif %}</td></tr>{% else %}<tr><td colspan="6" class="text-muted">Noch nichts dokumentiert.</td></tr>{% endfor %}</tbody>
+    </table></div></div>
+</div>
+{% endif %}
+
+<script>
+(function(){
+  var btns=document.querySelectorAll('.vet-tabs button');
+  function show(t){var ok=false;btns.forEach(function(b){var on=b.dataset.tab===t;b.classList.toggle('on',on);ok=ok||on;});
+    document.querySelectorAll('.vet-pane').forEach(function(p){p.classList.toggle('on',p.id==='pane-'+t);});return ok;}
+  btns.forEach(function(b){b.addEventListener('click',function(){show(b.dataset.tab);history.replaceState(null,'','#'+b.dataset.tab);});});
+  function fromHash(){var h=location.hash.replace('#','');
+    if(!h||!show(h)){show('akte');var el=h&&document.getElementById(h);if(el)setTimeout(function(){el.scrollIntoView({block:'start'});},50);}}
+  fromHash();window.addEventListener('hashchange',fromHash);
+  /* GOT-Suche */
+  document.querySelectorAll('.got-form').forEach(function(f){
+    var q=f.querySelector('.got-q'),hits=f.querySelector('.got-hits'),pick=f.querySelector('.got-pick'),timer;
+    function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+    q.addEventListener('input',function(){clearTimeout(timer);var v=q.value.trim();if(v.length<1){hits.innerHTML='';return;}
+      timer=setTimeout(function(){fetch('/tierarzt/got/suche?q='+encodeURIComponent(v),{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+        hits.innerHTML=(d.items||[]).map(function(it){return '<button type="button" class="list-group-item list-group-item-action small" data-n="'+it.number+'" data-d="'+esc(it.description)+'" data-a="'+it.base_amount+'"><b>'+it.number+'</b> '+esc(it.description)+' <span class="text-muted">'+Number(it.base_amount).toFixed(2).replace('.',',')+' €</span></button>';}).join('');
+      });},200);});
+    hits.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;q.value=b.dataset.n;pick.textContent=b.dataset.d+' – einfacher Satz '+Number(b.dataset.a).toFixed(2).replace('.',',')+' €';hits.innerHTML='';});
+  });
+})();
+</script>
+{% endblock %}

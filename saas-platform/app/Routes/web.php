@@ -90,6 +90,10 @@ $router->post('/admin/tenants/fix-storage',     [TenantController::class, 'fixSt
 $router->get('/admin/tenants/{id}/health-api',  [TenantController::class, 'healthApi']);
 $router->get('/admin/tenants/{id}/activity',    [TenantController::class, 'activityLog']);
 $router->post('/admin/tenants/{id}/features',   [TenantController::class, 'setFeature']);
+$router->get('/admin/got',                          [\Saas\Controllers\GotCatalogController::class, 'index']);
+$router->post('/admin/got/import',                  [\Saas\Controllers\GotCatalogController::class, 'import']);
+$router->post('/admin/got/{id}/aktivieren',         [\Saas\Controllers\GotCatalogController::class, 'activate']);
+$router->post('/admin/got/{id}/loeschen',           [\Saas\Controllers\GotCatalogController::class, 'deleteDraft']);
 $router->get('/admin/datenbank',                     [\Saas\Controllers\SchemaStatusController::class, 'index']);
 $router->post('/admin/datenbank/alle-migrieren',     [\Saas\Controllers\SchemaStatusController::class, 'migrateAll']);
 $router->post('/admin/datenbank/{id}/migrieren',     [\Saas\Controllers\SchemaStatusController::class, 'migrate']);

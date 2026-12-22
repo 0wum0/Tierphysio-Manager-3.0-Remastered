@@ -593,6 +593,23 @@ $router->post('/connect/fall/{id}/abschliessen',      [\App\Controllers\ConnectC
 $router->get('/connect-freigabe/{token}',             [\App\Controllers\ConnectController::class, 'ownerShow']);
 $router->post('/connect-freigabe/{token}',            [\App\Controllers\ConnectController::class, 'ownerDecide']);
 
+/* ── Tierarzt-Bereich (Masterplan Phase 5) – Gate '/tierarzt' → tierarzt_records (FeatureRouteMap), Teilmodule zusätzlich im Controller ── */
+$router->get('/tierarzt',                                          [\App\Controllers\VetController::class, 'index'],            ['auth']);
+$router->get('/tierarzt/patient/{id}',                             [\App\Controllers\VetController::class, 'patient'],          ['auth']);
+$router->post('/tierarzt/patient/{id}/konsultation',               [\App\Controllers\VetController::class, 'storeRecord'],      ['auth']);
+$router->post('/tierarzt/patient/{id}/impfung',                    [\App\Controllers\VetController::class, 'storeVaccination'], ['auth']);
+$router->post('/tierarzt/patient/{id}/op',                         [\App\Controllers\VetController::class, 'storeSurgery'],     ['auth']);
+$router->post('/tierarzt/patient/{id}/labor',                      [\App\Controllers\VetController::class, 'storeLab'],         ['auth']);
+$router->post('/tierarzt/patient/{id}/arzneimittel',               [\App\Controllers\VetController::class, 'storeUsage'],       ['auth']);
+$router->get('/tierarzt/medikamente',                              [\App\Controllers\VetController::class, 'drugs'],            ['auth']);
+$router->post('/tierarzt/medikamente',                             [\App\Controllers\VetController::class, 'storeDrug'],        ['auth']);
+$router->post('/tierarzt/medikamente/{id}/charge',                 [\App\Controllers\VetController::class, 'storeBatch'],       ['auth']);
+$router->get('/tierarzt/got/suche',                                [\App\Controllers\VetController::class, 'gotSearch'],        ['auth']);
+$router->post('/tierarzt/konsultation/{id}/got',                   [\App\Controllers\VetController::class, 'addGot'],           ['auth']);
+$router->post('/tierarzt/konsultation/{id}/got/{pos}/loeschen',    [\App\Controllers\VetController::class, 'deleteGot'],        ['auth']);
+$router->post('/tierarzt/konsultation/{id}/notdienstgebuehr',      [\App\Controllers\VetController::class, 'emergencyFee'],     ['auth']);
+$router->post('/tierarzt/konsultation/{id}/rechnung',              [\App\Controllers\VetController::class, 'invoice'],          ['auth']);
+
 $router->get('/ausgaben',                 [ExpenseController::class, 'index'],          ['auth']);
 $router->get('/ausgaben/neu',             [ExpenseController::class, 'create'],         ['auth']);
 $router->post('/ausgaben',                [ExpenseController::class, 'store'],          ['auth']);

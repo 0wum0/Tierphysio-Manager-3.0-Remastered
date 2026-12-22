@@ -295,6 +295,12 @@
             {% endif %}
             {# ── Ende Hundeschul-Sektion ── #}
 
+            {% if (practice_type ?? '') == 'tierarzt' and (features.tierarzt_records ?? false) %}
+            <a href="/tierarzt" class="nav-item {{ is_active('/tierarzt') }}">
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                Tierärztliche Akte
+            </a>
+            {% endif %}
             {% if features.connect ?? false %}
             <a href="/connect" class="nav-item {{ is_active('/connect') }}">
                 <svg width="18" height="18" fill="none" viewBox="0 0 24 24">

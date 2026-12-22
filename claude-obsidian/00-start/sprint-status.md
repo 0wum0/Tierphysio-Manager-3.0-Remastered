@@ -119,6 +119,11 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-22 – Masterplan Phase 5: Tierarzt-Module + GOT
+- ✅ GOT-Katalog nur aus gesetze-im-internet.de (1006 Positionen, versioniert, geprüft), SaaS-Admin `/admin/got`.
+- ✅ Tierärztliche Akte, Impfungen, OP/Narkose, Labor, Arzneimittel & Chargen (Entwurf), GOT-Abrechnung mit §§ 2/4/5/7 → Rechnungsentwurf.
+- Tests: GOT 18/18, Tierarzt 45/45, Regression grün. Alles hinter `tierarzt_*` (global AUS). Details: [[12-roadmap/connect-tierarzt-masterplan]].
+
 ## 2026-12-22 – Masterplan Phase 4: TheraPano Connect
 - ✅ Praxen verbinden sich per Einladungscode, legen Fälle je Tier an; Halter gibt per Link frei (oder lehnt ab / widerruft jederzeit).
 - ✅ PDF-Befunde in beide Richtungen, Prüfsumme, Protokoll; Widerruf/Fallabschluss/Verbindungsende sperren alles serverseitig.

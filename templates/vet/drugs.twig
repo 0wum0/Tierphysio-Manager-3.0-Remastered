@@ -1,0 +1,42 @@
+{% extends active_theme_layout ?? 'layouts/base.twig' %}
+
+{% block content %}
+<div class="mb-3">
+    <a href="/tierarzt" class="text-muted small">← Tierarzt</a>
+    <h1 class="h3 mb-0">Arzneimittel &amp; Chargen</h1>
+</div>
+<div class="alert alert-warning small">Entwurf: Bestands- und Chargenführung ist noch nicht als gesetzlicher Nachweis (TÄHAV/TAMG) fachlich-rechtlich geprüft.</div>
+
+<div class="card mb-3"><div class="card-header fw-semibold">Arzneimittel anlegen</div><div class="card-body">
+    <form method="POST" action="/tierarzt/medikamente" class="row g-2" data-testid="form-drug">
+        {{ csrf_field()|raw }}
+        <div class="col-md-4"><input name="name" class="form-control form-control-sm" placeholder="Name" required></div>
+        <div class="col-md-3"><input name="active_ingredient" class="form-control form-control-sm" placeholder="Wirkstoff"></div>
+        <div class="col-md-2"><input name="form" class="form-control form-control-sm" placeholder="Darreichung"></div>
+        <div class="col-md-1"><input name="unit" class="form-control form-control-sm" placeholder="Einheit" value="ml"></div>
+        <div class="col-md-2"><button class="btn btn-primary btn-sm w-100">Anlegen</button></div>
+    </form>
+</div></div>
+
+{% for d in drugs %}
+<div class="card mb-2" data-testid="drug-{{ d.id }}"><div class="card-body">
+    <div class="d-flex justify-content-between flex-wrap gap-2"><div><strong>{{ d.name }}</strong> <span class="text-muted small">{{ d.active_ingredient }}{% if d.form %} · {{ d.form }}{% endif %}</span></div>
+        <span class="badge bg-light text-dark" data-testid="stock-{{ d.id }}">Bestand {{ d.stock|number_format(2, ',', '') }} {{ d.unit }}</span></div>
+    {% if d.batches is not empty %}
+    <table class="table table-sm small mt-2 mb-2"><thead><tr><th>Charge</th><th>Verfall</th><th class="text-end">Eingang</th><th class="text-end">Rest</th></tr></thead><tbody>
+        {% for b in d.batches %}<tr class="{{ b.expires_on and b.expires_on < today ? 'text-danger' : '' }}"><td>{{ b.batch_no }}</td><td>{{ b.expires_on ? b.expires_on|date('d.m.Y') : '–' }}{% if b.expires_on and b.expires_on < today %} (abgelaufen){% endif %}</td><td class="text-end">{{ b.qty_received|number_format(2, ',', '') }}</td><td class="text-end">{{ b.qty_left|number_format(2, ',', '') }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% endif %}
+    <form method="POST" action="/tierarzt/medikamente/{{ d.id }}/charge" class="row g-2">
+        {{ csrf_field()|raw }}
+        <div class="col-md-3"><input name="batch_no" class="form-control form-control-sm" placeholder="Chargennummer" required></div>
+        <div class="col-md-3"><input type="date" name="expires_on" class="form-control form-control-sm" title="Verfallsdatum"></div>
+        <div class="col-md-2"><input name="qty" class="form-control form-control-sm" placeholder="Menge" inputmode="decimal" required></div>
+        <div class="col-md-2"><input type="date" name="received_on" class="form-control form-control-sm" title="Eingang"></div>
+        <div class="col-md-2"><button class="btn btn-outline-primary btn-sm w-100">Charge einbuchen</button></div>
+    </form>
+</div></div>
+{% else %}
+<div class="text-muted">Noch keine Arzneimittel angelegt.</div>
+{% endfor %}
+{% endblock %}
