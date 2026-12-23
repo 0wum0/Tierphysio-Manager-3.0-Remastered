@@ -1,6 +1,29 @@
 {% extends 'layouts/base.twig' %}
 {% set active_nav = 'plans' %}
 
+{% block styles %}
+<style>
+/* Schmale Bildschirme: jeder Tarif als Karte statt breiter Tabelle, Knöpfe mit Text. */
+@media (max-width: 991.98px) {
+    .plans-table, .plans-table tbody, .plans-table tr, .plans-table td { display: block; width: 100%; }
+    .plans-table thead { display: none; }
+    .plans-table tr { border: 1px solid rgba(100,116,139,.3); border-radius: 14px; margin: 0 0 .9rem; padding: .35rem 0; }
+    .plans-table td { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border: 0 !important; padding: .35rem 1rem !important; text-align: right; }
+    .plans-table td[data-label]::before { content: attr(data-label); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #64748b; text-align: left; flex-shrink: 0; }
+    .plans-table td.plan-name, .plans-table td.plan-features, .plans-table td.plan-actions { display: block; text-align: left; }
+    .plans-table td.plan-name { font-size: 1.05rem; }
+    .plans-table .plan-actions .d-flex > * { flex: 1 1 0; }
+    .plans-table .plan-actions .btn { width: 100%; padding: .6rem .5rem; }
+    .plans-table details summary { cursor: pointer; font-weight: 600; font-size: .85rem; padding: .35rem 0; }
+    .plans-wrap { padding: .75rem .75rem 0; }
+    #freischaltung .card-header { flex-direction: column; align-items: flex-start !important; gap: .25rem; }
+}
+@media (min-width: 992px) {
+    .plans-table .btn-text, .plans-table details > summary { display: none; }
+}
+</style>
+{% endblock %}
+
 {% block content %}
 <div class="d-flex align-items-center justify-content-between mb-4">
     <h5 class="mb-0 fw-semibold">Abo-Pläne</h5>
@@ -43,8 +66,8 @@
     <div class="card-header px-4 py-3">
         <span class="fw-semibold">Abo-Pläne</span>
     </div>
-    <div class="table-responsive">
-        <table class="table mb-0">
+    <div class="table-responsive plans-wrap">
+        <table class="table mb-0 plans-table">
             <thead>
                 <tr>
                     <th class="px-4">Plan</th>
@@ -61,22 +84,22 @@
                 {% for plan in plans %}
                 {% set features = (plan.features is defined and plan.features) ? plan.features|json_decode : [] %}
                 <tr>
-                    <td class="px-4">
+                    <td class="px-4 plan-name">
                         <div class="fw-semibold">{{ plan.name }}</div>
                         <div style="font-size:.75rem;color:#64748b;">{{ plan.slug }}</div>
                         {% if plan.practice_type is defined and plan.practice_type %}<span class="badge bg-info-subtle text-info-emphasis" style="font-size:.65rem">{{ plan.practice_type == 'tierarzt' ? 'Tierarzt' : 'Connect-Partner' }}</span>{% endif %}
                         {% if plan.enforce_user_limit is defined and plan.enforce_user_limit %}<span class="badge bg-warning-subtle text-warning-emphasis" style="font-size:.65rem">max. {{ plan.max_users }} Benutzer verbindlich</span>{% endif %}
                     </td>
-                    <td class="fw-medium">{{ plan.price_month|number_format(2,',','.') }} €</td>
-                    <td class="fw-medium">{{ plan.price_year|number_format(2,',','.') }} €</td>
-                    <td style="font-size:.8rem;">
+                    <td class="fw-medium" data-label="Preis / Monat">{{ plan.price_month|number_format(2,',','.') }} €</td>
+                    <td class="fw-medium" data-label="Preis / Jahr">{{ plan.price_year|number_format(2,',','.') }} €</td>
+                    <td style="font-size:.8rem;" data-label="Testphase">
                         {% if plan.trial_days is defined and plan.trial_days > 0 %}
                             <span class="badge bg-info bg-opacity-25 text-info">{{ plan.trial_days }}d</span>
                         {% else %}
                             <span class="text-secondary">–</span>
                         {% endif %}
                     </td>
-                    <td>
+                    <td data-label="Kunden">
                         {% set limit = plan.max_subscribers is defined ? plan.max_subscribers|default(99999999) : 99999999 %}
                         {% set cnt = subscriber_counts[plan.id] is defined ? subscriber_counts[plan.id] : 0 %}
                         {% if limit >= 99999999 %}
@@ -94,14 +117,17 @@
                             </div>
                         {% endif %}
                     </td>
-                    <td>
+                    <td class="plan-features">
+                        <details class="plan-details">
+                        <summary>Funktionen anzeigen ({{ features|length }})</summary>
                         <div class="d-flex flex-wrap gap-1">
                             {% for f in features %}
                             <span class="badge bg-primary bg-opacity-25 text-primary" style="font-size:.7rem;" title="{{ f }}">{{ f|feature_label }}</span>
                             {% endfor %}
                         </div>
+                        </details>
                     </td>
-                    <td>
+                    <td data-label="Status"><span>
                         {% if plan.is_active %}
                             <span class="badge badge-active">Aktiv</span>
                         {% else %}
@@ -109,18 +135,18 @@
                         {% endif %}
                         {% if plan.is_public is defined and not plan.is_public %}
                             <span class="badge bg-secondary ms-1" title="Nicht öffentlich">intern</span>
-                        {% endif %}
+                        {% endif %}</span>
                     </td>
-                    <td>
-                        <div class="d-flex gap-1">
+                    <td class="plan-actions">
+                        <div class="d-flex gap-2">
                             <a href="/admin/plans/{{ plan.id }}/edit" class="btn btn-sm btn-outline-secondary">
-                                <i class="bi bi-pencil"></i>
+                                <i class="bi bi-pencil"></i><span class="btn-text ms-2">Bearbeiten</span>
                             </a>
                             <form method="POST" action="/admin/plans/{{ plan.id }}/toggle" class="d-inline">
                                 {{ csrf_field()|raw }}
                                 <button type="submit" class="btn btn-sm {{ plan.is_active ? 'btn-outline-warning' : 'btn-outline-success' }}"
                                         title="{{ plan.is_active ? 'Deaktivieren' : 'Aktivieren' }}">
-                                    <i class="bi bi-{{ plan.is_active ? 'pause' : 'play' }}"></i>
+                                    <i class="bi bi-{{ plan.is_active ? 'pause' : 'play' }}"></i><span class="btn-text ms-2">{{ plan.is_active ? 'Deaktivieren' : 'Aktivieren' }}</span>
                                 </button>
                             </form>
                         </div>
@@ -131,4 +157,10 @@
         </table>
     </div>
 </div>
+<script>
+/* Am PC sind die Funktionen immer sichtbar, auf dem Handy eingeklappt. */
+if (window.matchMedia('(min-width: 992px)').matches) {
+    document.querySelectorAll('.plan-details').forEach(function (d) { d.open = true; });
+}
+</script>
 {% endblock %}

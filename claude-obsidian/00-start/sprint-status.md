@@ -119,6 +119,9 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-23 – SaaS-Admin: Abo-Pläne hochkant bedienbar
+- Unter 992 px wird jeder Tarif als Karte gezeigt (Funktionen eingeklappt, Knöpfe „Bearbeiten“/„Aktivieren“ mit Text). PC-Ansicht unverändert. Geprüft bei 412 px; bei 320 px ragt das allgemeine Admin-Layout weiterhin über den Rand (nicht Teil dieser Änderung).
+
 ## 2026-12-23 – Bugfix: kostenlose Connect-Partner-Anmeldung
 - Der 0-€-Tarif `connect_partner` hätte bei aktivem Stripe in die Kasse geführt und eine 14-Tage-Testphase bekommen (samt „Testphase abgelaufen“-Mails). Jetzt: keine Zahlarten, Status sofort `active`, keine Testphase (`PracticeTypeService::isFreePartnerPlan`). Lokal mit echter Registrierung geprüft (Stripe lokal nicht aktiv).
 
