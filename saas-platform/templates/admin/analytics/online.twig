@@ -1,0 +1,80 @@
+{% extends 'layouts/base.twig' %}
+{% import 'admin/analytics/_lx.twig' as lx %}
+
+{% block styles %}
+<style>
+.on-row { display: flex; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--lx-line); color: inherit; text-decoration: none; }
+.on-row:last-child { border-bottom: 0; }
+.on-dot { width: .65rem; height: .65rem; border-radius: 50%; background: #94a3b8; flex-shrink: 0; }
+.on-dot.on { background: #22c55e; box-shadow: 0 0 0 4px rgba(34,197,94,.18); }
+.on-main { flex: 1; min-width: 0; }
+.on-name { font-weight: 700; color: var(--lx-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.on-sub { font-size: .78rem; color: var(--lx-muted); }
+.on-when { text-align: right; font-size: .82rem; flex-shrink: 0; max-width: 46%; }
+.on-day { font-weight: 800; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--lx-muted); margin: .9rem 0 .1rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="lx-hero">
+  <div class="lx-eyebrow">Plattform-Analyse</div>
+  <h1 class="lx-title">Wer war online</h1>
+  <p class="lx-sub">Praxen und Hundeschulen, Web und App. Tierhalter zählen hier nicht mit.</p>
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <span class="lx-chip ok" data-testid="now-count"><i class="bi bi-circle-fill"></i>{{ o.now_count }} gerade online</span>
+    <span class="lx-chip"><i class="bi bi-calendar-day"></i>{{ o.today }} heute aktiv</span>
+    <a class="lx-chip text-decoration-none" href="/admin/online{{ o.selected ? '?kunde=' ~ o.selected.id }}"><i class="bi bi-arrow-clockwise"></i>Stand {{ o.stand }} Uhr</a>
+  </div>
+</section>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="lx-card">
+      <div class="lx-card-h"><div><h3>Zuletzt online</h3><p>Antippen zeigt den Verlauf dieses Kunden</p></div></div>
+      <div class="lx-card-b" data-testid="online-list">
+        {% for r in o.rows %}
+          <a class="on-row" href="/admin/online?kunde={{ r.id }}#verlauf">
+            <span class="on-dot {{ r.online ? 'on' }}"></span>
+            <span class="on-main">
+              <div class="on-name">{{ r.name }}</div>
+              <div class="on-sub">{{ lx.typ(r.type) }}{% if r.week %} · an {{ r.week }} von 7 Tagen{% endif %}</div>
+            </span>
+            <span class="on-when">
+              {% if r.online %}<strong class="text-success">jetzt online</strong><div class="on-sub">{{ r.channel }}</div>
+              {% elseif r.last_label %}{{ r.last_label }}<div class="on-sub">{{ r.channel }}</div>
+              {% else %}<span class="text-muted">noch nicht erfasst</span>{% endif %}
+            </span>
+          </a>
+        {% else %}
+          <p class="text-muted mb-0">Noch keine Kunden.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6" id="verlauf">
+    <div class="lx-card">
+      <div class="lx-card-h">
+        <div><h3>Verlauf{% if o.selected %}: {{ o.selected.name }}{% endif %}</h3><p>Letzte {{ o.days }} Tage · neue Sitzung nach 15 Minuten Pause</p></div>
+        {% if o.selected %}<a class="lx-link" href="/admin/online#verlauf">Alle zeigen</a>{% endif %}
+      </div>
+      <div class="lx-card-b" data-testid="online-history">
+        {% for day, list in o.history %}
+          <div class="on-day">{{ day }}</div>
+          {% for s in list %}
+            <div class="on-row">
+              <span class="on-main">
+                <div class="on-name">{{ o.selected ? s.from ~ ' – ' ~ s.to ~ ' Uhr' : s.name }}</div>
+                <div class="on-sub">{% if not o.selected %}{{ s.from }} – {{ s.to }} Uhr · {% endif %}{{ s.channel }}</div>
+              </span>
+              <span class="on-when">{{ s.duration }}</span>
+            </div>
+          {% endfor %}
+        {% else %}
+          <p class="text-muted mb-0">Noch keine Sitzungen erfasst. Die Aufzeichnung beginnt mit dem nächsten Zugriff.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -21,6 +21,12 @@ Zwei neue Seiten im SaaS-Admin unter **Analyse** plus „Plattform-Puls" auf dem
 - `user_hash` = erste 16 Zeichen von HMAC-SHA256(APP_KEY, Präfix|Rolle|ID) – pseudonym, keine IP, keine Inhalte
 - Aufbewahrung: Zeilen älter als 13 Monate werden zufällig (1/2000 Anfragen) gelöscht
 
+## Wer war online (`/admin/online`, seit 2026-12-23)
+- Zentrale Tabelle `platform_usage_sessions (tenant_prefix, channel, started_at, last_at)`, legt sich selbst an; nur Praxis/Hundeschule (`web`, `praxis_app`), keine Tierhalter, keine Person, keine IP.
+- Neue Sitzung nach 15 Minuten ohne gezählte Aktion (`UsageTracker::SESSION_GAP`); Hintergrund-Abrufe zählen nicht. Zeiten in Europe/Berlin. Aufbewahrung 13 Monate.
+- Für die Zeit davor zeigt die Seite stundengenaue Werte aus `platform_usage_hours` („ca.“).
+- TODO: Online-Zeiten in AVV/Datenschutzerklärung mit nennen (bei Einzelpraxen personenbeziehbar).
+
 ## Datenquelle Umsatz (SaaS liest Kunden-Tabellen)
 - `saas-platform/app/Services/PlatformAnalyticsService.php` liest je Kunde (`tenants.db_name` = Präfix) nur Monatssummen:
   `{prefix}invoices` (Rechnungsdatum, brutto, ohne draft/cancelled/cancellation; bezahlt = status paid nach paid_at),

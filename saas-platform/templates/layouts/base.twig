@@ -312,6 +312,12 @@
                 </li>
 
                 <li class="nav-title"><span>Analyse</span></li>
+                <li{% if active_nav == 'online' %} class="active"{% endif %}>
+                    <a href="/admin/online">
+                        <svg class="sa-icon"><use href="/sa/icons/sprite.svg#clock"></use></svg>
+                        <span class="nav-link-text">Wer war online</span>
+                    </a>
+                </li>
                 <li{% if active_nav == 'analytics' %} class="active"{% endif %}>
                     <a href="/admin/analytics">
                         <svg class="sa-icon"><use href="/sa/icons/sprite.svg#activity"></use></svg>

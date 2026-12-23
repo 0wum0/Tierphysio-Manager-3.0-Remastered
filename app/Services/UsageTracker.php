@@ -13,7 +13,8 @@ use App\Core\Session;
  *
  * Gespeichert werden ausschließlich Tageszähler:
  *   Kunde (Tabellen-Präfix) · Tag · Kanal · Bereich · Art (Aufruf/Aktion) · pseudonyme Nutzer-Kennung
- * plus Stundenzähler je Kunde/Tag/Kanal.
+ * plus Stundenzähler je Kunde/Tag/Kanal
+ * und für Praxis/Hundeschule (nicht Tierhalter) Online-Sitzungen: Kunde · Kanal · von · bis (ohne Person).
  *
  * NICHT gespeichert: IP-Adressen, URLs mit IDs, Inhalte, Patienten- oder Halterdaten.
  * Die Nutzer-Kennung ist ein gekürzter HMAC (APP_KEY) aus Präfix + Rolle + ID und
@@ -99,6 +100,9 @@ final class UsageTracker
             $hash = substr(hash_hmac('sha256', $prefix . '|' . $role . '|' . $id, $key), 0, 16);
 
             self::write($db, $prefix, $channel, $area, $kind, $hash);
+            if ($role === 'staff') {
+                self::touchSession($db->getPdo(), $prefix, $channel);
+            }
         } catch (\Throwable $e) {
             error_log('[UsageTracker] ' . $e->getMessage());
         }
@@ -247,6 +251,39 @@ final class UsageTracker
         }
     }
 
+    /** Pause, ab der eine neue Online-Sitzung beginnt (Minuten). */
+    public const SESSION_GAP = 15;
+
+    /** Verlängert die laufende Sitzung der Praxis oder beginnt eine neue (Zeiten in Europe/Berlin). */
+    public static function touchSession(\PDO $pdo, string $prefix, string $channel, ?int $now = null): void
+    {
+        $now ??= time();
+        $run = function () use ($pdo, $prefix, $channel, $now): void {
+            $st = $pdo->prepare("SELECT id FROM `platform_usage_sessions`
+                                  WHERE tenant_prefix = ? AND channel = ? AND last_at >= ? ORDER BY last_at DESC LIMIT 1");
+            $st->execute([$prefix, $channel, date('Y-m-d H:i:s', $now - self::SESSION_GAP * 60)]);
+            $id = (int)$st->fetchColumn();
+            if ($id > 0) {
+                $pdo->prepare("UPDATE `platform_usage_sessions` SET last_at = ? WHERE id = ?")->execute([date('Y-m-d H:i:s', $now), $id]);
+                return;
+            }
+            $pdo->prepare("INSERT INTO `platform_usage_sessions` (tenant_prefix, channel, started_at, last_at) VALUES (?, ?, ?, ?)")
+                ->execute([$prefix, $channel, date('Y-m-d H:i:s', $now), date('Y-m-d H:i:s', $now)]);
+            if (random_int(1, 500) === 1) {
+                $pdo->prepare("DELETE FROM `platform_usage_sessions` WHERE last_at < ?")->execute([date('Y-m-d H:i:s', strtotime('-13 months', $now))]);
+            }
+        };
+        try {
+            $run();
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) !== 1146 && !str_contains($e->getMessage(), '1146')) {
+                throw $e;
+            }
+            self::ensureTables($pdo);
+            $run();
+        }
+    }
+
     public static function ensureTables(\PDO $pdo): void
     {
         $pdo->exec(
@@ -271,6 +308,18 @@ final class UsageTracker
                 hits INT UNSIGNED NOT NULL DEFAULT 0,
                 PRIMARY KEY (tenant_prefix, day, hour, channel),
                 KEY idx_day (day)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        );
+        $pdo->exec(
+            "CREATE TABLE IF NOT EXISTS `platform_usage_sessions` (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                tenant_prefix VARCHAR(64) NOT NULL,
+                channel VARCHAR(16) NOT NULL,
+                started_at DATETIME NOT NULL,
+                last_at DATETIME NOT NULL,
+                PRIMARY KEY (id),
+                KEY idx_tenant (tenant_prefix, channel, last_at),
+                KEY idx_last (last_at)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
         );
     }

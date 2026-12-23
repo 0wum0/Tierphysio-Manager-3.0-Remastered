@@ -164,6 +164,7 @@ $router->get('/admin/revenue',     [RevenueController::class, 'index']);
 $router->get('/admin/revenue/api', [RevenueController::class, 'api']);
 
 // ── Plattform-Analyse (Nutzung + Kunden-Umsatz) ──────────────────────────────
+$router->get('/admin/online',           [AnalyticsController::class, 'online']);
 $router->get('/admin/analytics',        [AnalyticsController::class, 'usage']);
 $router->get('/admin/analytics/umsatz', [AnalyticsController::class, 'revenue']);
 

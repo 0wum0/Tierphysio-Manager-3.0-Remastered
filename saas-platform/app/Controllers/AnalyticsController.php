@@ -40,6 +40,18 @@ class AnalyticsController extends Controller
         ]);
     }
 
+    /** GET /admin/online — wann war welche Praxis/Hundeschule online */
+    public function online(array $params = []): void
+    {
+        $this->requireAuth();
+        $id = (int)($_GET['kunde'] ?? 0);
+        $this->render('admin/analytics/online.twig', [
+            'page_title' => 'Wer war online',
+            'active_nav' => 'online',
+            'o'          => $this->analytics->online($id > 0 ? $id : null),
+        ]);
+    }
+
     /** GET /admin/analytics/umsatz */
     public function revenue(array $params = []): void
     {

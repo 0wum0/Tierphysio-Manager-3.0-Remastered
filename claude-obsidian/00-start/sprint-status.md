@@ -119,6 +119,9 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-23 – SaaS-Admin: „Wer war online“
+- Neue Seite `/admin/online` (Zuletzt online je Praxis/Hundeschule + Sitzungsverlauf 14 Tage), Details in [[../06-saas/plattform-analyse]]. Lokal geprüft (412 px und PC, Lücken-Logik der Sitzungen).
+
 ## 2026-12-23 – Tierarzt-Preise + Connect eingeschaltet (Migration 012)
 - Vorgabe Inhaber: Tierarzt Basic 49 € / Pro 89 € / Ultra 129 € (Jahr = 10 Monate), Tarife aktiv; Connect-Partner aktiv + freigeschaltet, Schalter `connect` global an. Tierarzt-Praxisart und `tierarzt_*`-Schalter bleiben aus.
 - Wirkt erst, wenn im SaaS-Admin unter „Updates“ die Datenbank-Migrationen angewendet werden.

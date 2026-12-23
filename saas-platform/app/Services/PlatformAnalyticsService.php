@@ -134,6 +134,114 @@ class PlatformAnalyticsService
         }
     }
 
+    /* ═══════════════════════ Wer war online ═══════════════════════ */
+
+    /**
+     * Zuletzt online je Praxis/Hundeschule + Sitzungsverlauf. Ungecacht (soll aktuell sein).
+     * Zeiten stehen in Europe/Berlin (so schreibt sie die App).
+     * @param ?int $tenantId nur diesen Kunden im Verlauf zeigen
+     */
+    public function online(?int $tenantId = null, int $days = 14, ?int $now = null): array
+    {
+        $tz  = new \DateTimeZone('Europe/Berlin');
+        $now = (new \DateTimeImmutable('@' . ($now ?? time())))->setTimezone($tz);
+        $at  = static fn(string $v): \DateTimeImmutable => new \DateTimeImmutable($v, $tz);
+        $q   = function (string $sql, array $p = []): array {
+            try {
+                return $this->db->fetchAll($sql, $p);
+            } catch (\Throwable) {
+                return []; // Tabellen entstehen erst mit dem ersten Zugriff
+            }
+        };
+        $dayLabel = static function (\DateTimeImmutable $d) use ($now): string {
+            return match ($d->format('Y-m-d')) {
+                $now->format('Y-m-d') => 'heute',
+                $now->modify('-1 day')->format('Y-m-d') => 'gestern',
+                default => ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int)$d->format('w')] . ', ' . $d->format('d.m.Y'),
+            };
+        };
+        $labels = ['web' => 'Web', 'praxis_app' => 'App'];
+
+        $rows = [];
+        foreach ($this->tenants() as $prefix => $t) {
+            $rows[$prefix] = $t + ['last' => null, 'exact' => false, 'last_label' => null, 'online' => false, 'channel' => null, 'week' => 0];
+        }
+        /* Fallback für die Zeit vor den Sitzungen: stundengenau */
+        foreach ($q("SELECT tenant_prefix p, channel, MAX(CONCAT(day, ' ', LPAD(hour, 2, '0'), ':00:00')) m
+                       FROM platform_usage_hours WHERE channel IN ('web','praxis_app') GROUP BY tenant_prefix, channel") as $r) {
+            if (isset($rows[$r['p']]) && ($rows[$r['p']]['last'] === null || $at($r['m']) > $rows[$r['p']]['last'])) {
+                $rows[$r['p']] = array_merge($rows[$r['p']], ['last' => $at($r['m']), 'channel' => $labels[$r['channel']] ?? $r['channel']]);
+            }
+        }
+        foreach ($q("SELECT tenant_prefix p, channel, MAX(last_at) m FROM platform_usage_sessions GROUP BY tenant_prefix, channel") as $r) {
+            if (!isset($rows[$r['p']])) {
+                continue;
+            }
+            $m = $at($r['m']);
+            $cur = $rows[$r['p']];
+            /* minutengenau gewinnt gegen den Stundenwert derselben Stunde */
+            if ($cur['last'] === null || $m >= $cur['last'] || (!$cur['exact'] && $m->format('YmdH') === $cur['last']->format('YmdH'))) {
+                $rows[$r['p']] = array_merge($cur, ['last' => $m, 'exact' => true, 'channel' => $labels[$r['channel']] ?? $r['channel']]);
+            }
+        }
+        foreach ($q("SELECT tenant_prefix p, COUNT(DISTINCT DATE(started_at)) n FROM platform_usage_sessions
+                      WHERE started_at >= ? GROUP BY tenant_prefix", [$now->modify('-6 days')->format('Y-m-d 00:00:00')]) as $r) {
+            if (isset($rows[$r['p']])) {
+                $rows[$r['p']]['week'] = (int)$r['n'];
+            }
+        }
+        foreach ($rows as &$row) {
+            if ($row['last'] !== null) {
+                $row['online'] = $row['exact'] && $now->getTimestamp() - $row['last']->getTimestamp() <= 15 * 60;
+                $row['last_label'] = $dayLabel($row['last']) . ($row['exact'] ? ', ' . $row['last']->format('H:i') . ' Uhr' : ', ca. ' . $row['last']->format('G') . ' Uhr');
+            }
+        }
+        unset($row);
+        uasort($rows, static fn($a, $b) => [$b['last']?->getTimestamp() ?? 0, $a['name']] <=> [$a['last']?->getTimestamp() ?? 0, $b['name']]);
+
+        $selected = null;
+        foreach ($rows as $prefix => $row) {
+            if ($tenantId !== null && $row['id'] === $tenantId) {
+                $selected = $row;
+            }
+        }
+        $where = 'last_at >= ?';
+        $args  = [$now->modify('-' . ($days - 1) . ' days')->format('Y-m-d 00:00:00')];
+        if ($selected !== null) {
+            $where .= ' AND tenant_prefix = ?';
+            $args[] = $selected['prefix'];
+        }
+        $history = [];
+        foreach ($q("SELECT tenant_prefix p, channel, started_at s, last_at l FROM platform_usage_sessions
+                      WHERE {$where} ORDER BY started_at DESC LIMIT 300", $args) as $r) {
+            if (!isset($rows[$r['p']])) {
+                continue;
+            }
+            $s = $at($r['s']);
+            $l = $at($r['l']);
+            $min = (int)max(1, round(($l->getTimestamp() - $s->getTimestamp()) / 60));
+            $history[$dayLabel($s)][] = [
+                'id'       => $rows[$r['p']]['id'],
+                'name'     => $rows[$r['p']]['name'],
+                'type'     => $rows[$r['p']]['type'],
+                'channel'  => $labels[$r['channel']] ?? $r['channel'],
+                'from'     => $s->format('H:i'),
+                'to'       => $l->format('H:i'),
+                'duration' => $min < 60 ? $min . ' Min.' : intdiv($min, 60) . ' Std. ' . ($min % 60) . ' Min.',
+            ];
+        }
+
+        return [
+            'rows'     => array_values($rows),
+            'now_count'=> count(array_filter($rows, static fn($r) => $r['online'])),
+            'today'    => count(array_filter($rows, static fn($r) => $r['last']?->format('Y-m-d') === $now->format('Y-m-d'))),
+            'history'  => $history,
+            'selected' => $selected,
+            'days'     => $days,
+            'stand'    => $now->format('H:i'),
+        ];
+    }
+
     /* ═══════════════════════ Nutzung ═══════════════════════ */
 
     public function hasUsageData(): bool
