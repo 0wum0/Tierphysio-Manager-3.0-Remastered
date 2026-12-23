@@ -119,6 +119,11 @@ Tier), nicht xAI Grok. Umgestellt:
 - ✅ Bugfix: Geburtstagsmail wurde beim Speichern anderer Einstellungs-Reiter ausgeschaltet
 - Details: `06-saas/plattform-analyse.md`
 
+## 2026-12-23 – Tierarzt-Preise + Connect eingeschaltet (Migration 012)
+- Vorgabe Inhaber: Tierarzt Basic 49 € / Pro 89 € / Ultra 129 € (Jahr = 10 Monate), Tarife aktiv; Connect-Partner aktiv + freigeschaltet, Schalter `connect` global an. Tierarzt-Praxisart und `tierarzt_*`-Schalter bleiben aus.
+- Wirkt erst, wenn im SaaS-Admin unter „Updates“ die Datenbank-Migrationen angewendet werden.
+- Offen: rechtliche Prüfung Connect-Freigabetext.
+
 ## 2026-12-23 – SaaS-Admin: Abo-Pläne hochkant bedienbar
 - Unter 992 px wird jeder Tarif als Karte gezeigt (Funktionen eingeklappt, Knöpfe „Bearbeiten“/„Aktivieren“ mit Text). PC-Ansicht unverändert. Geprüft bei 412 px; bei 320 px ragt das allgemeine Admin-Layout weiterhin über den Rand (nicht Teil dieser Änderung).
 
